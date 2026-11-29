@@ -262,6 +262,11 @@ android {
             manifestPlaceholders["webLinkEnabled"] = "true"
             applicationIdSuffix = ".debug"
             isDebuggable = true
+            // Verification build (#928): arm64-v8a only, so the test APK is
+            // ~83 MB instead of ~173 MB (each extra ABI carries its own
+            // ffmpeg + python zips). Not part of the contribution: PRs keep
+            // the universal debug build for x86_64 emulators.
+            ndk { abiFilters += listOf("arm64-v8a") }
             signingConfig = signingConfigs.getByName("debug")
             if (minifyDebug) {
                 // The R8 check build (-Pstash.minifyDebug=true, never the default): the everyday
