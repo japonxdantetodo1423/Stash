@@ -71,4 +71,29 @@ interface ArtistImageDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertRows(entities: List<ArtistImageEntity>)
+
+    /**
+     * Photo rows whose URL is resolved but whose durable file is not there yet
+     * — the photo-file backfill's work list. A row stamped with the ""
+     * checked-and-none sentinel is NOT pending (that URL answered "no" for
+     * good), and neither is a row that already has its file.
+     */
+    @Query(
+        "SELECT * FROM artist_images WHERE image_url IS NOT NULL AND image_path IS NULL LIMIT :limit",
+    )
+    suspend fun rowsNeedingPhotoFile(limit: Int): List<ArtistImageEntity>
+
+    /** Records one downloaded photo file. COLLATE NOCASE, like every lookup on this table. */
+    @Query("UPDATE artist_images SET image_path = :path WHERE artist_name = :name COLLATE NOCASE")
+    suspend fun setImagePath(name: String, path: String)
+
+    /**
+     * Stamps a whole file pass in ONE transaction, so [observeAll]/
+     * [observeByName] re-emit once per pass instead of once per download —
+     * the same batching [upsertAll] gives the resolution pass.
+     */
+    @Transaction
+    suspend fun setImagePaths(paths: List<Pair<String, String>>) {
+        paths.forEach { (name, path) -> setImagePath(name, path) }
+    }
 }

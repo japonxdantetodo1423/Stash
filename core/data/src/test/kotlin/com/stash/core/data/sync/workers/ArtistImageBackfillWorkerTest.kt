@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import com.stash.core.data.db.dao.ArtistImageDao
+import com.stash.core.data.db.entity.ArtistImageEntity
 import com.stash.core.data.prefs.LibraryScopePreference
 import com.stash.core.data.prefs.StreamingPreference
+import com.stash.core.data.sync.files.ArtistPhotoStore
 import com.stash.data.ytmusic.YTMusicApiClient
 import com.stash.data.ytmusic.model.ArtistPhotoResolution
 import io.mockk.coEvery
@@ -34,6 +36,14 @@ class ArtistImageBackfillWorkerTest {
     private val artistImageDao: ArtistImageDao = mockk(relaxed = true)
     private val ytMusicApiClient: YTMusicApiClient = mockk(relaxed = true)
 
+    /**
+     * Transient by default, so the resolution tests that don't care about
+     * files see URL-only rows — the pre-store world — and keep passing.
+     */
+    private val artistPhotoStore: ArtistPhotoStore = mockk {
+        coEvery { save(any(), any()) } returns ArtistPhotoStore.Result.Transient
+    }
+
     /** The Download switch: false = Download (the default install), true = Stream only. */
     private fun streamingPreference(streamOnly: Boolean = false): StreamingPreference =
         mockk { coEvery { current() } returns streamOnly }
@@ -44,8 +54,8 @@ class ArtistImageBackfillWorkerTest {
 
     private fun newWorker(streamOnly: Boolean = false, inLibraryOnly: Boolean = false) =
         ArtistImageBackfillWorker(
-            appContext, workerParams, artistImageDao, ytMusicApiClient, streamingPreference(streamOnly),
-            libraryScopePreference(inLibraryOnly),
+            appContext, workerParams, artistImageDao, ytMusicApiClient, artistPhotoStore,
+            streamingPreference(streamOnly), libraryScopePreference(inLibraryOnly),
         )
 
     @Test fun `candidate scope follows the Download switch, like the Artists tab`() = runTest {
@@ -258,5 +268,114 @@ class ArtistImageBackfillWorkerTest {
 
         assertTrue(result is ListenableWorker.Result.Retry)
         coVerify(exactly = 0) { artistImageDao.upsertAll(any()) }
+    }
+
+    // ── Durable photo files ─────────────────────────────────────────────
+
+    @Test fun `the file pass drains rows the URL-only era resolved`() = runTest {
+        coEvery { artistImageDao.rowsNeedingPhotoFile(any()) } returns listOf(
+            ArtistImageEntity(artistName = "Aarne", imageUrl = "https://photo/aarne.jpg"),
+            ArtistImageEntity(artistName = "Kozak", imageUrl = "https://photo/kozak.jpg"),
+        )
+        coEvery { artistPhotoStore.save("Aarne", "https://photo/aarne.jpg") } returns
+            ArtistPhotoStore.Result.Saved("/files/artist_photos/photo_aarne.img")
+        coEvery { artistPhotoStore.save("Kozak", "https://photo/kozak.jpg") } returns
+            ArtistPhotoStore.Result.Saved("/files/artist_photos/photo_kozak.img")
+        coEvery { artistImageDao.distinctArtistNames(any(), any()) } returns emptyList()
+
+        newWorker().doWork()
+
+        coVerify(exactly = 1) {
+            artistImageDao.setImagePaths(
+                match { pairs ->
+                    pairs == listOf(
+                        "Aarne" to "/files/artist_photos/photo_aarne.img",
+                        "Kozak" to "/files/artist_photos/photo_kozak.img",
+                    )
+                },
+            )
+        }
+    }
+
+    @Test fun `the file pass stamps the checked-and-none sentinel for permanently dead URLs`() = runTest {
+        coEvery { artistImageDao.rowsNeedingPhotoFile(any()) } returns listOf(
+            ArtistImageEntity(artistName = "Dead", imageUrl = "https://photo/dead.jpg"),
+        )
+        coEvery { artistPhotoStore.save("Dead", "https://photo/dead.jpg") } returns
+            ArtistPhotoStore.Result.Permanent
+        coEvery { artistImageDao.distinctArtistNames(any(), any()) } returns emptyList()
+
+        newWorker().doWork()
+
+        coVerify(exactly = 1) { artistImageDao.setImagePaths(listOf("Dead" to "")) }
+    }
+
+    @Test fun `the file pass leaves transient failures pending for a later pass`() = runTest {
+        coEvery { artistImageDao.rowsNeedingPhotoFile(any()) } returns listOf(
+            ArtistImageEntity(artistName = "Aarne", imageUrl = "https://photo/aarne.jpg"),
+        )
+        coEvery { artistImageDao.distinctArtistNames(any(), any()) } returns emptyList()
+
+        newWorker().doWork()
+
+        coVerify(exactly = 0) { artistImageDao.setImagePaths(any()) }
+    }
+
+    @Test fun `a resolution records its downloaded photo file on the row`() = runTest {
+        coEvery { artistImageDao.distinctArtistNames(any(), any()) } returns listOf("Aarne")
+        coEvery { ytMusicApiClient.resolveArtistPhoto("Aarne") } returns
+            ArtistPhotoResolution.Resolved("https://photo/aarne.jpg")
+        coEvery { artistPhotoStore.save("Aarne", "https://photo/aarne.jpg") } returns
+            ArtistPhotoStore.Result.Saved("/files/artist_photos/photo_aarne.img")
+
+        newWorker().doWork()
+
+        coVerify(exactly = 1) {
+            artistImageDao.upsertAll(
+                match { list ->
+                    list.any {
+                        it.artistName == "Aarne" &&
+                            it.imageUrl == "https://photo/aarne.jpg" &&
+                            it.imagePath == "/files/artist_photos/photo_aarne.img"
+                    }
+                },
+            )
+        }
+    }
+
+    @Test fun `a permanently dead resolution download stamps the sentinel on the row`() = runTest {
+        coEvery { artistImageDao.distinctArtistNames(any(), any()) } returns listOf("Aarne")
+        coEvery { ytMusicApiClient.resolveArtistPhoto("Aarne") } returns
+            ArtistPhotoResolution.Resolved("https://photo/aarne.jpg")
+        coEvery { artistPhotoStore.save("Aarne", "https://photo/aarne.jpg") } returns
+            ArtistPhotoStore.Result.Permanent
+
+        newWorker().doWork()
+
+        coVerify(exactly = 1) {
+            artistImageDao.upsertAll(
+                match { list -> list.any { it.artistName == "Aarne" && it.imagePath == "" } },
+            )
+        }
+    }
+
+    @Test fun `a transient resolution download leaves the row URL-only for the file pass`() = runTest {
+        coEvery { artistImageDao.distinctArtistNames(any(), any()) } returns listOf("Aarne")
+        coEvery { ytMusicApiClient.resolveArtistPhoto("Aarne") } returns
+            ArtistPhotoResolution.Resolved("https://photo/aarne.jpg")
+
+        newWorker().doWork()
+
+        coVerify(exactly = 1) {
+            artistImageDao.upsertAll(
+                match { list ->
+                    list.any {
+                        it.artistName == "Aarne" &&
+                            it.imageUrl == "https://photo/aarne.jpg" &&
+                            it.imagePath == null
+                    }
+                },
+            )
+        }
     }
 }

@@ -435,7 +435,9 @@ class ListeningStatsViewModel @VisibleForTesting internal constructor(
 internal fun artistsWithPhotos(rows: List<TopArtistRow>, photos: List<ArtistImageEntity>): List<TopArtistUi> {
     val byName = HashMap<String, String>()
     for (p in photos) {
-        val url = p.imageUrl ?: continue
+        // The durable file first — its URL is dead offline — with the blank
+        // checked-and-none sentinel filtered out.
+        val url = p.imagePath?.takeIf { it.isNotBlank() } ?: p.imageUrl ?: continue
         byName[ListeningInsights.artistKey(p.artistName)] = url
     }
     return rows.map { r ->
