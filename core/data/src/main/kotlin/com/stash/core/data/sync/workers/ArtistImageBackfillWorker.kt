@@ -17,6 +17,7 @@ import com.stash.core.data.db.dao.ArtistImageDao
 import com.stash.core.data.db.entity.ArtistImageEntity
 import com.stash.core.data.prefs.LibraryScopePreference
 import com.stash.core.data.prefs.StreamingPreference
+import com.stash.core.data.sync.files.ArtistPhotoStore
 import com.stash.data.ytmusic.YTMusicApiClient
 import com.stash.data.ytmusic.model.ArtistPhotoResolution
 import dagger.assisted.Assisted
@@ -37,6 +38,12 @@ import java.util.concurrent.TimeUnit
  * act ([primaryArtist], matching the Library regroup), and stores each
  * resolved avatar in the `artist_images` table. The Library then renders
  * photo → album-art proxy → gradient initial, in that order.
+ *
+ * A URL alone is dead offline, so every resolved avatar is also DOWNLOADED
+ * to a durable file ([ArtistPhotoStore], recorded in `image_path`) and the
+ * file pass below backfills the rows the URL-only era resolved — offline,
+ * the Artists tab and the artist pages keep their photos instead of
+ * falling back to album art.
  *
  * ## Idempotency / sentinel
  * Only a GENUINE "no avatar" answer stamps the permanent sentinel: a row with
@@ -63,6 +70,7 @@ class ArtistImageBackfillWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val artistImageDao: ArtistImageDao,
     private val ytMusicApiClient: YTMusicApiClient,
+    private val artistPhotoStore: ArtistPhotoStore,
     private val streamingPreference: StreamingPreference,
     private val libraryScopePreference: LibraryScopePreference,
 ) : CoroutineWorker(appContext, params) {
@@ -115,6 +123,11 @@ class ArtistImageBackfillWorker @AssistedInject constructor(
     }
 
     override suspend fun doWork(): Result {
+        // Durable photo files first: rows the URL-only era resolved, and any
+        // whose inline download hit a transient failure. Same batch-and-pace
+        // shape as the resolution pass below.
+        backfillPhotoFiles()
+
         // Names already resolved OR marked unresolvable (NULL image + stamp).
         // Case-insensitive: the PK is COLLATE NOCASE, so the lowercase set
         // dedupes a case-variant credit against an already-attempted name.
@@ -165,10 +178,16 @@ class ArtistImageBackfillWorker @AssistedInject constructor(
             processed++
             when (resolution) {
                 is ArtistPhotoResolution.Resolved -> {
+                    val url = ArtUrlUpgrader.upgrade(resolution.avatarUrl?.takeIf { it.isNotBlank() })
+                    // The durable copy is taken while the URL is fresh — the
+                    // file is what the UI reads offline. A transient failure
+                    // leaves the row URL-only for the file pass to retry; a
+                    // permanent one stamps the checked-and-none sentinel.
                     batch += ArtistImageEntity(
                         artistName = name,
-                        imageUrl = ArtUrlUpgrader.upgrade(resolution.avatarUrl?.takeIf { it.isNotBlank() }),
+                        imageUrl = url,
                         attemptedAt = System.currentTimeMillis(),
+                        imagePath = url?.let { downloadPhotoFile(name, it) },
                     )
                     if (resolution.avatarUrl.isNullOrBlank()) unresolved++ else filled++
                 }
@@ -210,4 +229,44 @@ class ArtistImageBackfillWorker @AssistedInject constructor(
 
         return Result.success()
     }
+
+    /**
+     * One pass of durable photo downloads for
+     * [ArtistImageDao.rowsNeedingPhotoFile]: the rows resolved before the
+     * store existed, and any whose inline download hit a transient failure.
+     * Every row leaves either its file's path or the "" checked-and-none
+     * sentinel — a transient failure is the only outcome that leaves a row
+     * pending — so the sweep terminates, and dead URLs are never re-fetched.
+     * Paced like the resolution pass (the images come from a CDN, not
+     * InnerTube, but the pace is a politeness floor, not a ceiling).
+     */
+    private suspend fun backfillPhotoFiles() {
+        val pending = artistImageDao.rowsNeedingPhotoFile(BATCH_SIZE)
+        if (pending.isEmpty()) return
+        val stamped = mutableListOf<Pair<String, String>>()
+        for (row in pending) {
+            if (isStopped) break
+            val url = row.imageUrl ?: continue
+            when (val result = artistPhotoStore.save(row.artistName, url)) {
+                is ArtistPhotoStore.Result.Saved -> stamped += row.artistName to result.path
+                ArtistPhotoStore.Result.Permanent -> stamped += row.artistName to ""
+                ArtistPhotoStore.Result.Transient -> Unit
+            }
+            delay(REQUEST_INTERVAL_MS)
+        }
+        if (stamped.isNotEmpty()) artistImageDao.setImagePaths(stamped)
+        Log.i(TAG, "artist-photo files: pending=${pending.size} stamped=${stamped.size}")
+    }
+
+    /**
+     * What a resolution's download records on the row: the file's path, the
+     * "" checked-and-none sentinel, or nothing at all when the failure was
+     * transient (the file pass retries on a later run).
+     */
+    private suspend fun downloadPhotoFile(name: String, url: String): String? =
+        when (val result = artistPhotoStore.save(name, url)) {
+            is ArtistPhotoStore.Result.Saved -> result.path
+            ArtistPhotoStore.Result.Permanent -> ""
+            ArtistPhotoStore.Result.Transient -> null
+        }
 }

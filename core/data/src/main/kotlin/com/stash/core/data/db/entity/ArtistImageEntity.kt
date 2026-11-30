@@ -19,6 +19,13 @@ import androidx.room.PrimaryKey
  * - [attemptedAt] marks that a resolution was TRIED. A null [imageUrl] with a
  *   non-null [attemptedAt] is a permanent "no photo" sentinel, so the worker
  *   never re-polls unresolvable names on every run.
+ * - [imagePath] is the photo's durable local copy
+ *   ([com.stash.core.data.sync.files.ArtistPhotoStore], `filesDir/artist_photos/`),
+ *   downloaded by the same worker once the URL is resolved. Readers prefer it
+ *   to [imageUrl] — the URL is dead offline, the file is not — the same order
+ *   the library's album art uses. Null until the download lands; `""` is the
+ *   "fetched, and the CDN will never serve it" sentinel, blank-filtered by
+ *   readers so the row falls back to [imageUrl] as if the column were empty.
  *
  * The primary key is COLLATE NOCASE so a case variant of an attempted name
  * ("Aarne" vs "aarne") resolves to the same row instead of two API calls.
@@ -35,4 +42,5 @@ data class ArtistImageEntity(
     val artistName: String,
     @ColumnInfo(name = "image_url") val imageUrl: String? = null,
     @ColumnInfo(name = "attempted_at") val attemptedAt: Long = 0L,
+    @ColumnInfo(name = "image_path") val imagePath: String? = null,
 )

@@ -39,7 +39,9 @@ import javax.inject.Inject
  * @property searchQuery            The active search/filter string.
  * @property showSearch             Whether the search bar is currently visible.
  * @property photoUrl               The artist's cached official photo
- *                                  (`artist_images`), or null to fall back to
+ *                                  (`artist_images`): the durable local file
+ *                                  once downloaded (it works offline), else
+ *                                  the remote URL, or null to fall back to
  *                                  the gradient initial header.
  */
 data class ArtistDetailUiState(
@@ -129,8 +131,10 @@ class ArtistDetailViewModel @Inject constructor(
             // Photo cache is keyed by the SAME primary-artist name the Library
             // Artists tab groups by, and the lookup is COLLATE NOCASE — a case
             // variant of the name still lines up, whichever entry point (grid,
-            // album hero, Now Playing) navigated here.
-            photoUrl = photo?.imageUrl,
+            // album hero, Now Playing) navigated here. The durable file comes
+            // first — its URL is dead offline — with the blank checked-and-none
+            // sentinel filtered out.
+            photoUrl = photo?.imagePath?.takeIf { it.isNotBlank() } ?: photo?.imageUrl,
         )
     }.stateIn(
         scope = viewModelScope,
