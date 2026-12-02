@@ -176,7 +176,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 161
-        versionName = "0.9.125"
+        versionName = "0.9.125-v6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Cloud storage sign-in. OneDrive redirects to `${applicationId}://oauth/onedrive` (the
         // data:cloud manifest declares it, so debug and release each get their own); Dropbox to
@@ -203,7 +203,7 @@ android {
         )
         // Online-Streaming Engine master kill-switch. Flipped to `true` once
         // the engine has been validated end-to-end (see Task 23 of the
-        // online-streaming-engine plan). Until then the Home toggle stays
+        // online-streaming-engine plan). Until then, the Home toggle stays
         // hidden and the Hilt wiring in StashApplication stays inert. The
         // feature-module-facing mirror lives at
         // `com.stash.core.common.constants.StashConstants.STREAMING_ENGINE_ENABLED`
@@ -232,7 +232,7 @@ android {
         release {
             buildConfigField("String", "SYNC_BASE_URL", "\"$syncReleaseBaseUrl\"")
             buildConfigField("String", "SHARE_BASE_URL", "\"\"")
-            buildConfigField("Boolean", "WEB_LINK_ENABLED", "true")
+            buildConfigField("Boolean", "WEB_LINK_ENABLED", "\"true\"")
             // Stash accounts (plan 2026-11-29 A2): off in release until the owner's go. Off, no account screen can be
             // reached and no account route is ever called.
             buildConfigField("Boolean", "ACCOUNTS_ENABLED", "false")
@@ -297,8 +297,8 @@ android {
         // Library strings only in the app's own languages. Libraries (appcompat, Cast, mediarouter,
         // play-services, ...) ship ~80 locales; unfiltered they fill half of resources.arsc.
         // aapt2 matches these exactly ("de" does NOT keep "de-rDE"), so appOwnLocales names both
-        // the plain code and the region of every values-* folder in our modules: drop one and the
-        // app loses that translation and the language picker loses the language. The default
+        // the plain code and the region of every values-* folder in our modules: drop one and
+        // the app loses that translation and the language picker loses the language. The default
         // (unqualified) strings always stay.
         localeFilters += appOwnLocales
         // The libraries' other regions of those languages that v0.9.123 shipped, and tl, the
