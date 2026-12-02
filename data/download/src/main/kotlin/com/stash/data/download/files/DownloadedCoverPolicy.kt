@@ -26,17 +26,17 @@ class DownloadedCoverPolicy @Inject constructor(
 ) {
     /**
      * The mode in force right now. A read that fails (a broken DataStore)
-     * answers [AlbumCoverStorageMode.PERMANENT] — the fix's original
-     * behaviour — the way every other preference reader in this app falls
-     * back to its default; covers are never worth failing a download over.
+     * answers [AlbumCoverStorageMode.ORIGINAL] — the setting's default —
+     * the way every other preference reader in this app falls back to its
+     * default; covers are never worth failing a download over.
      */
     suspend fun mode(): AlbumCoverStorageMode = try {
         preference.current()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Log.w(TAG, "cover storage mode unreadable; using permanent copies", e)
-        AlbumCoverStorageMode.PERMANENT
+        Log.w(TAG, "cover storage mode unreadable; using read-from-audio-files", e)
+        AlbumCoverStorageMode.ORIGINAL
     }
 
     /**

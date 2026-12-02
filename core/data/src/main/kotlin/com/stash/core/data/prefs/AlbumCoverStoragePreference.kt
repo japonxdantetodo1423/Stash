@@ -29,10 +29,11 @@ private val Context.albumCoverStorageDataStore: DataStore<Preferences> by prefer
  * [com.stash.data.download.files.DownloadedCoverPolicy], the
  * downloaded-art backfill, and Library & Storage's picker.
  *
- * Default [AlbumCoverStorageMode.PERMANENT] — the behaviour the cover fix
- * shipped with, so an update changes nothing until the user chooses
- * otherwise. A stored name this build doesn't know (an older install's
- * future) reads back as that default rather than crashing the reader.
+ * Default [AlbumCoverStorageMode.ORIGINAL] — a fresh install reads covers
+ * from the audio files themselves; a stored name this build doesn't know
+ * (an older install's future) reads back as that default rather than
+ * crashing the reader. The mode the user picks is kept across exits and
+ * restarts by this DataStore — nothing in the app ever resets it.
  */
 @Singleton
 class AlbumCoverStoragePreference @Inject constructor(
@@ -43,7 +44,7 @@ class AlbumCoverStoragePreference @Inject constructor(
     val mode: Flow<AlbumCoverStorageMode> = context.albumCoverStorageDataStore.data.map { prefs ->
         prefs[modeKey]
             ?.let { stored -> AlbumCoverStorageMode.entries.firstOrNull { it.name == stored } }
-            ?: AlbumCoverStorageMode.PERMANENT
+            ?: AlbumCoverStorageMode.ORIGINAL
     }
 
     suspend fun current(): AlbumCoverStorageMode = mode.first()

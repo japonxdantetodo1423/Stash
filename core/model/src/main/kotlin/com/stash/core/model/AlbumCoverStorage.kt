@@ -11,16 +11,17 @@ enum class AlbumCoverStorageMode {
     /**
      * A durable copy of every cover in `filesDir/downloaded_art/`
      * ([com.stash.data.download.files.DownloadedCoverStore]), independent
-     * of the audio file. The behaviour this fix shipped with, and the
-     * default: an update changes nothing until the user chooses otherwise.
+     * of the audio file. The behaviour the cover fix shipped with — now an
+     * opt-in choice for users who want every cover duplicated on file.
      */
     PERMANENT,
 
     /**
      * The picture embedded in each downloaded audio file, addressed by
-     * [EmbeddedArtSource] — no second copy of the bytes on disk. A file
-     * without an embedded picture has no offline cover (it keeps the
-     * remote URL online, exactly as before this fix).
+     * [EmbeddedArtSource] — no second copy of the bytes on disk. The
+     * default: a fresh install reads covers from the audio files
+     * themselves. A file without an embedded picture has no offline cover
+     * (it keeps the remote URL online, exactly as before this fix).
      */
     ORIGINAL,
 

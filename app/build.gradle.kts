@@ -265,6 +265,10 @@ android {
             buildConfigField("Boolean", "ACCOUNTS_ENABLED", "true")
             manifestPlaceholders["webLinkEnabled"] = "true"
             applicationIdSuffix = ".debug"
+            // The verification APK ships arm64 only: each ABI carries its own
+            // ffmpeg + python zips, and the phones this APK is tested on are
+            // arm64. Remove this line to build a universal debug APK again.
+            ndk { abiFilters += listOf("arm64-v8a") }
             isDebuggable = true
             signingConfig = signingConfigs.getByName("debug")
             if (minifyDebug) {

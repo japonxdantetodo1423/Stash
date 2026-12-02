@@ -189,7 +189,7 @@ data class SettingsUiState(
      * file, or the embedded picture with a copy only as backup.
      */
     val albumCoverStorageMode: com.stash.core.model.AlbumCoverStorageMode =
-        com.stash.core.model.AlbumCoverStorageMode.PERMANENT,
+        com.stash.core.model.AlbumCoverStorageMode.ORIGINAL,
     /**
      * A Library Health Cleanup run is deleting the stored cover copies
      * (#928): the storage picker holds still while it works.

@@ -31,7 +31,7 @@ class CoverCleanupViewModel @Inject constructor(
     val mode: StateFlow<AlbumCoverStorageMode> = preference.mode.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = AlbumCoverStorageMode.PERMANENT,
+        initialValue = AlbumCoverStorageMode.ORIGINAL,
     )
 
     fun startCleanup() = manager.start()

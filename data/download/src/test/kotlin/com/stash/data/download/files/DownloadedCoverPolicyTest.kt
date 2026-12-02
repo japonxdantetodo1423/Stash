@@ -46,10 +46,10 @@ class DownloadedCoverPolicyTest {
     }
 
     @Test
-    fun `an unreadable preference answers permanent, the fix's original behaviour`() = runTest {
+    fun `an unreadable preference answers read-from-audio-files, the default`() = runTest {
         val preference = mockk<AlbumCoverStoragePreference>()
         coEvery { preference.current() } throws RuntimeException("datastore broken")
         val subject = DownloadedCoverPolicy(preference)
-        assertThat(subject.mode()).isEqualTo(AlbumCoverStorageMode.PERMANENT)
+        assertThat(subject.mode()).isEqualTo(AlbumCoverStorageMode.ORIGINAL)
     }
 }
