@@ -369,9 +369,14 @@ class LibraryViewModel @Inject constructor(
         // Overlay real artist photos (ArtistImageBackfillWorker output) keyed
         // by the SAME primary-artist name the Artists tab groups by. Artists
         // without a photo keep photoUrl = null → UI falls back to artUrl.
+        // The durable file comes first — its URL is dead offline — and a
+        // blank path is the photo-file pass's "checked and none" sentinel,
+        // not an address, so it falls through to the URL too.
         // Here rather than at the end of uiState, where every emission (each
         // player event, each library write) re-mapped every card.
-        val photoByName = images.associate { it.artistName to it.imageUrl }
+        val photoByName = images.associate { row ->
+            row.artistName to (row.imagePath?.takeIf { it.isNotBlank() } ?: row.imageUrl)
+        }
         cards.map { it.copy(photoUrl = photoByName[it.name]) }
     }
         .flowOn(Dispatchers.Default)

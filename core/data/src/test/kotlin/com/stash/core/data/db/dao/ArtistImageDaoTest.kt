@@ -3,6 +3,7 @@ package com.stash.core.data.db.dao
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.stash.core.data.db.StashDatabase
+import com.stash.core.data.db.entity.ArtistImageEntity
 import com.stash.core.data.db.entity.PlaylistEntity
 import com.stash.core.data.db.entity.PlaylistTrackCrossRef
 import com.stash.core.data.db.entity.TrackEntity
@@ -111,6 +112,57 @@ class ArtistImageDaoTest {
 
         assertEquals(setOf("Drake", "Aarne"), names)
         assertEquals(trackDao.getAllArtists(includeNotDownloaded = true, libraryOnly = true).first().map { it.artist }.toSet(), names)
+    }
+
+    // ── Photo-file backfill (image_path) ────────────────────────────────
+
+    @Test fun `rowsNeedingPhotoFile lists URL rows without a file, and nothing else`() = runTest {
+        artistImageDao.upsertRows(
+            listOf(
+                ArtistImageEntity(artistName = "Aarne", imageUrl = "https://photo/aarne.jpg"),
+                ArtistImageEntity(artistName = "Filed", imageUrl = "https://photo/filed.jpg", imagePath = "/data/photo_filed.img"),
+                ArtistImageEntity(artistName = "NoPhoto", imageUrl = null),
+                ArtistImageEntity(artistName = "Dead", imageUrl = "https://photo/dead.jpg", imagePath = ""),
+            ),
+        )
+
+        val pending = artistImageDao.rowsNeedingPhotoFile(limit = 10)
+
+        assertEquals(listOf("Aarne"), pending.map { it.artistName })
+    }
+
+    @Test fun `rowsNeedingPhotoFile obeys its limit`() = runTest {
+        artistImageDao.upsertRows(
+            listOf("A", "B", "C", "D").map { ArtistImageEntity(artistName = it, imageUrl = "https://photo/$it.jpg") },
+        )
+
+        assertEquals(2, artistImageDao.rowsNeedingPhotoFile(limit = 2).size)
+    }
+
+    @Test fun `setImagePath stamps the row, case-insensitively`() = runTest {
+        artistImageDao.upsertRows(
+            listOf(ArtistImageEntity(artistName = "Aarne", imageUrl = "https://photo/aarne.jpg")),
+        )
+
+        artistImageDao.setImagePath("AARNE", "/data/photo_aarne.img")
+
+        assertEquals("/data/photo_aarne.img", artistImageDao.observeByName("aarne").first()?.imagePath)
+    }
+
+    @Test fun `setImagePaths stamps a whole pass`() = runTest {
+        artistImageDao.upsertRows(
+            listOf(
+                ArtistImageEntity(artistName = "Aarne", imageUrl = "https://photo/aarne.jpg"),
+                ArtistImageEntity(artistName = "Kozak", imageUrl = "https://photo/kozak.jpg"),
+            ),
+        )
+
+        artistImageDao.setImagePaths(
+            listOf("Aarne" to "/data/photo_aarne.img", "Kozak" to ""),
+        )
+
+        assertEquals("/data/photo_aarne.img", artistImageDao.observeByName("Aarne").first()?.imagePath)
+        assertEquals("", artistImageDao.observeByName("Kozak").first()?.imagePath)
     }
 
     // ── Both ────────────────────────────────────────────────────────────

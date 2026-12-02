@@ -155,6 +155,42 @@ class ArtistDetailViewModelTest {
     }
 
     @Test
+    fun uiState_photoUrl_prefers_the_durable_file_over_the_url() = runTest {
+        val artistImageDao = mock<ArtistImageDao> {
+            on { observeByName(any()) } doReturn flowOf(
+                ArtistImageEntity(
+                    artistName = "Artist",
+                    imageUrl = "https://yt3.example/photo.jpg",
+                    attemptedAt = 1L,
+                    imagePath = "/data/user/0/com.stash.app.debug/files/artist_photos/photo_x.img",
+                ),
+            )
+        }
+        val vm = buildVm(artistImageDao = artistImageDao)
+        val state = vm.uiState.drop(1).first()
+
+        assertEquals("/data/user/0/com.stash.app.debug/files/artist_photos/photo_x.img", state.photoUrl)
+    }
+
+    @Test
+    fun uiState_photoUrl_skips_the_blank_sentinel_and_falls_back_to_the_url() = runTest {
+        val artistImageDao = mock<ArtistImageDao> {
+            on { observeByName(any()) } doReturn flowOf(
+                ArtistImageEntity(
+                    artistName = "Artist",
+                    imageUrl = "https://yt3.example/photo.jpg",
+                    attemptedAt = 1L,
+                    imagePath = "",
+                ),
+            )
+        }
+        val vm = buildVm(artistImageDao = artistImageDao)
+        val state = vm.uiState.drop(1).first()
+
+        assertEquals("https://yt3.example/photo.jpg", state.photoUrl)
+    }
+
+    @Test
     fun downloadSelected_isolates_per_item_failure() = runTest {
         val musicRepo = musicRepoMock()
         // Second item throws; first and third must still be attempted.
