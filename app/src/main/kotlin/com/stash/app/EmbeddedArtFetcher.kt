@@ -1,10 +1,11 @@
 package com.stash.app
 
 import coil3.ImageLoader
-import coil3.ImageSource
 import coil3.decode.DataSource
+import coil3.decode.ImageSource
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
+import coil3.fetch.SourceFetchResult
 import coil3.request.Options
 import com.stash.core.model.EmbeddedArtSource
 import com.stash.data.download.files.EmbeddedPictureReader
@@ -33,16 +34,16 @@ class EmbeddedArtFetcher private constructor(
     private val reader: EmbeddedPictureReader,
 ) : Fetcher {
 
-    override val cacheKey: String = data
-
     override suspend fun fetch(): FetchResult {
         val audioPath = EmbeddedArtSource.audioPathOf(data)
         val bytes = reader.read(audioPath)
             ?: throw FileNotFoundException("no embedded picture in $audioPath")
-        return FetchResult.OfSource(
+        // The bytes are already on the device in the row's own audio file:
+        // this is a local read, not a cache hit and never a network one.
+        return SourceFetchResult(
             source = ImageSource(source = Buffer().write(bytes), fileSystem = FileSystem.SYSTEM),
             mimeType = null,
-            dataSource = DataSource.LOCAL,
+            dataSource = DataSource.DISK,
         )
     }
 

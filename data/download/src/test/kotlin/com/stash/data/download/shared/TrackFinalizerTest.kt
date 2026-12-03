@@ -118,10 +118,10 @@ class TrackFinalizerTest {
         art.delete()
     }
 
-    @Test fun `the row can point into the file's own embedded picture (storage modes)` = runTest {
+    @Test fun `the row can point into the file's own embedded picture (storage modes)`() = runTest {
         val art = File.createTempFile("art", ".jpg").apply { writeBytes(byteArrayOf(1)) }
         coEvery { albumArtCache.resolveArt(any()) } returns art
-        coEvery { metadataEmbedder.embedMetadata(any(), any(), any()) } returns Unit
+        coEvery { metadataEmbedder.embedMetadata(any(), any(), any()) } returns File("/library/x_tagged.flac")
         coEvery { albumArtCache.addressForNewCover(any(), any(), any()) } returns "embedded:/library/x.flac"
         coEvery {
             fileOrganizer.commitDownload(any(), any(), any(), any(), any(), any())

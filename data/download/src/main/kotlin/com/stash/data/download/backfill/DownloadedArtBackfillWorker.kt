@@ -139,7 +139,10 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
                 }
                 .getOrNull()
         }?.let { art -> runCatching { albumArtCache.persistArtFile(art) }.getOrNull() }
-        stamp(entity.id, fromUrl)
+        // Explicit return: K2 (Kotlin 2.3) rejects the block's implicit
+        // tail expression here — "Missing return statement" — which is what
+        // broke the v6 verification build.
+        return stamp(entity.id, fromUrl)
     }
 
     /**
