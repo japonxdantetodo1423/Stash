@@ -214,11 +214,12 @@ class NowPlayingWidgetStore @Inject constructor(
                     title = track.title.trim(),
                     artist = track.artist.trim(),
                     // The cover the service's resumed item shows (toAutoMediaItem):
-                    // the durable local copy first, as that path does — offline,
-                    // the URL is dead (#928). The blank check also drops the
-                    // downloaded-art backfill's "" sentinel, which raw entities
-                    // (unlike domain Tracks) still carry.
-                    artUrl = (track.albumArtPath ?: track.albumArtUrl)?.takeIf { it.isNotBlank() },
+                    // the durable local cover first, as that path does — offline,
+                    // the URL is dead (#928). A blank album_art_path is the
+                    // downloaded-art backfill's "" sentinel, not an address, so it
+                    // falls back to the URL exactly as every reader of the column
+                    // does (raw entities, unlike domain Tracks, still carry it).
+                    artUrl = track.albumArtPath?.takeIf { it.isNotBlank() } ?: track.albumArtUrl,
                     isPlaying = false,
                 ),
             )

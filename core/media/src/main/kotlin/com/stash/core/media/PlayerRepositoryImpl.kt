@@ -3630,11 +3630,19 @@ class PlayerRepositoryImpl @Inject constructor(
                             .setAlbumTitle(track.album)
                             .setArtworkUri(
                                 // A blank album_art_path is the downloaded-art
-                                // backfill's "" sentinel (#928), not an address, and an
-                                // "embedded:" one is a picture inside the row's own audio
-                                // file, which the system's loader cannot read: fall
-                                // through to the URL, as a null would.
-                                (track.albumArtPath?.takeIf { it.isNotBlank() && !EmbeddedArtSource.isEmbedded(it) } ?: track.albumArtUrl)?.let { Uri.parse(it) }
+                                // backfill's "" sentinel (#928), not an address. An
+                                // "embedded:" one is a picture inside the row's own
+                                // audio file, which no system loader can open — it
+                                // goes to the system through the app's read-only
+                                // EmbeddedArtProvider, which serves those bytes to
+                                // any ContentResolver client.
+                                track.albumArtPath?.takeIf { it.isNotBlank() }?.let { path ->
+                                    if (EmbeddedArtSource.isEmbedded(path)) {
+                                        Uri.parse(EmbeddedArtSource.systemArtUriFor(track.id))
+                                    } else {
+                                        Uri.parse(path)
+                                    }
+                                } ?: track.albumArtUrl?.let { Uri.parse(it) }
                             )
                             .setExtras(Bundle().apply {
                                 putLong(EXTRA_TRACK_ID, track.id)
@@ -5064,7 +5072,17 @@ class PlayerRepositoryImpl @Inject constructor(
             .setArtist(artist)
             .setAlbumTitle(album)
             .setArtworkUri(
-                (albumArtPath ?: albumArtUrl)?.toUri()
+                // The mapper already neutralised the "" sentinel; an
+                // "embedded:" address reaches the system through the app's
+                // read-only EmbeddedArtProvider instead — no system loader
+                // can open it as-is.
+                albumArtPath?.let { path ->
+                    if (EmbeddedArtSource.isEmbedded(path)) {
+                        Uri.parse(EmbeddedArtSource.systemArtUriFor(id))
+                    } else {
+                        path.toUri()
+                    }
+                } ?: albumArtUrl?.toUri()
             )
             .setExtras(Bundle().apply {
                 putLong(EXTRA_TRACK_ID, id)

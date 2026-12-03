@@ -64,10 +64,11 @@ import dagger.assisted.AssistedInject
  * failure stays stamped and only the unstamped tail is read again. The `""`
  * rows are retried wholesale on the next app version: the scheduler's
  * once-per-version gate (a new [BackfillVersionTracker] key) re-enqueues
- * the worker on every release, so a track whose file was temporarily
- * unreadable (or whose fetch failed offline) misses at most one release,
- * never forever. That trade (stamp and terminate, retry per version)
- * mirrors how [MetadataBackfillWorker] treats its own failures.
+ * the worker on every release — resetting those sentinels back to `NULL`
+ * first, so the batch query actually selects them again — so a track whose
+ * file was temporarily unreadable (or whose fetch failed offline) misses at
+ * most one release, never forever. That trade (stamp and terminate, retry
+ * per version) mirrors how [MetadataBackfillWorker] treats its own failures.
  *
  * No banner or progress surface: the pass is silent housekeeping the user
  * sees as covers simply reappearing, not as work to wait on.

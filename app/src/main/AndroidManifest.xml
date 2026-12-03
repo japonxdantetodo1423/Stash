@@ -280,5 +280,20 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!--
+            Read-only bridge for the system's media surfaces (#928): the media
+            notification, Android Auto and any other ContentResolver client cannot
+            open an "embedded:" cover address (a picture inside the row's own audio
+            file — only the app's image loader understands that convention). The
+            media-session builders swap such an address for
+            content://com.stash.app.embeddedart/art/<trackId> and the bytes are
+            served from here. Exported because those surfaces run in other
+            processes; it answers with one downloaded row's own embedded picture
+            and nothing else — no listing, no arbitrary paths, strictly read-only.
+        -->
+        <provider
+            android:name=".EmbeddedArtProvider"
+            android:authorities="com.stash.app.embeddedart"
+            android:exported="true" />
     </application>
 </manifest>

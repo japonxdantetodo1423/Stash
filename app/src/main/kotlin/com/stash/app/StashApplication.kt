@@ -28,6 +28,7 @@ import com.stash.core.data.repository.MusicRepositoryImpl
 import com.stash.core.data.sync.SyncNotificationManager
 import com.stash.data.download.backfill.MetadataBackfillScheduler
 import com.stash.data.download.backfill.DownloadedArtBackfillScheduler
+import com.stash.data.download.files.DownloadedCoverCleanupManager
 import com.stash.data.download.files.EmbeddedPictureReader
 import com.stash.data.download.lyrics.LyricsUpgradeTrigger
 import com.stash.data.download.ytdlp.YtDlpManager
@@ -322,6 +323,11 @@ class StashApplication : Application(), Configuration.Provider {
     /** #928: one quiet sweep per version that backfills downloaded tracks' durable covers. */
     @Inject
     lateinit var downloadedArtBackfillScheduler: DownloadedArtBackfillScheduler
+
+    /** #928 storage modes: Library Health's Cleanup run — resumed here when a
+     * previous run was cut short by the process dying mid-sweep. */
+    @Inject
+    lateinit var coverCleanupManager: DownloadedCoverCleanupManager
 
     /** Reads the picture embedded in a downloaded audio file (#928): the Coil
      *  pipeline's `embedded:` fetcher draws those cover addresses. */
@@ -837,6 +843,17 @@ class StashApplication : Application(), Configuration.Provider {
         // the durable cover copies new downloads write as they land. Idempotent.
         applicationScope.launch {
             downloadedArtBackfillScheduler.scheduleIfNeeded()
+        }
+        // #928 storage modes: a Cleanup run the process died mid-sweep leaves
+        // its pending marker behind; finish it here. No-op without the marker
+        // (the every-launch case), and the run itself refuses outside the
+        // read-from-audio-files mode, exactly like a manual one.
+        applicationScope.launch {
+            runCatching { coverCleanupManager.resumeIfNeeded() }
+                .onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    Log.w("StashStartup", "cover cleanup resume not started", it)
+                }
         }
         // No automatic lyrics walk over the library (owner decision 2026-10-21): the word-synced
         // upgrade runs only when the user asks (Settings → Playback → Lyrics → "Re-check library",

@@ -792,6 +792,7 @@ private fun CoverCleanupSection(
                     Text(
                         text = stringResource(
                             R.string.settings_library_health_cleanup_progress,
+                            state.percent,
                             state.processed,
                             total,
                         ),
@@ -818,6 +819,21 @@ private fun CoverCleanupSection(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    // A partially-failed run must not read as success: the
+                    // files that stayed (referenced by a row whose clear
+                    // failed, or whose delete failed) are counted here, and
+                    // the offer below stays up for the retry.
+                    if (state.filesRemaining > 0) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.settings_library_health_cleanup_remaining,
+                                state.filesRemaining,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     CoverCleanupOffer(mode, onStart)
                 }

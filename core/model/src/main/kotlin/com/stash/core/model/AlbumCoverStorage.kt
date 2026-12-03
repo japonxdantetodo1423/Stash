@@ -44,12 +44,23 @@ enum class AlbumCoverStorageMode {
  * The app's image loader turns these into bitmaps (app
  * `EmbeddedArtFetcher`), so library rows, Now Playing, the ambient palette
  * and the widget all draw them through the same Coil pipeline. System
- * media surfaces cannot read them and skip to the remote URL — the same
- * way they treat the `""` checked-and-none sentinel. The address leaves
- * with its audio file: deleting or replacing the track drops it.
+ * media surfaces (the notification, Android Auto) cannot open them as-is —
+ * the media-session builders swap them for [systemArtUriFor], which the
+ * app's read-only `EmbeddedArtProvider` serves to any ContentResolver
+ * client. The address leaves with its audio file: deleting or replacing
+ * the track drops it.
  */
 object EmbeddedArtSource {
     const val PREFIX = "embedded:"
+
+    /**
+     * The authority the app's `EmbeddedArtProvider` answers to. A fixed
+     * string, not `${applicationId}`-derived, so every build variant builds
+     * and serves the same address without needing the package name at the
+     * address-building sites; namespaced after the app to stay unique on a
+     * device.
+     */
+    const val SYSTEM_ART_AUTHORITY = "com.stash.app.embeddedart"
 
     /** The address of the picture embedded in [audioPathOrUri] (a plain path or a `content://` row). */
     fun uriFor(audioPathOrUri: String): String = PREFIX + audioPathOrUri
@@ -59,4 +70,19 @@ object EmbeddedArtSource {
 
     /** The audio file the address points into; only meaningful when [isEmbedded]. */
     fun audioPathOf(albumArtPath: String): String = albumArtPath.removePrefix(PREFIX)
+
+    /**
+     * A `content://` URI for the same embedded picture that the system's
+     * own loaders can read: the app's `EmbeddedArtProvider` serves the
+     * bytes for `content://…/art/<trackId>`. System media surfaces (the
+     * media notification, Android Auto) cannot open an [isEmbedded]
+     * address — it points INTO the row's own audio file by a convention
+     * only this app's image loader understands — so the media-session
+     * builders swap such an address for this URI before handing the item
+     * to Media3. The provider answers by track id: nothing but a
+     * downloaded row's own embedded picture is reachable through it.
+     */
+    fun systemArtUriFor(trackId: Long): String = "content://$SYSTEM_ART_AUTHORITY/$PATH_ART/$trackId"
+
+    private const val PATH_ART = "art"
 }

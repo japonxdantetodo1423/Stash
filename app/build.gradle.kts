@@ -176,7 +176,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 161
-        versionName = "0.9.125-v6"
+        versionName = "0.9.125-v7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Cloud storage sign-in. OneDrive redirects to `${applicationId}://oauth/onedrive` (the
         // data:cloud manifest declares it, so debug and release each get their own); Dropbox to
@@ -232,7 +232,7 @@ android {
         release {
             buildConfigField("String", "SYNC_BASE_URL", "\"$syncReleaseBaseUrl\"")
             buildConfigField("String", "SHARE_BASE_URL", "\"\"")
-            buildConfigField("Boolean", "WEB_LINK_ENABLED", "\"true\"")
+            buildConfigField("Boolean", "WEB_LINK_ENABLED", "true")
             // Stash accounts (plan 2026-11-29 A2): off in release until the owner's go. Off, no account screen can be
             // reached and no account route is ever called.
             buildConfigField("Boolean", "ACCOUNTS_ENABLED", "false")

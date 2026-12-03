@@ -158,10 +158,17 @@ internal fun TrackEntity.toAutoMediaItem(
                 .setArtworkUri(
                     (if (tileArt) autoTileArtUri(albumArtUrl) else albumArtUrl?.toUri())
                         // Blank album_art_path is the downloaded-art backfill's
-                        // "" sentinel (#928), not an address; an "embedded:" one
-                        // is a picture inside the row's own audio file, which the
-                        // system's loader cannot read either.
-                        ?: albumArtPath?.takeIf { it.isNotBlank() && !EmbeddedArtSource.isEmbedded(it) }?.toUri(),
+                        // "" sentinel (#928), not an address. An "embedded:" one
+                        // is a picture inside the row's own audio file, which no
+                        // system loader can open — the app's read-only
+                        // EmbeddedArtProvider serves it instead.
+                        ?: albumArtPath?.takeIf { it.isNotBlank() }?.let { path ->
+                            if (EmbeddedArtSource.isEmbedded(path)) {
+                                Uri.parse(EmbeddedArtSource.systemArtUriFor(id))
+                            } else {
+                                path.toUri()
+                            }
+                        },
                 )
                 .setIsPlayable(true)
                 .setIsBrowsable(false)

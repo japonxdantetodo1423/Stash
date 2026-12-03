@@ -1848,6 +1848,19 @@ interface TrackDao {
     )
     suspend fun getTracksNeedingDownloadedArt(limit: Int, offset: Int, includeEmbedded: Boolean): List<TrackEntity>
 
+    /**
+     * Puts every "checked and none" `""` sentinel (#928) back in play: the
+     * rows return to `IS NULL`, so the next backfill sweep re-derives them
+     * whatever the storage mode then in force asks of them. Called when a
+     * re-derivation actually wants them — a storage-mode change
+     * ([com.stash.data.download.backfill.DownloadedArtBackfillScheduler.requestBackfillNow])
+     * and the once-per-version sweep — because the sentinel only ever meant
+     * "checked, and the mode then in force had nothing for this row". A
+     * row the new rule also has nothing for simply gets stamped again.
+     */
+    @Query("UPDATE tracks SET album_art_path = NULL WHERE is_downloaded = 1 AND album_art_path = ''")
+    suspend fun resetCheckedAndNoneCoverSentinels()
+
     // ── Lyrics fetch (v0.9.36) ──────────────────────────────────────────
 
     /**
