@@ -49,9 +49,15 @@ import dagger.assisted.AssistedInject
  * without one falls to the remote rung, whose cover is stored wherever the
  * mode stores a download's (the read-from-audio-files mode skips the remote
  * rung entirely: nothing it resolves would be written, and the row's URL
- * still draws online). A mode switch to a copy-writing mode re-runs this
- * sweep over the `embedded:` rows too ([includeEmbedded]), re-deriving them
- * under the new rule.
+ * still draws online). A switch to the permanent mode re-runs this sweep
+ * over the `embedded:` rows too ([includeEmbedded]), re-deriving them as
+ * durable copies.
+ *
+ * The other two modes deliberately do NOT re-check the `embedded:` rows: the
+ * combined mode derives an `embedded:` address for a file that carries its
+ * own picture, which is exactly the condition that query selects on — the
+ * row would be handed back for ever and the sweep would never end. Those
+ * rows are already in the shape their mode wants.
  *
  * ## Termination
  * Every row this worker looks at gets stamped — a cover address or `""` —
@@ -86,14 +92,26 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val mode = coverPolicy.mode()
-        // A copy-writing mode also re-checks rows already carrying an
-        // "embedded:" address: a mode switch asked for durable copies.
-        val includeEmbedded = mode != AlbumCoverStorageMode.ORIGINAL
+        // Only the permanent mode re-checks rows already carrying an
+        // "embedded:" address: a switch to it asked for durable copies, and
+        // the re-derived row leaves the result set with a copy (never an
+        // "embedded:" address again).
+        //
+        // The other modes must NOT re-check them: the combined mode derives
+        // an "embedded:" address for a file that carries its own picture —
+        // the very condition the query selects on — so re-deriving it would
+        // hand back the same row for ever and the sweep would never end.
+        val includeEmbedded = mode == AlbumCoverStorageMode.PERMANENT
+        // Safety net: a row that stays in the result set after its stamp
+        // (a write that silently did nothing, a query that keeps matching
+        // it) is stamped once and then skipped, so the sweep always ends.
+        val seen = HashSet<Long>()
         while (true) {
             // OFFSET is always 0: each row leaves the result set via the
             // album_art_path stamp (a cover address OR the "" sentinel). See
             // the class KDoc.
             val batch = trackDao.getTracksNeedingDownloadedArt(BATCH_SIZE, offset = 0, includeEmbedded = includeEmbedded)
+                .filter { seen.add(it.id) }
             if (batch.isEmpty()) return Result.success()
             for (entity in batch) {
                 // A failed stamp write leaves the row IS NULL, so the next
