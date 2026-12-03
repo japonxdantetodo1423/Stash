@@ -62,7 +62,6 @@ class TrackFinalizer @Inject constructor(
         embedMetadata: Boolean = true,
     ): FinalizeResult = try {
         var art: File? = null
-        var artEmbedded = false
         var lookupBusy = false
         if (embedMetadata) {
             art = runCatching { albumArtCache.resolveArt(track) }
@@ -77,13 +76,12 @@ class TrackFinalizer @Inject constructor(
             // also reports whether the catalogue pass was too busy to be
             // asked (EmbedReport.lookupBusy, upstream): the caller marks
             // row-less songs by path for the tag lookup.
-            artEmbedded = runCatching { metadataEmbedder.embedMetadataReporting(sourceFile, track, art) }
+            runCatching { metadataEmbedder.embedMetadataReporting(sourceFile, track, art) }
                 .onSuccess { lookupBusy = it.lookupBusy }
                 .onFailure { e ->
                     if (e is CancellationException) throw e
                     Log.w(TAG, "metadata embed failed: ${e.message}")
                 }
-                .isSuccess && art != null
         }
         val committed: CommittedTrack = fileOrganizer.commitDownload(
             tempFile = sourceFile,
@@ -112,7 +110,7 @@ class TrackFinalizer @Inject constructor(
         // download that resolved art has an address to pick; null leaves the
         // row as it was (URL art online, the downloaded-art backfill can
         // fill it later).
-        val coverPath = art?.let { albumArtCache.addressForNewCover(committed.filePath, it, artEmbedded) }
+        val coverPath = art?.let { albumArtCache.addressForNewCover(committed.filePath, it) }
         FinalizeResult.Success(committed, meta, coverPath)
     } catch (e: CancellationException) {
         throw e
