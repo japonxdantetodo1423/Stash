@@ -1834,6 +1834,13 @@ interface TrackDao {
      * [includeEmbedded] also selects rows already carrying an
      * `embedded:` address ([com.stash.core.model.EmbeddedArtSource]): a
      * switch to a copy-writing storage mode asks for them to be re-derived.
+     *
+     * [includeChecked] also selects the rows stamped with the checked-and-none
+     * sentinel: they mean "no cover found under the mode that was in force",
+     * not "no cover, ever", so a mode switch asks for them to be checked again.
+     * Without it they are never selected again, and a song that had no cover
+     * under one mode keeps none under the next.
+     */
      */
     @Query(
         """
@@ -1841,12 +1848,18 @@ interface TrackDao {
         WHERE is_downloaded = 1
           AND file_path IS NOT NULL
           AND (album_art_path IS NULL
-               OR (:includeEmbedded AND album_art_path LIKE 'embedded:%'))
+               OR (:includeEmbedded AND album_art_path LIKE 'embedded:%')
+               OR (:includeChecked AND album_art_path = ''))
         ORDER BY id ASC
         LIMIT :limit OFFSET :offset
         """
     )
-    suspend fun getTracksNeedingDownloadedArt(limit: Int, offset: Int, includeEmbedded: Boolean): List<TrackEntity>
+    suspend fun getTracksNeedingDownloadedArt(
+        limit: Int,
+        offset: Int,
+        includeEmbedded: Boolean,
+        includeChecked: Boolean = false,
+    ): List<TrackEntity>
 
     // ── Lyrics fetch (v0.9.36) ──────────────────────────────────────────
 

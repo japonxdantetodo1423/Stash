@@ -59,6 +59,14 @@ import dagger.assisted.AssistedInject
  * row would be handed back for ever and the sweep would never end. Those
  * rows are already in the shape their mode wants.
  *
+ * ## A mode switch
+ * The rows stamped with the "" sentinel mean "no cover found under the mode
+ * that was in force", not "no cover, ever". A mode switch asks for them to
+ * be checked again ([includeChecked]): the remote cover or a copy may well
+ * exist under the new rule. The mode the last pass ran under is recorded
+ * (AlbumCoverStoragePreference), so the re-check happens once per switch
+ * and not on every pass.
+ *
  * ## Termination
  * Every row this worker looks at gets stamped — a cover address or `""` —
  * so the batch query normally makes progress and the loop ends on the first
@@ -87,6 +95,7 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
     private val pictureReader: EmbeddedPictureReader,
     private val coverStore: DownloadedCoverStore,
     private val coverPolicy: DownloadedCoverPolicy,
+    private val preference: com.stash.core.data.prefs.AlbumCoverStoragePreference,
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
@@ -101,6 +110,14 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
         // the very condition the query selects on — so re-deriving it would
         // hand back the same row for ever and the sweep would never end.
         val includeEmbedded = mode == AlbumCoverStorageMode.PERMANENT
+        // The rows stamped with the checked-and-none sentinel mean "no
+        // cover found under the mode that was in force", not "no cover,
+        // ever": a mode switch asks for them to be checked again, or a
+        // song with no cover under one mode would keep none under the
+        // next (the remote cover, a copy - the old mode may simply not
+        // have had it).
+        val includeChecked = runCatching { preference.modeChangedSinceApplied() }
+            .getOrDefault(false)
         // Safety net: a row that stays in the result set after its stamp
         // (a write that silently did nothing, a query that keeps matching
         // it) is stamped once and then skipped, so the sweep always ends.
@@ -109,9 +126,20 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
             // OFFSET is always 0: each row leaves the result set via the
             // album_art_path stamp (a cover address OR the "" sentinel). See
             // the class KDoc.
-            val batch = trackDao.getTracksNeedingDownloadedArt(BATCH_SIZE, offset = 0, includeEmbedded = includeEmbedded)
+            val batch = trackDao.getTracksNeedingDownloadedArt(
+                BATCH_SIZE,
+                offset = 0,
+                includeEmbedded = includeEmbedded,
+                includeChecked = includeChecked,
+            )
                 .filter { seen.add(it.id) }
-            if (batch.isEmpty()) return Result.success()
+            if (batch.isEmpty()) {
+                // The pass ran under this mode: the rows it stamped are
+                // only worth re-checking when the mode changes.
+                runCatching { preference.markApplied(mode) }
+                    .onFailure { e -> Log.w(TAG, "recording the applied cover mode failed: " + e.message) }
+                return Result.success()
+            }
             for (entity in batch) {
                 // A failed stamp write leaves the row IS NULL, so the next
                 // offset-0 query would select it again forever. Stop the run
