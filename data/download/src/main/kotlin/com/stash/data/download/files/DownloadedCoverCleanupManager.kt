@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -56,8 +57,19 @@ class DownloadedCoverCleanupManager @Inject constructor(
     private val _state = MutableStateFlow<CoverCleanupState>(CoverCleanupState.Idle)
     val state: StateFlow<CoverCleanupState> = _state.asStateFlow()
 
-    /** Whether the storage-mode picker should hold still (Library & Storage watches this). */
-    val running: Boolean get() = _state.value is CoverCleanupState.Running
+    /** The claim [start] takes before launching, so a second start is a no-op. */
+    private val inFlight = AtomicBoolean(false)
+
+    /**
+     * Whether a run is in flight — the storage-mode picker holds still while
+     * it works (Library & Storage watches this).
+     *
+     * The flag, not the state: [start] claims it before the coroutine runs,
+     * so two taps in the same instant cannot both start a run (the state
+     * only turns [CoverCleanupState.Running] once the coroutine is
+     * scheduled).
+     */
+    val running: Boolean get() = inFlight.get()
 
     /**
      * Starts the run. A no-op while one is already going, and outside
@@ -65,8 +77,14 @@ class DownloadedCoverCleanupManager @Inject constructor(
      * is the guard behind the UI.
      */
     fun start() {
-        if (running) return
-        scope.launch { run() }
+        if (!inFlight.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                run()
+            } finally {
+                inFlight.set(false)
+            }
+        }
     }
 
     private suspend fun run() {
