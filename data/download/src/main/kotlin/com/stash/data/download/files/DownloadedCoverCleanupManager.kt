@@ -1,20 +1,25 @@
 package com.stash.data.download.files
 
+import android.content.Context
 import android.util.Log
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkManager
 import com.stash.core.data.db.dao.TrackDao
 import com.stash.core.data.prefs.AlbumCoverStoragePreference
 import com.stash.core.model.AlbumCoverStorageMode
+import com.stash.data.download.backfill.DownloadedArtBackfillScheduler
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -45,59 +50,73 @@ sealed interface CoverCleanupState {
  * after the run the downloaded-art backfill re-derives each row under the
  * mode then in force.
  *
- * A @Singleton with its own app-lifetime scope (instantiated inline, like
- * LikeCoordinator — no Hilt qualifier exists in this codebase): the run
- * must outlive the Library Health screen, and the storage picker stays
- * locked while it works ([state] is what both screens watch).
+ * The run itself is a WorkManager job ([CoverCleanupWorker]) and its state
+ * lives on disk ([CoverCleanupStateStore]), so both outlive the process:
+ * Android can kill the app mid-run and WorkManager resumes it, while the
+ * screens re-read the store and show the run where it stands instead of
+ * forgetting it was ever going. A @Singleton facade (instantiated inline,
+ * like LikeCoordinator — no Hilt qualifier exists in this codebase): the
+ * storage picker stays locked while the run works ([state] is what both
+ * screens watch), and [start] is the one place the job is asked for.
  */
 @Singleton
 class DownloadedCoverCleanupManager @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val trackDao: TrackDao,
     private val coverStore: DownloadedCoverStore,
     private val preference: AlbumCoverStoragePreference,
-    private val backfillScheduler: com.stash.data.download.backfill.DownloadedArtBackfillScheduler,
+    private val backfillScheduler: DownloadedArtBackfillScheduler,
+    private val stateStore: CoverCleanupStateStore,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-    private val _state = MutableStateFlow<CoverCleanupState>(CoverCleanupState.Idle)
-    val state: StateFlow<CoverCleanupState> = _state.asStateFlow()
-
-    /** The claim [start] takes before launching, so a second start is a no-op. */
-    private val inFlight = AtomicBoolean(false)
-
     /**
-     * Whether a run is in flight — the storage-mode picker holds still while
-     * it works (Library & Storage watches this).
-     *
-     * The flag, not the state: [start] claims it before the coroutine runs,
-     * so two taps in the same instant cannot both start a run (the state
-     * only turns [CoverCleanupState.Running] once the coroutine is
-     * scheduled).
+     * The run's state, cold from disk and warmed into a [StateFlow] for the
+     * screens (Library Health shows it, Library & Storage locks the mode
+     * picker on it). The relay scope only ever carries DataStore emissions;
+     * the run itself is WorkManager's, not this scope's.
      */
-    val running: Boolean get() = inFlight.get()
+    val state: StateFlow<CoverCleanupState> = stateStore.state.stateIn(
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = CoverCleanupState.Idle,
+    )
 
     /**
-     * Starts the run. A no-op while one is already going, and outside
-     * [AlbumCoverStorageMode.ORIGINAL] — the UI only offers it there; this
-     * is the guard behind the UI.
+     * Asks for the run. [ExistingWorkPolicy.KEEP] is the claim: a second
+     * ask while the job is enqueued or running is a no-op, atomically —
+     * the in-process flag this used to need cannot survive the process,
+     * and WorkManager's unique-work table can.
      */
     fun start() {
-        if (!inFlight.compareAndSet(false, true)) return
-        scope.launch {
-            try {
-                run()
-            } finally {
-                inFlight.set(false)
-            }
-        }
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            CoverCleanupWorker.UNIQUE_WORK_NAME,
+            ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<CoverCleanupWorker>()
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build(),
+        )
     }
 
-    private suspend fun run() {
+    /**
+     * One whole pass, the body [CoverCleanupWorker] runs (and the manager's
+     * tests run directly): idempotent and resumable — rows already cleared
+     * clear again as no-ops, files already deleted are simply not in the
+     * directory any more — so a run interrupted by process death and re-run
+     * by WorkManager picks up where the directory stands rather than
+     * starting from a wrong assumption.
+     *
+     * @return true when the pass completed (or was refused); false when it
+     * broke in a way worth a retry, so the worker maps it to
+     * `Result.retry()` and WorkManager's backoff spaces the next attempt.
+     */
+    internal suspend fun runOnce(): Boolean = withContext(Dispatchers.IO) {
         if (runCatching { preference.current() }.getOrNull() != AlbumCoverStorageMode.ORIGINAL) {
             Log.w(TAG, "cleanup requested outside Read-from-audio-files mode; ignored")
-            return
+            runCatching { stateStore.setIdle() }
+                .onFailure { e -> Log.w(TAG, "recording the refused cleanup failed: ${e.message}") }
+            return@withContext true
         }
-        _state.value = CoverCleanupState.Running(0, 0)
+        runCatching { stateStore.setRunning(0, 0) }
+            .onFailure { e -> Log.w(TAG, "recording the cleanup start failed: ${e.message}") }
         try {
             val durablePrefix = coverStore.dir.absolutePath + File.separator
             // Rows first: every address into the durable store is cleared, so
@@ -111,18 +130,16 @@ class DownloadedCoverCleanupManager @Inject constructor(
             // is not there any more — the one way this run could make the
             // library worse than before it.
             val failedToClear = mutableSetOf<String>()
-            withContext(Dispatchers.IO) {
-                trackDao.distinctAlbumArtPaths()
-                    .filter { it.startsWith(durablePrefix) }
-                    .forEach { path ->
-                        runCatching { trackDao.clearAlbumArtPath(path) }
-                            .onFailure { e ->
-                                if (e is CancellationException) throw e
-                                failedToClear += path
-                                Log.w(TAG, "clearing $path failed: ${e.message}")
-                            }
-                    }
-            }
+            trackDao.distinctAlbumArtPaths()
+                .filter { it.startsWith(durablePrefix) }
+                .forEach { path ->
+                    runCatching { trackDao.clearAlbumArtPath(path) }
+                        .onFailure { e ->
+                            if (e is CancellationException) throw e
+                            failedToClear += path
+                            Log.w(TAG, "clearing $path failed: ${e.message}")
+                        }
+                }
             // And whatever still points into the store after that pass - a
             // row that was written again meanwhile, a clear that did not
             // take - keeps its file too.
@@ -146,8 +163,9 @@ class DownloadedCoverCleanupManager @Inject constructor(
                 .orEmpty()
                 .sortedBy { it.name }
             if (files.isEmpty()) {
-                _state.value = CoverCleanupState.Done(0, 0L, 0)
-                return
+                runCatching { stateStore.setDone(0, 0L, 0) }
+                    .onFailure { e -> Log.w(TAG, "recording the empty cleanup result failed: ${e.message}") }
+                return@withContext true
             }
             var processed = 0
             var deleted = 0
@@ -170,21 +188,31 @@ class DownloadedCoverCleanupManager @Inject constructor(
                     Log.w(TAG, "deleting ${file.name} failed; it is still there")
                 }
                 processed++
-                _state.value = CoverCleanupState.Running(processed, files.size)
+                // Every step lands on disk, so a screen opened mid-run (or
+                // after the process died) reads exactly where the pass
+                // stands — the persistence the in-memory flow lacked.
+                runCatching { stateStore.setRunning(processed, files.size) }
+                    .onFailure { e -> Log.w(TAG, "recording the cleanup progress failed: ${e.message}") }
             }
-            _state.value = CoverCleanupState.Done(deleted, freed, kept)
+            runCatching { stateStore.setDone(deleted, freed, kept) }
+                .onFailure { e -> Log.w(TAG, "recording the cleanup result failed: ${e.message}") }
             // The cleared rows are re-derived under the mode in force
             // (read-from-audio-files: each file's own picture). Idempotent
             // and self-draining, so a failed enqueue only delays it to the
             // next version's sweep.
             runCatching { backfillScheduler.requestBackfillNow() }
                 .onFailure { e -> Log.w(TAG, "re-enqueuing the cover backfill after cleanup failed: ${e.message}") }
+            true
         } catch (e: CancellationException) {
-            _state.value = CoverCleanupState.Idle
+            // The worker was stopped, not failed: WorkManager keeps the job
+            // enqueued and re-runs it, so the on-disk state deliberately
+            // stays where the pass left it — Running is still the truth.
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "cleanup failed: ${e.message}")
-            _state.value = CoverCleanupState.Idle
+            runCatching { stateStore.setIdle() }
+                .onFailure { e2 -> Log.w(TAG, "recording the failed cleanup failed: ${e2.message}") }
+            false
         }
     }
 

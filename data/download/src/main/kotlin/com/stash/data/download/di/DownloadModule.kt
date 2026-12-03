@@ -22,11 +22,11 @@ import javax.inject.Singleton
 abstract class DownloadModule {
 
     /**
-     * Provides [TrackDownloaderImpl] wherever [TrackDownloader] is injected.
+     * Provides [TrackUploaderImpl] wherever [TrackUploader] is injected.
      */
     @Binds
     @Singleton
-    abstract fun bindTrackDownloader(impl: TrackDownloaderImpl): TrackDownloader
+    abstract fun bindTrackUploader(impl: TrackUploaderImpl): TrackUploader
 
     /**
      * Provides [QualityPreferencesManager] wherever [QualityPreference] is injected.
@@ -35,7 +35,7 @@ abstract class DownloadModule {
     @Singleton
     abstract fun bindQualityPreference(impl: QualityPreferencesManager): QualityPreference
 
-    /** Save to Google Drive names songs the way the downloader does ([DriveUploadNaming]). */
+    /** Save to Google Drive names songs the way the uploader does ([DriveUploadNaming]). */
     @Binds
     @Singleton
     abstract fun bindUploadNaming(impl: com.stash.data.download.cloud.DriveUploadNaming): com.stash.data.cloud.upload.UploadNaming
@@ -47,4 +47,13 @@ abstract class DownloadModule {
     /** The one-time check for clips reads each FLAC's end through the file's own path or document. */
     @Binds
     abstract fun bindFlacLengthsReader(impl: com.stash.data.download.clips.FlacTailReader): com.stash.data.download.clips.FlacLengthsReader
+
+    /**
+     * Library Health's cover-cleanup state outlives the process (the run is
+     * a WorkManager job): the on-disk store its worker writes and the
+     * screens read.
+     */
+    @Binds
+    @Singleton
+    abstract fun bindCoverCleanupStateStore(impl: com.stash.data.download.files.DataStoreCoverCleanupStateStore): com.stash.data.download.files.CoverCleanupStateStore
 }
