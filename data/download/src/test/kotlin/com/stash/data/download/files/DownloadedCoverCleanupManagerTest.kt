@@ -52,10 +52,16 @@ class DownloadedCoverCleanupManagerTest {
         val shared = cover("cover_aaa.jpg")
         val lone = cover("cover_bbb.jpg")
         val cleared = slot<String>()
-        coEvery { trackDao.distinctAlbumArtPaths() } returns listOf(
-            shared.absolutePath,
-            "embedded:/music/elsewhere.flac",
-            "https://i.scdn.co/image/remote.jpg",
+        // The first pass sees the rows that point into the store; the
+        // second (the check of what is still referenced) sees none: the
+        // rows were cleared, so the files are free to go.
+        coEvery { trackDao.distinctAlbumArtPaths() } returnsMany listOf(
+            listOf(
+                shared.absolutePath,
+                "embedded:/music/elsewhere.flac",
+                "https://i.scdn.co/image/remote.jpg",
+            ),
+            emptyList(),
         )
         coEvery { trackDao.clearAlbumArtPath(capture(cleared)) } returns Unit
 
@@ -70,6 +76,27 @@ class DownloadedCoverCleanupManagerTest {
         assertThat(lone.exists()).isFalse()
         assertThat(done.filesDeleted).isEqualTo(2)
         assertThat(done.bytesFreed).isEqualTo(200L)
+    }
+
+    @Test
+    fun `a cover a row still points at is kept, not deleted`() = runBlocking {
+        // The row could not be cleared (the write failed), so the file
+        // stays: deleting it would leave the song pointing at a picture
+        // that is not there any more.
+        val shared = cover("cover_aaa.jpg")
+        coEvery { trackDao.distinctAlbumArtPaths() } returnsMany listOf(
+            listOf(shared.absolutePath),
+            listOf(shared.absolutePath),
+        )
+        coEvery { trackDao.clearAlbumArtPath(any()) } throws IllegalStateException("db locked")
+
+        val subject = manager()
+        subject.start()
+        val done = withTimeout(10_000) { subject.state.first { it is CoverCleanupState.Done } } as CoverCleanupState.Done
+
+        assertThat(shared.exists()).isTrue()
+        assertThat(done.filesDeleted).isEqualTo(0)
+        assertThat(done.filesKept).isEqualTo(1)
     }
 
     @Test

@@ -818,6 +818,20 @@ private fun CoverCleanupSection(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    // The files that stayed: a song still shows one, or the
+                    // delete failed. They still take space, so the user is
+                    // told rather than left thinking the storage is free.
+                    if (state.filesKept > 0) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.settings_library_health_cleanup_kept,
+                                state.filesKept,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     CoverCleanupOffer(mode, onStart)
                 }

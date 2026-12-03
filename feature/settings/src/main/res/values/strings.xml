@@ -1080,6 +1080,7 @@
     <string name="settings_library_health_cleanup_progress">Cleaning up… %1$d / %2$d covers</string>
     <string name="settings_library_health_cleanup_done">Removed %1$d cover files — %2$s freed.</string>
     <string name="settings_library_health_cleanup_done_none">Nothing to remove — no stored cover copies.</string>
+    <string name="settings_library_health_cleanup_kept">%1$d cover files were kept: a song still shows one, or it could not be deleted. They still take space.</string>
     <string name="settings_library_health_cleanup_locked_desc">Cleanup is available once Album cover storage (Library &amp; Storage) is set to Read from audio files.</string>
     <string name="settings_library_health_fetch_lyrics_title">Fetch lyrics</string>
     <string name="settings_library_health_fetch_lyrics_queued_desc">Queued, waiting for a suitable connection. Tap to start now on any network.</string>

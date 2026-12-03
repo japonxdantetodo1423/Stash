@@ -26,7 +26,12 @@ import javax.inject.Singleton
 sealed interface CoverCleanupState {
     data object Idle : CoverCleanupState
     data class Running(val processed: Int, val total: Int) : CoverCleanupState
-    data class Done(val filesDeleted: Int, val bytesFreed: Long) : CoverCleanupState
+    /**
+     * The run ended. [filesKept] counts the files that were NOT deleted
+     * because a song still points at them (or the row could not be
+     * cleared): they still take space, and the user is told so.
+     */
+    data class Done(val filesDeleted: Int, val bytesFreed: Long, val filesKept: Int = 0) : CoverCleanupState
 }
 
 /**
@@ -100,6 +105,12 @@ class DownloadedCoverCleanupManager @Inject constructor(
             // re-derives them) — never onto a file that is about to go. An
             // "embedded:" address is the audio file's own picture, not a
             // stored copy: the prefix check leaves those rows alone.
+            //
+            // A row that could NOT be cleared is remembered: its file stays.
+            // Deleting it would leave that song pointing at a picture that
+            // is not there any more — the one way this run could make the
+            // library worse than before it.
+            val failedToClear = mutableSetOf<String>()
             withContext(Dispatchers.IO) {
                 trackDao.distinctAlbumArtPaths()
                     .filter { it.startsWith(durablePrefix) }
@@ -107,9 +118,22 @@ class DownloadedCoverCleanupManager @Inject constructor(
                         runCatching { trackDao.clearAlbumArtPath(path) }
                             .onFailure { e ->
                                 if (e is CancellationException) throw e
+                                failedToClear += path
                                 Log.w(TAG, "clearing $path failed: ${e.message}")
                             }
                     }
+            }
+            // And whatever still points into the store after that pass - a
+            // row that was written again meanwhile, a clear that did not
+            // take - keeps its file too.
+            val stillReferenced = runCatching {
+                trackDao.distinctAlbumArtPaths().filter { it.startsWith(durablePrefix) }.toSet()
+            }.getOrElse { e ->
+                if (e is CancellationException) throw e
+                // The check itself failed: keep everything, a leftover file
+                // is harmless and a whole album's lost covers are not.
+                Log.w(TAG, "checking the remaining cover references failed: " + e.message)
+                failedToClear.toSet()
             }
             // Files last, one by one: progress is honest (the counter is
             // unique files, not songs — one album's songs share a file), and
@@ -122,22 +146,33 @@ class DownloadedCoverCleanupManager @Inject constructor(
                 .orEmpty()
                 .sortedBy { it.name }
             if (files.isEmpty()) {
-                _state.value = CoverCleanupState.Done(0, 0L)
+                _state.value = CoverCleanupState.Done(0, 0L, 0)
                 return
             }
             var processed = 0
             var deleted = 0
             var freed = 0L
+            var kept = 0
             for (file in files) {
                 val bytes = file.length()
-                if (runCatching { file.delete() }.getOrDefault(false)) {
+                // A file a song still shows stays: a leftover cover copy is
+                // harmless, a song with no cover at all is not.
+                val inUse = file.absolutePath in failedToClear || file.absolutePath in stillReferenced
+                if (inUse) {
+                    kept++
+                } else if (runCatching { file.delete() }.getOrDefault(false)) {
                     deleted++
                     freed += bytes
+                } else {
+                    // The delete failed: the file is still there, and the
+                    // user is told the space was not freed.
+                    kept++
+                    Log.w(TAG, "deleting ${file.name} failed; it is still there")
                 }
                 processed++
                 _state.value = CoverCleanupState.Running(processed, files.size)
             }
-            _state.value = CoverCleanupState.Done(deleted, freed)
+            _state.value = CoverCleanupState.Done(deleted, freed, kept)
             // The cleared rows are re-derived under the mode in force
             // (read-from-audio-files: each file's own picture). Idempotent
             // and self-draining, so a failed enqueue only delays it to the
