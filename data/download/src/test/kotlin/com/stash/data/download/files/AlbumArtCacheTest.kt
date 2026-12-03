@@ -39,6 +39,8 @@ class AlbumArtCacheTest {
     private val persistDir = File(System.getProperty("java.io.tmpdir"), "persistart-test-${System.nanoTime()}")
     private val fileOrganizer: FileOrganizer = mockk()
     private val httpClient: OkHttpClient = mockk()
+    /** The reader that says whether a file carries its own picture. */
+    private val pictureReader: EmbeddedPictureReader = mockk()
     private lateinit var subject: AlbumArtCache
 
     /**
@@ -57,7 +59,9 @@ class AlbumArtCacheTest {
     @Before fun setUp() {
         cacheDir.mkdirs()
         every { fileOrganizer.getAlbumArtDir() } returns cacheDir
-        subject = AlbumArtCache(fileOrganizer, httpClient, scaler, DownloadedCoverStore(persistDir), coverPolicy())
+        // No file carries a picture unless a test says so.
+        coEvery { pictureReader.read(any()) } returns null
+        subject = AlbumArtCache(fileOrganizer, httpClient, scaler, DownloadedCoverStore(persistDir), coverPolicy(), pictureReader)
     }
 
     /** A real policy over a stubbed preference — the address tests pick the mode per case. */
@@ -69,7 +73,7 @@ class AlbumArtCacheTest {
 
     /** A fresh cache with a specific storage mode in force. */
     private fun subject(mode: AlbumCoverStorageMode): AlbumArtCache =
-        AlbumArtCache(fileOrganizer, httpClient, scaler, DownloadedCoverStore(persistDir), coverPolicy(mode))
+        AlbumArtCache(fileOrganizer, httpClient, scaler, DownloadedCoverStore(persistDir), coverPolicy(mode), pictureReader)
 
     @After fun tearDown() {
         cacheDir.deleteRecursively()
@@ -102,7 +106,7 @@ class AlbumArtCacheTest {
 
     @Test fun `permanent copies always record the durable copy`() = runTest {
         val art = File(cacheDir, "cover.jpg").apply { writeBytes(ByteArray(64) { 7 }) }
-        val path = subject(AlbumCoverStorageMode.PERMANENT).addressForNewCover("/music/a.flac", art, artEmbedded = true)
+        val path = subject(AlbumCoverStorageMode.PERMANENT).addressForNewCover("/music/a.flac", art)
         assertNotNull(path)
         // The copy exists in the durable store and carries the art's bytes.
         assertTrue(ByteArray(64) { 7 }.contentEquals(File(path!!).readBytes()))
@@ -110,25 +114,38 @@ class AlbumArtCacheTest {
 
     @Test fun `read-from-audio-files records the file's own picture, no copy`() = runTest {
         val art = File(cacheDir, "cover.jpg").apply { writeBytes(ByteArray(64) { 7 }) }
-        val path = subject(AlbumCoverStorageMode.ORIGINAL).addressForNewCover("/music/a.flac", art, artEmbedded = true)
+        coEvery { pictureReader.read("/music/a.flac") } returns ByteArray(32) { 1 }
+        val path = subject(AlbumCoverStorageMode.ORIGINAL).addressForNewCover("/music/a.flac", art)
         assertEquals("embedded:/music/a.flac", path)
         // Nothing was written to the durable store.
         assertTrue(persistDir.listFiles().orEmpty().filter { it.name.startsWith(DownloadedCoverStore.PREFIX) }.isEmpty())
     }
 
+    @Test fun `read-from-audio-files writes no address for a file without a picture`() = runTest {
+        // The picture is read BACK from the file: an "embedded:" address for
+        // a file that carries none is a row that renders blank.
+        val art = File(cacheDir, "cover.jpg").apply { writeBytes(ByteArray(64) { 7 }) }
+        coEvery { pictureReader.read("/music/a.flac") } returns null
+        assertNull(subject(AlbumCoverStorageMode.ORIGINAL).addressForNewCover("/music/a.flac", art))
+        // No copy either: this mode never writes one.
+        assertTrue(persistDir.listFiles().orEmpty().filter { it.name.startsWith(DownloadedCoverStore.PREFIX) }.isEmpty())
+    }
+
     @Test fun `combined records the embedded picture and copies only when the file has none`() = runTest {
         val art = File(cacheDir, "cover.jpg").apply { writeBytes(ByteArray(64) { 7 }) }
-        val embedded = subject(AlbumCoverStorageMode.COMBINED).addressForNewCover("/music/a.flac", art, artEmbedded = true)
+        coEvery { pictureReader.read("/music/a.flac") } returns ByteArray(32) { 1 }
+        coEvery { pictureReader.read("/music/b.flac") } returns null
+        val embedded = subject(AlbumCoverStorageMode.COMBINED).addressForNewCover("/music/a.flac", art)
         assertEquals("embedded:/music/a.flac", embedded)
-        // The embed failed (or nothing was embedded): the copy is the backup.
-        val backup = subject(AlbumCoverStorageMode.COMBINED).addressForNewCover("/music/b.flac", art, artEmbedded = false)
+        // The file carries no picture: the copy is the backup.
+        val backup = subject(AlbumCoverStorageMode.COMBINED).addressForNewCover("/music/b.flac", art)
         assertNotNull(backup)
         assertTrue(backup!!.startsWith(persistDir.absolutePath))
     }
 
     @Test fun `no resolved art means no address, in every mode`() = runTest {
         for (mode in AlbumCoverStorageMode.entries) {
-            assertNull(subject(mode).addressForNewCover("/music/a.flac", null, artEmbedded = false))
+            assertNull(subject(mode).addressForNewCover("/music/a.flac", null))
         }
     }
 

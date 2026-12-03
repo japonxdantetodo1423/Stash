@@ -629,7 +629,6 @@ class DownloadManager @Inject constructor(
         // suspend, so it runs even when the coroutine is cancelled.
         var committedFile = false
         var resolvedArt: File? = null
-        var artEmbedded = false
         val committed = try {
             // Embed clean Stash-side tags + cover art into the file before
             // commit. yt-dlp's --embed-metadata leaves YouTube-flavoured tags
@@ -639,14 +638,11 @@ class DownloadManager @Inject constructor(
             // stay in place. A cancel is not a failure: it propagates.
             val art = artDeferred.await()
             resolvedArt = art
-            // Whether the embedder actually put the resolved cover in the
-            // file decides between the storage modes' addresses below.
-            artEmbedded = runCatching { metadataEmbedder.embedMetadata(downloadedFile, effectiveTrack, art) }
+            runCatching { metadataEmbedder.embedMetadata(downloadedFile, effectiveTrack, art) }
                 .onFailure {
                     if (it is kotlinx.coroutines.CancellationException) throw it
                     Log.w(TAG, "metadata embed failed for ${track.id}: ${it.message}")
                 }
-                .isSuccess && art != null
 
             // Metadata + cover art written above by MetadataEmbedder. yt-dlp's
             // --embed-metadata still runs as a fallback layer (see toYtDlpArgs).
@@ -684,7 +680,7 @@ class DownloadManager @Inject constructor(
         // path free of any policy read.
         persistCoverArtPath(
             track.id,
-            resolvedArt?.let { albumArtCache.addressForNewCover(committed.filePath, it, artEmbedded) },
+            resolvedArt?.let { albumArtCache.addressForNewCover(committed.filePath, it) },
         )
         // v0.9.36 lyrics integration: fire the post-download lyrics fetch
         // on the same success boundary as the metadata stamp so any track

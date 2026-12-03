@@ -2,6 +2,7 @@ package com.stash.data.download.files
 
 import android.util.Log
 import com.stash.core.common.ArtUrlSizer
+import com.stash.core.model.AlbumCoverStorageMode
 import com.stash.core.model.EmbeddedArtSource
 import com.stash.core.model.Track
 import kotlinx.coroutines.CancellationException
@@ -53,6 +54,7 @@ class AlbumArtCache @Inject constructor(
     private val scaler: EmbedArtScaler,
     private val coverStore: DownloadedCoverStore,
     private val coverPolicy: DownloadedCoverPolicy,
+    private val embeddedPictureReader: EmbeddedPictureReader,
 ) {
     /**
      * The covers being fetched right now, by stored URL; each entry completes when its fetch is
@@ -109,21 +111,57 @@ class AlbumArtCache @Inject constructor(
      * own embedded picture, or the embedded picture with a copy only when
      * the file carries none — whichever the user's Album cover storage
      * choice says. [art] is the cover this download resolved (null = none),
-     * [artEmbedded] whether the embedder actually put it in the file,
      * [committedAudioPath] the library file it went into.
+     *
+     * Whether the file really carries the picture is READ BACK from it
+     * ([EmbeddedPictureReader]), not taken on the embedder's word: ffmpeg
+     * can succeed and still leave no picture behind (a format it writes the
+     * tags to but not the cover to, a stream it could not attach). An
+     * "embedded:" address pointing at a file without a picture is a row
+     * that renders blank — exactly what this whole fix is about — so the
+     * address is only given when the bytes are really there.
      *
      * Null when there is no address to record — no art at all, or a copy
      * the mode wanted but the store could not write — and the caller
      * leaves the row alone, exactly as [persistArtFile]'s callers do.
      */
-    suspend fun addressForNewCover(committedAudioPath: String, art: File?, artEmbedded: Boolean): String? {
+    suspend fun addressForNewCover(committedAudioPath: String, art: File?): String? {
+        // No resolved cover: the download has nothing to point at. The
+        // callers only ask when they resolved one.
+        if (art == null) return null
         val mode = coverPolicy.mode()
-        val hasEmbedded = artEmbedded && art != null
-        return when {
-            art != null && coverPolicy.wantsDurableCopy(mode, hasEmbeddedArt = hasEmbedded) -> persistArtFile(art)
-            hasEmbedded -> EmbeddedArtSource.uriFor(committedAudioPath)
-            else -> null
+        // The permanent mode writes a copy of the resolved cover either way,
+        // so it never needs the file to carry a picture: no read-back, no
+        // extra I/O on the download path.
+        if (mode == AlbumCoverStorageMode.PERMANENT) {
+            return persistArtFile(art)
         }
+        val hasEmbedded = hasEmbeddedPicture(committedAudioPath)
+        return when (mode) {
+            // The file's own picture: no second copy of the bytes on disk.
+            AlbumCoverStorageMode.ORIGINAL ->
+                if (hasEmbedded) EmbeddedArtSource.uriFor(committedAudioPath) else null
+            // The embedded picture, and a durable copy only for a file that
+            // carries none — so every track keeps an offline cover.
+            AlbumCoverStorageMode.COMBINED ->
+                if (hasEmbedded) EmbeddedArtSource.uriFor(committedAudioPath)
+                else persistArtFile(art)
+        }
+    }
+
+    /**
+     * Whether [audioPath] carries an embedded picture right now. A file that
+     * cannot be read (gone, a SAF row whose grant lapsed) counts as "no":
+     * the address would point at nothing.
+     */
+    private suspend fun hasEmbeddedPicture(audioPath: String): Boolean {
+        val bytes = runCatching { embeddedPictureReader.read(audioPath) }
+            .onFailure { e ->
+                if (e is CancellationException) throw e
+                Log.w(TAG, "embedded picture read failed for ${audioPath.substringAfterLast('/')}: ${e.message}")
+            }
+            .getOrNull()
+        return bytes != null && bytes.isNotEmpty()
     }
 
     /** The cover at [stored] (a canonical stored URL): from the cache, else fetched into it. */

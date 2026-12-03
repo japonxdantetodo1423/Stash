@@ -6,6 +6,8 @@ import android.net.Uri
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,10 +28,18 @@ import javax.inject.Singleton
 class EmbeddedPictureReader @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    /** The embedded picture's bytes, or null when the file has none or can't be opened right now. */
-    fun read(pathOrUri: String): ByteArray? {
+    /**
+     * The embedded picture's bytes, or null when the file has none or can't
+     * be opened right now.
+     *
+     * Suspend, and on the IO dispatcher: [MediaMetadataRetriever] reads the
+     * file's tags, which is blocking work — it must not run on a CPU
+     * thread (the download path, the backfill worker) or on the UI thread
+     * (the Coil fetcher).
+     */
+    suspend fun read(pathOrUri: String): ByteArray? = withContext(Dispatchers.IO) {
         val retriever = MediaMetadataRetriever()
-        return try {
+        try {
             if (pathOrUri.startsWith("content://")) {
                 retriever.setDataSource(context, Uri.parse(pathOrUri))
             } else {
