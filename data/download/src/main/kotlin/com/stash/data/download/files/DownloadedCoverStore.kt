@@ -9,6 +9,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,6 +50,9 @@ class DownloadedCoverStore @VisibleForTesting internal constructor(val dir: File
     @Inject
     constructor(@ApplicationContext context: Context) : this(File(context.filesDir, DIR_NAME))
 
+    /** When the last sweep ran, so the next one waits [SWEEP_INTERVAL_MS]. */
+    private val lastSweepAt = AtomicLong(0L)
+
     /**
      * Saves [bytes] and returns the absolute path to store: null when there
      * is nothing to save or the write failed (the caller leaves
@@ -77,13 +81,28 @@ class DownloadedCoverStore @VisibleForTesting internal constructor(val dir: File
                 // The one moment a `.tmp` can outlive its writer is the
                 // writer dying mid-move, so a completed write is the cheap
                 // checkpoint to clear any a dead process left behind.
-                sweepStaleTempFiles()
+                sweepIfDue()
             }
             file.absolutePath
         } catch (e: Exception) {
             Log.w(TAG, "cover save failed: ${e.javaClass.simpleName}")
             null
         }
+    }
+
+    /**
+     * The sweep, at most once every [SWEEP_INTERVAL_MS]: it lists the whole
+     * cover folder, and a save runs on every download — with thousands of
+     * covers on disk that listing is the most expensive part of writing
+     * one. A leftover `.tmp` is a file of at most a few hundred kilobytes,
+     * so waiting a minute to clear it costs nothing.
+     */
+    private fun sweepIfDue() {
+        val now = System.currentTimeMillis()
+        val last = lastSweepAt.get()
+        if (now - last < SWEEP_INTERVAL_MS) return
+        if (!lastSweepAt.compareAndSet(last, now)) return
+        sweepStaleTempFiles()
     }
 
     /**
@@ -111,6 +130,9 @@ class DownloadedCoverStore @VisibleForTesting internal constructor(val dir: File
 
         /** A half-written file older than this is left over from a dead process. */
         const val TMP_AGE_MS = 60_000L
+
+        /** The sweep runs at most this often, whatever the number of saves. */
+        const val SWEEP_INTERVAL_MS = 60_000L
 
         private const val TMP_SUFFIX = ".tmp"
         private const val TAG = "DownloadedCoverStore"
