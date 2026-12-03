@@ -44,7 +44,7 @@ class TrackFinalizerTest {
         }
         var passedArt: File? = SENTINEL
         coEvery { albumArtCache.resolveArt(any()) } returns art
-        coEvery { albumArtCache.addressForNewCover(any(), any(), any()) } returns "/files/downloaded_art/cover_abc.jpg"
+        coEvery { albumArtCache.addressForNewCover(any(), any()) } returns "/files/downloaded_art/cover_abc.jpg"
         coEvery { metadataEmbedder.embedMetadataReporting(any(), any(), any(), any()) } answers {
             // Capture the third arg out of band — MockK matchers on
             // nullable types are awkward; recording the call's args is
@@ -101,7 +101,7 @@ class TrackFinalizerTest {
     @Test fun `a failed durable-copy write leaves coverPath null but the download succeeds`() = runTest {
         val art = File.createTempFile("art", ".jpg").apply { writeBytes(byteArrayOf(1)) }
         coEvery { albumArtCache.resolveArt(any()) } returns art
-        coEvery { albumArtCache.addressForNewCover(any(), any(), any()) } returns null
+        coEvery { albumArtCache.addressForNewCover(any(), any()) } returns null
         coEvery {
             fileOrganizer.commitDownload(any(), any(), any(), any(), any(), any())
         } returns FileOrganizer.CommittedTrack("/library/Drake/x.flac", 100)
@@ -121,8 +121,14 @@ class TrackFinalizerTest {
     @Test fun `the row can point into the file's own embedded picture (storage modes)` = runTest {
         val art = File.createTempFile("art", ".jpg").apply { writeBytes(byteArrayOf(1)) }
         coEvery { albumArtCache.resolveArt(any()) } returns art
-        coEvery { metadataEmbedder.embedMetadata(any(), any(), any()) } returns Unit
-        coEvery { albumArtCache.addressForNewCover(any(), any(), any()) } returns "embedded:/library/x.flac"
+        // The embedder is called through embedMetadataReporting (embedMetadata
+        // is only its wrapper) — stubbing the wrong one left the call
+        // unstubbed on a strict mock, so the embed "failed" and the
+        // address decision was never told the art was embedded.
+        coEvery { metadataEmbedder.embedMetadataReporting(any(), any(), any(), any()) } answers {
+            com.stash.data.download.files.EmbedReport(firstArg(), false)
+        }
+        coEvery { albumArtCache.addressForNewCover(any(), any()) } returns "embedded:/library/x.flac"
         coEvery {
             fileOrganizer.commitDownload(any(), any(), any(), any(), any(), any())
         } returns FileOrganizer.CommittedTrack("/library/x.flac", 100)
@@ -136,8 +142,10 @@ class TrackFinalizerTest {
 
         assertTrue(result is TrackFinalizer.FinalizeResult.Success)
         assertEquals("embedded:/library/x.flac", (result as TrackFinalizer.FinalizeResult.Success).coverPath)
-        // Art resolved and the embed succeeded: the address decision was told both.
-        coVerify { albumArtCache.addressForNewCover("/library/x.flac", art, true) }
+        // The address decision is asked about the committed file and the
+        // resolved cover — the cache reads the picture back from the file
+        // itself, so the decision needs no "was it embedded" hint.
+        coVerify { albumArtCache.addressForNewCover("/library/x.flac", art) }
         art.delete()
     }
 
