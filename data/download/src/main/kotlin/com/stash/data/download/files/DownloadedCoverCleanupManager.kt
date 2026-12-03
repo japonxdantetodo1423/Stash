@@ -20,12 +20,16 @@ import javax.inject.Singleton
 /**
  * What a Cleanup run is doing right now (Library Health's Album covers
  * section shows it): [Running] carries the unique-file progress the user
- * watches, [Done] the totals the run ended with.
+ * watches, [Done] the totals the run ended with — including the files that
+ * are still on storage, so a partially-failed run cannot read as success.
  */
 sealed interface CoverCleanupState {
     data object Idle : CoverCleanupState
-    data class Running(val processed: Int, val total: Int) : CoverCleanupState
-    data class Done(val filesDeleted: Int, val bytesFreed: Long) : CoverCleanupState
+    data class Running(val processed: Int, val total: Int) : CoverCleanupState {
+        /** The whole-run percentage the screen shows next to the counter. */
+        val percent: Int get() = if (total <= 0) 0 else (processed * 100 / total).coerceIn(0, 100)
+    }
+    data class Done(val filesDeleted: Int, val bytesFreed: Long, val filesRemaining: Int) : CoverCleanupState
 }
 
 /**
@@ -38,6 +42,24 @@ sealed interface CoverCleanupState {
  * files themselves are never touched (the whole point of the mode), and
  * after the run the downloaded-art backfill re-derives each row under the
  * mode then in force.
+ *
+ * ## A file is never deleted while a row may still point at it
+ * A path whose [TrackDao.clearAlbumArtPath] fails (locked database, disk
+ * error) keeps its file: the run records it as uncleared and skips the
+ * delete, because a row still carrying that address means the file it names
+ * is still in use. The same honesty applies to a delete that fails outright
+ * — [Done.filesRemaining] counts both, so the user sees how many cover
+ * files are still on storage and can run Cleanup again.
+ *
+ * ## A run survives the process
+ * The run marks `filesDir/cover_cleanup.pending` before it starts and
+ * removes it only when it finishes; the next app start
+ * ([com.stash.app.StashApplication] calls [resumeIfNeeded]) sees the marker
+ * and finishes the sweep. That is safe because the run is idempotent:
+ * cleared rows stay cleared, deleted files stay deleted — resuming simply
+ * completes the remainder. (The in-session [state] is still a
+ * `StateFlow` on the manager's own scope, so a run outlives the Library
+ * Health screen exactly as before.)
  *
  * A @Singleton with its own app-lifetime scope (instantiated inline, like
  * LikeCoordinator — no Hilt qualifier exists in this codebase): the run
@@ -69,10 +91,41 @@ class DownloadedCoverCleanupManager @Inject constructor(
         scope.launch { run() }
     }
 
+    /**
+     * Finishes a run a dead process left behind: the pending marker is
+     * removed only by a run that completed, so its presence means work is
+     * left (rows still to clear, files still to delete). No-op while a run
+     * is live or when the mode no longer allows a run — the marker then
+     * goes (the manual offer in Library Health stays for when it does).
+     */
+    fun resumeIfNeeded() {
+        if (running) return
+        if (!runCatching { pendingMarker.exists() }.getOrDefault(false)) return
+        start()
+    }
+
+    /**
+     * `filesDir/cover_cleanup.pending` — the durable "a run is (or was) in
+     * flight". Its parent is the store's parent, so no sweep of the art
+     * directory itself can take it.
+     */
+    private val pendingMarker: File
+        get() = File(coverStore.dir.parentFile, PENDING_MARKER_NAME)
+
     private suspend fun run() {
         if (runCatching { preference.current() }.getOrNull() != AlbumCoverStorageMode.ORIGINAL) {
             Log.w(TAG, "cleanup requested outside Read-from-audio-files mode; ignored")
+            // A pending marker from an interrupted run is moot in this mode:
+            // the resumed run would be refused here too. Drop it; the UI
+            // offer stays for a manual run once the mode allows one again.
+            runCatching { pendingMarker.delete() }
             return
+        }
+        // Durable "in flight", before anything changes: a process death
+        // mid-run leaves it behind, and the next app start resumes.
+        runCatching {
+            pendingMarker.parentFile?.mkdirs()
+            if (!pendingMarker.exists()) pendingMarker.createNewFile()
         }
         _state.value = CoverCleanupState.Running(0, 0)
         try {
@@ -81,16 +134,22 @@ class DownloadedCoverCleanupManager @Inject constructor(
             // the rows fall back to their remote URL (and the backfill
             // re-derives them) — never onto a file that is about to go. An
             // "embedded:" address is the audio file's own picture, not a
-            // stored copy: the prefix check leaves those rows alone.
+            // stored copy: the prefix check leaves those rows alone. A path
+            // whose clear fails is remembered and its file kept — a row that
+            // still records the address still uses the file.
+            val distinct = withContext(Dispatchers.IO) { trackDao.distinctAlbumArtPaths() }
+            val uncleared = mutableSetOf<String>()
             withContext(Dispatchers.IO) {
-                trackDao.distinctAlbumArtPaths()
-                    .filter { it.startsWith(durablePrefix) }
+                distinct.filter { it.startsWith(durablePrefix) }
                     .forEach { path ->
-                        runCatching { trackDao.clearAlbumArtPath(path) }
-                            .onFailure { e ->
-                                if (e is CancellationException) throw e
-                                Log.w(TAG, "clearing $path failed: ${e.message}")
-                            }
+                        try {
+                            trackDao.clearAlbumArtPath(path)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            uncleared += path
+                            Log.w(TAG, "clearing $path failed; its file is kept: ${e.message}")
+                        }
                     }
             }
             // Files last, one by one: progress is honest (the counter is
@@ -98,44 +157,64 @@ class DownloadedCoverCleanupManager @Inject constructor(
             // an interrupted run leaves a restorable state: rows already
             // cleared, the not-yet-deleted files simply finished by the next
             // run. A `.tmp` swept here is a dead writer's leftover, not a
-            // cover; it goes with the rest.
+            // cover; it goes with the rest. A delete that fails is counted,
+            // not swallowed — [CoverCleanupState.Done.filesRemaining] tells
+            // the user how much is still on storage.
             val files = coverStore.dir.listFiles()
                 ?.filter { it.isFile && it.name.startsWith(DownloadedCoverStore.PREFIX) }
                 .orEmpty()
                 .sortedBy { it.name }
-            if (files.isEmpty()) {
-                _state.value = CoverCleanupState.Done(0, 0L)
-                return
-            }
             var processed = 0
             var deleted = 0
             var freed = 0L
+            var remaining = 0
             for (file in files) {
-                val bytes = file.length()
-                if (runCatching { file.delete() }.getOrDefault(false)) {
-                    deleted++
-                    freed += bytes
+                if (file.absolutePath !in uncleared) {
+                    val bytes = file.length()
+                    if (runCatching { file.delete() }.getOrDefault(false)) {
+                        deleted++
+                        freed += bytes
+                    } else {
+                        remaining++
+                        Log.w(TAG, "deleting ${file.name} failed; it stays on storage")
+                    }
+                } else {
+                    remaining++
                 }
                 processed++
                 _state.value = CoverCleanupState.Running(processed, files.size)
             }
-            _state.value = CoverCleanupState.Done(deleted, freed)
+            _state.value = CoverCleanupState.Done(deleted, freed, remaining)
             // The cleared rows are re-derived under the mode in force
             // (read-from-audio-files: each file's own picture). Idempotent
             // and self-draining, so a failed enqueue only delays it to the
             // next version's sweep.
-            runCatching { backfillScheduler.requestBackfillNow() }
-                .onFailure { e -> Log.w(TAG, "re-enqueuing the cover backfill after cleanup failed: ${e.message}") }
+            try {
+                backfillScheduler.requestBackfillNow()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "re-enqueuing the cover backfill after cleanup failed: ${e.message}")
+            }
         } catch (e: CancellationException) {
             _state.value = CoverCleanupState.Idle
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "cleanup failed: ${e.message}")
             _state.value = CoverCleanupState.Idle
+        } finally {
+            // Done removes the marker (nothing left to resume); Idle after a
+            // failure KEEPS it, so the next app start resumes the remainder.
+            if (_state.value is CoverCleanupState.Done) {
+                runCatching { pendingMarker.delete() }
+            }
         }
     }
 
-    private companion object {
+    companion object {
         private const val TAG = "CoverCleanup"
+
+        /** Next to the store's directory (`filesDir`), out of the sweep's way. */
+        const val PENDING_MARKER_NAME = "cover_cleanup.pending"
     }
 }
