@@ -9,7 +9,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import android.util.Log
 import com.stash.core.data.db.dao.TrackDao
+import com.stash.core.model.EmbeddedArtSource
 import com.stash.data.download.files.EmbeddedPictureReader
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -17,6 +19,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.runBlocking
 import java.io.FileNotFoundException
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The system's read-only window onto `embedded:` covers (#928): the media
@@ -24,8 +27,10 @@ import java.io.FileNotFoundException
  * open an `embedded:` address — it points INTO a row's own audio file by a
  * convention only this app's image loader understands — so the
  * media-session builders (PlayerRepositoryImpl, AutoBrowse) swap such an
- * address for `content://com.stash.app.embeddedart/art/<trackId>` and the
- * bytes flow through here instead. Registered app-wide in the manifest.
+ * address for `content://<applicationId>.embeddedart/art/<trackId>` and the
+ * bytes flow through here instead. Registered app-wide in the manifest, under
+ * the build's own package name, so the debug APK and the official app can be
+ * installed side by side.
  *
  * **Serves one thing only:** the embedded picture of a downloaded row,
  * looked up by id. Nothing else is reachable through it — no directory
@@ -52,6 +57,12 @@ class EmbeddedArtProvider : ContentProvider() {
 
     override fun onCreate(): Boolean {
         val app = context ?: return false
+        // The provider is created BEFORE the application's onCreate (the
+        // system installs the providers right after attaching the context),
+        // so the package name is recorded here too: the addresses the
+        // media-session builders hand out must match the authority this
+        // provider answers to, whichever runs first.
+        EmbeddedArtSource.setSystemArtPackageName(app.packageName)
         entryPoint = runCatching {
             EntryPointAccessors.fromApplication(app.applicationContext, EmbeddedArtEntryPoint::class.java)
         }.getOrNull()
@@ -59,26 +70,74 @@ class EmbeddedArtProvider : ContentProvider() {
     }
 
     override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor? {
-        if (mode != "r") throw FileNotFoundException("Read-only provider: $mode")
-        val bytes = artBytes(uri) ?: throw FileNotFoundException("No embedded picture for $uri")
+        if (mode != "r" && mode != "rt") throw FileNotFoundException("Read-only provider: $mode")
         // The bytes live in memory (MediaMetadataRetriever hands them over as
         // one array), so they cross Binder through a pipe — the canonical
         // ContentProvider pattern for in-memory data. The pipe's end comes
         // back as a bare ParcelFileDescriptor; wrapped as an AssetFileDescriptor
         // of unknown length (a stream, not a seekable file).
+        //
+        // The picture is read INSIDE the writer, not before it: the writer
+        // runs on the provider's own thread, so a caller in another process
+        // (the system UI, Android Auto) is never blocked by the tag read.
+        // Reading it here, in openAssetFile, blocked the caller's thread for
+        // as long as the file took to read — an ANR in somebody else's app.
         val pipe = openPipeHelper(
             uri,
-            sniff(bytes),
+            MIME_JPEG,
             null,
-            bytes,
-            ContentProvider.PipeDataWriter<ByteArray> { pipeEnd, _, _, _, data ->
-                ParcelFileDescriptor.AutoCloseOutputStream(pipeEnd).use { it.write(data) }
+            null,
+            ContentProvider.PipeDataWriter<ByteArray> { pipeEnd, _, _, _, _ ->
+                // Anything thrown here would escape the framework's writer
+                // thread and take the whole app process down (the system UI
+                // that asked for the picture would crash with it). A failed
+                // picture is simply an empty one.
+                try {
+                    val bytes = artBytes(uri)
+                    if (bytes != null) {
+                        // The real format, remembered for the next getType() call.
+                        val trackId = trackIdOf(uri)
+                        if (trackId != null) {
+                            // The map stays small: the formats of the last
+                            // few pictures are enough to answer getType().
+                            if (mimeTypes.size > MAX_MIME_ENTRIES) mimeTypes.clear()
+                            mimeTypes[trackId] = mimeTypeOf(bytes)
+                        }
+                        ParcelFileDescriptor.AutoCloseOutputStream(pipeEnd).use { it.write(bytes) }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "embedded cover not served: " + e.javaClass.simpleName)
+                }
             },
         )
         return AssetFileDescriptor(pipe, 0, AssetFileDescriptor.UNKNOWN_LENGTH)
     }
 
-    override fun getType(uri: Uri): String? = artBytes(uri)?.let(::sniff)
+    /**
+     * The picture's format. The bytes are NOT read here: they live
+     * inside the audio file, so answering would mean reading them — twice
+     * for every artwork (once for the type, once for the image) and on the
+     * caller's thread, which is how the system UI ended up with an ANR.
+     * The format learned when the picture was read is remembered, and
+     * JPEG — the format Stash embeds — is the answer until then. A decoder
+     * sniffs the magic bytes anyway.
+     */
+    override fun getType(uri: Uri): String? =
+        trackIdOf(uri)?.let { mimeTypes[it] } ?: MIME_JPEG
+
+    /**
+     * Opens the picture for a client that asked for a type. Every image type
+     * is accepted: the picture own format is only known once its bytes are
+     * read, and a decoder sniffs the magic number anyway. Refusing a client
+     * that asked for image/png because the answer might be a JPEG would
+     * leave the surface with no artwork at all.
+     */
+    override fun openTypedAssetFile(uri: Uri, mimeTypeFilter: String, opts: Bundle?): AssetFileDescriptor? {
+        if (mimeTypeFilter == MIME_ANY || mimeTypeFilter.startsWith(MIME_IMAGE)) {
+            return openAssetFile(uri, "r")
+        }
+        throw FileNotFoundException("Not an image: " + mimeTypeFilter)
+    }
 
     override fun query(
         uri: Uri,
@@ -132,9 +191,12 @@ class EmbeddedArtProvider : ContentProvider() {
     /**
      * The embedded picture the uri's row points at: the row's own audio
      * file, read with the same [EmbeddedPictureReader] the backfill and the
-     * Coil fetcher use — one pipeline, one set of quirks. Room calls are
-     * suspend, and a provider method runs on a binder thread, so the tiny
-     * lookup blocks it briefly.
+     * Coil fetcher use — one pipeline, one set of quirks.
+     *
+     * Suspend all the way down (Room lookup, tag read), and this runs on the
+     * pipe's writer thread — a background thread of this process — so the
+     * wait blocks nobody: the caller in another process already has its
+     * end of the pipe and reads as the bytes arrive.
      */
     private fun artBytes(uri: Uri): ByteArray? {
         val trackId = trackIdOf(uri) ?: return null
@@ -143,19 +205,51 @@ class EmbeddedArtProvider : ContentProvider() {
             runCatching { point.trackDao().getById(trackId) }.getOrNull()
         } ?: return null
         val audioPath = track.filePath?.takeIf { it.isNotBlank() } ?: return null
-        return point.pictureReader().read(audioPath)
+        // The reader is suspend (it reads the file's tags on the IO
+        // dispatcher), and this runs on the pipe's writer thread — a
+        // background thread of this process — so blocking it here is
+        // exactly what that thread is for.
+        return runBlocking { point.pictureReader().read(audioPath) }
     }
 
-    /** The picture's format, from its magic bytes — JPEG by default (the overwhelmingly common embedded format). */
-    private fun sniff(bytes: ByteArray): String = when {
-        bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "image/jpeg"
-        bytes.size >= 4 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() -> "image/png"
-        bytes.size >= 12 && bytes[0] == 'R'.code.toByte() && bytes[1] == 'I'.code.toByte() &&
-            bytes[8] == 'W'.code.toByte() && bytes[9] == 'E'.code.toByte() -> "image/webp"
-        else -> "image/jpeg"
+    /**
+     * The format of each picture, learned when its bytes are read. A picture
+     * read before this provider was asked about it is not known yet, so
+     * [MIME_JPEG] — the format Stash embeds — is the answer until then.
+     */
+    private val mimeTypes = ConcurrentHashMap<Long, String>()
+
+    /** The image format the bytes carry, by their magic number. */
+    private fun mimeTypeOf(bytes: ByteArray): String = when {
+        bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> MIME_JPEG
+        bytes.size >= 8 &&
+            bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte() -> MIME_PNG
+        bytes.size >= 12 &&
+            bytes[0] == 'R'.code.toByte() && bytes[1] == 'I'.code.toByte() &&
+            bytes[2] == 'F'.code.toByte() && bytes[3] == 'F'.code.toByte() &&
+            bytes[8] == 'W'.code.toByte() && bytes[9] == 'E'.code.toByte() &&
+            bytes[10] == 'B'.code.toByte() && bytes[11] == 'P'.code.toByte() -> MIME_WEBP
+        else -> MIME_JPEG
     }
 
     private companion object {
+        const val TAG = "EmbeddedArtProvider"
+
+        /** Any type at all (the framework filter). */
+        const val MIME_ANY = "*/*"
+
+        /** Any image type (image/). */
+        const val MIME_IMAGE = "image/"
+
         const val PATH_ART = "art"
+
+        /** The embedded format Stash writes (and what the system decodes it as). */
+        const val MIME_JPEG = "image/jpeg"
+        const val MIME_PNG = "image/png"
+        const val MIME_WEBP = "image/webp"
+
+        /** How many pictures formats are remembered before the map is dropped. */
+        const val MAX_MIME_ENTRIES = 256
     }
 }

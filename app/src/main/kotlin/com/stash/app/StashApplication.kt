@@ -21,6 +21,7 @@ import com.stash.core.data.db.dao.StashMixRecipeDao
 import com.stash.core.data.db.dao.TrackDao
 import com.stash.core.data.lastfm.LastFmScrobbler
 import com.stash.core.data.youtube.YouTubeHistoryScrobbler
+import com.stash.core.model.EmbeddedArtSource
 import com.stash.core.data.mix.StashMixDefaults
 import com.stash.core.data.prefs.DownloadNetworkPreference
 import com.stash.core.media.listening.ListeningRecorder
@@ -427,6 +428,11 @@ class StashApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // The embedded-art provider's authority follows the build's real
+        // package name (#928): the manifest registers `${applicationId}.embeddedart`
+        // and the media-session builders address the same string. Recorded
+        // before anything can build one of those addresses.
+        EmbeddedArtSource.setSystemArtPackageName(packageName)
         // First thing after super: install the crash-to-file handler so any
         // exception thrown by the init steps below still produces a report
         // the user can share from Settings → Diagnostics. The handler

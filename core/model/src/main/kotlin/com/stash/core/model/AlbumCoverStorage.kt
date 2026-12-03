@@ -54,13 +54,40 @@ object EmbeddedArtSource {
     const val PREFIX = "embedded:"
 
     /**
-     * The authority the app's `EmbeddedArtProvider` answers to. A fixed
-     * string, not `${applicationId}`-derived, so every build variant builds
-     * and serves the same address without needing the package name at the
-     * address-building sites; namespaced after the app to stay unique on a
-     * device.
+     * The suffix of the authority the app's `EmbeddedArtProvider` answers
+     * to. The package name comes first and is the app's REAL one at runtime
+     * (`com.stash.app` in a release build, `com.stash.app.debug` in a debug
+     * build), so the manifest's `${applicationId}.embeddedart` and the
+     * address built here are always the same string — and two builds
+     * installed side by side never fight over one authority (a fixed
+     * authority made the debug APK refuse to install next to the official
+     * app with INSTALL_FAILED_CONFLICTING_PROVIDER).
      */
-    const val SYSTEM_ART_AUTHORITY = "com.stash.app.embeddedart"
+    const val SYSTEM_ART_AUTHORITY_SUFFIX = ".embeddedart"
+
+    /**
+     * The package name the provider's authority is built from. Set once at
+     * startup from the application context; the fallback is the release
+     * package, so an address built before the app started is still the
+     * release one.
+     */
+    private const val DEFAULT_PACKAGE_NAME = "com.stash.app"
+
+    @Volatile
+    private var systemArtPackageName: String = DEFAULT_PACKAGE_NAME
+
+    /**
+     * Records the app's real package name, so the addresses built here match
+     * the authority the manifest registered. Called once, from the
+     * application's `onCreate`.
+     */
+    fun setSystemArtPackageName(packageName: String) {
+        if (packageName.isNotBlank()) systemArtPackageName = packageName
+    }
+
+    /** The authority the app's `EmbeddedArtProvider` answers to right now. */
+    val systemArtAuthority: String
+        get() = systemArtPackageName + SYSTEM_ART_AUTHORITY_SUFFIX
 
     /** The address of the picture embedded in [audioPathOrUri] (a plain path or a `content://` row). */
     fun uriFor(audioPathOrUri: String): String = PREFIX + audioPathOrUri
@@ -82,7 +109,7 @@ object EmbeddedArtSource {
      * to Media3. The provider answers by track id: nothing but a
      * downloaded row's own embedded picture is reachable through it.
      */
-    fun systemArtUriFor(trackId: Long): String = "content://$SYSTEM_ART_AUTHORITY/$PATH_ART/$trackId"
+    fun systemArtUriFor(trackId: Long): String = "content://$systemArtAuthority/$PATH_ART/$trackId"
 
     private const val PATH_ART = "art"
 }
