@@ -1,0 +1,386 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 99a634c..ced485c 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -179 +179 @@ android {
+-        versionName = "0.9.125-v6"
++        versionName = "0.9.125-v7"
+@@ -235 +235 @@ android {
+-            buildConfigField("Boolean", "WEB_LINK_ENABLED", "\"true\"")
++            buildConfigField("Boolean", "WEB_LINK_ENABLED", "true")
+diff --git a/app/src/debug/res/values-ar-rSA/strings.xml b/app/src/debug/res/values-ar-rSA/strings.xml
+index 2e733d6..b6d0786 100644
+--- a/app/src/debug/res/values-ar-rSA/strings.xml
++++ b/app/src/debug/res/values-ar-rSA/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/debug/res/values-de-rDE/strings.xml b/app/src/debug/res/values-de-rDE/strings.xml
+index 2e733d6..b6d0786 100644
+--- a/app/src/debug/res/values-de-rDE/strings.xml
++++ b/app/src/debug/res/values-de-rDE/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/debug/res/values-es-rES/strings.xml b/app/src/debug/res/values-es-rES/strings.xml
+index 2e733d6..b6d0786 100644
+--- a/app/src/debug/res/values-es-rES/strings.xml
++++ b/app/src/debug/res/values-es-rES/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/debug/res/values-fr-rFR/strings.xml b/app/src/debug/res/values-fr-rFR/strings.xml
+index 2e733d6..b6d0786 100644
+--- a/app/src/debug/res/values-fr-rFR/strings.xml
++++ b/app/src/debug/res/values-fr-rFR/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/debug/res/values-gl/strings.xml b/app/src/debug/res/values-gl/strings.xml
+index 2e733d6..b6d0786 100644
+--- a/app/src/debug/res/values-gl/strings.xml
++++ b/app/src/debug/res/values-gl/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/debug/res/values-in/strings.xml b/app/src/debug/res/values-in/strings.xml
+index 2e733d6..b6d0786 100644
+--- a/app/src/debug/res/values-in/strings.xml
++++ b/app/src/debug/res/values-in/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/debug/res/values-it/strings.xml b/app/src/debug/res/values-it/strings.xml
+index 2e733d6..b6d0786 100644
+--- a/app/src/debug/res/values-it/strings.xml
++++ b/app/src/debug/res/values-it/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/debug/res/values-ko-rKR/strings.xml b/app/src/debug/res/values-ko-rKR/strings.xml
+index 2e733d6..b6d0786 100644
+--- a/app/src/debug/res/values-ko-rKR/strings.xml
++++ b/app/src/debug/res/values-ko-rKR/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/debug/res/values-pl-rPL/strings.xml b/app/src/debug/res/values-pl-rPL/strings.xml
+index 2e733d6..b6d0786 100644
+--- a/app/src/debug/res/values-pl-rPL/strings.xml
++++ b/app/src/debug/res/values-pl-rPL/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/debug/res/values-pt-rBR/strings.xml b/app/src/debug/res/values-pt-rBR/strings.xml
+index 2e733d6..b6d0786 100644
+--- a/app/src/debug/res/values-pt-rBR/strings.xml
++++ b/app/src/debug/res/values-pt-rBR/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/debug/res/values-ru-rRU/strings.xml b/app/src/debug/res/values-ru-rRU/strings.xml
+index 2e733d6..b6d0786 100644
+--- a/app/src/debug/res/values-ru-rRU/strings.xml
++++ b/app/src/debug/res/values-ru-rRU/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/debug/res/values-zh-rCN/strings.xml b/app/src/debug/res/values-zh-rCN/strings.xml
+index 2e733d6..b6d0786 100644
+--- a/app/src/debug/res/values-zh-rCN/strings.xml
++++ b/app/src/debug/res/values-zh-rCN/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/debug/res/values/strings.xml b/app/src/debug/res/values/strings.xml
+index f004db0..5bef15e 100644
+--- a/app/src/debug/res/values/strings.xml
++++ b/app/src/debug/res/values/strings.xml
+@@ -2 +2 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index fab126e..1364a8d 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -282,0 +283,15 @@
++        <!--
++            Read-only bridge for the system's media surfaces (#928): the media
++            notification, Android Auto and any other ContentResolver client cannot
++            open an "embedded:" cover address (a picture inside the row's own audio
++            file — only the app's image loader understands that convention). The
++            media-session builders swap such an address for
++            content://com.stash.app.embeddedart/art/<trackId> and the bytes are
++            served from here. Exported because those surfaces run in other
++            processes; it answers with one downloaded row's own embedded picture
++            and nothing else — no listing, no arbitrary paths, strictly read-only.
++        -->
++        <provider
++            android:name=".EmbeddedArtProvider"
++            android:authorities="com.stash.app.embeddedart"
++            android:exported="true" />
+diff --git a/app/src/main/kotlin/com/stash/app/StashApplication.kt b/app/src/main/kotlin/com/stash/app/StashApplication.kt
+index d5b8794..fa57c61 100644
+--- a/app/src/main/kotlin/com/stash/app/StashApplication.kt
++++ b/app/src/main/kotlin/com/stash/app/StashApplication.kt
+@@ -30,0 +31 @@ import com.stash.data.download.backfill.DownloadedArtBackfillScheduler
++import com.stash.data.download.files.DownloadedCoverCleanupManager
+@@ -325,0 +327,5 @@ class StashApplication : Application(), Configuration.Provider {
++    /** #928 storage modes: Library Health's Cleanup run — resumed here when a
++     * previous run was cut short by the process dying mid-sweep. */
++    @Inject
++    lateinit var coverCleanupManager: DownloadedCoverCleanupManager
++
+@@ -840,0 +847,11 @@ class StashApplication : Application(), Configuration.Provider {
++        // #928 storage modes: a Cleanup run the process died mid-sweep leaves
++        // its pending marker behind; finish it here. No-op without the marker
++        // (the every-launch case), and the run itself refuses outside the
++        // read-from-audio-files mode, exactly like a manual one.
++        applicationScope.launch {
++            runCatching { coverCleanupManager.resumeIfNeeded() }
++                .onFailure {
++                    if (it is kotlinx.coroutines.CancellationException) throw it
++                    Log.w("StashStartup", "cover cleanup resume not started", it)
++                }
++        }
+diff --git a/app/src/main/kotlin/com/stash/app/widget/NowPlayingWidgetStore.kt b/app/src/main/kotlin/com/stash/app/widget/NowPlayingWidgetStore.kt
+index cce9fa9..c9c83e2 100644
+--- a/app/src/main/kotlin/com/stash/app/widget/NowPlayingWidgetStore.kt
++++ b/app/src/main/kotlin/com/stash/app/widget/NowPlayingWidgetStore.kt
+@@ -217,5 +217,6 @@ class NowPlayingWidgetStore @Inject constructor(
+-                    // the durable local copy first, as that path does — offline,
+-                    // the URL is dead (#928). The blank check also drops the
+-                    // downloaded-art backfill's "" sentinel, which raw entities
+-                    // (unlike domain Tracks) still carry.
+-                    artUrl = (track.albumArtPath ?: track.albumArtUrl)?.takeIf { it.isNotBlank() },
++                    // the durable local cover first, as that path does — offline,
++                    // the URL is dead (#928). A blank album_art_path is the
++                    // downloaded-art backfill's "" sentinel, not an address, so it
++                    // falls back to the URL exactly as every reader of the column
++                    // does (raw entities, unlike domain Tracks, still carry it).
++                    artUrl = track.albumArtPath?.takeIf { it.isNotBlank() } ?: track.albumArtUrl,
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index b646bd9..11075a3 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -3 +3 @@
+-    <string name="app_name">Stash carátulas v6</string>
++    <string name="app_name">Stash carátulas v7</string>
+diff --git a/core/data/src/main/kotlin/com/stash/core/data/db/dao/TrackDao.kt b/core/data/src/main/kotlin/com/stash/core/data/db/dao/TrackDao.kt
+index d47c4cb..c75d44e 100644
+--- a/core/data/src/main/kotlin/com/stash/core/data/db/dao/TrackDao.kt
++++ b/core/data/src/main/kotlin/com/stash/core/data/db/dao/TrackDao.kt
+@@ -1850,0 +1851,13 @@ interface TrackDao {
++    /**
++     * Puts every "checked and none" `""` sentinel (#928) back in play: the
++     * rows return to `IS NULL`, so the next backfill sweep re-derives them
++     * whatever the storage mode then in force asks of them. Called when a
++     * re-derivation actually wants them — a storage-mode change
++     * ([com.stash.data.download.backfill.DownloadedArtBackfillScheduler.requestBackfillNow])
++     * and the once-per-version sweep — because the sentinel only ever meant
++     * "checked, and the mode then in force had nothing for this row". A
++     * row the new rule also has nothing for simply gets stamped again.
++     */
++    @Query("UPDATE tracks SET album_art_path = NULL WHERE is_downloaded = 1 AND album_art_path = ''")
++    suspend fun resetCheckedAndNoneCoverSentinels()
++
+diff --git a/core/media/src/main/kotlin/com/stash/core/media/PlayerRepositoryImpl.kt b/core/media/src/main/kotlin/com/stash/core/media/PlayerRepositoryImpl.kt
+index 783b94c..3d7e0ba 100644
+--- a/core/media/src/main/kotlin/com/stash/core/media/PlayerRepositoryImpl.kt
++++ b/core/media/src/main/kotlin/com/stash/core/media/PlayerRepositoryImpl.kt
+@@ -3633,5 +3633,13 @@ class PlayerRepositoryImpl @Inject constructor(
+-                                // backfill's "" sentinel (#928), not an address, and an
+-                                // "embedded:" one is a picture inside the row's own audio
+-                                // file, which the system's loader cannot read: fall
+-                                // through to the URL, as a null would.
+-                                (track.albumArtPath?.takeIf { it.isNotBlank() && !EmbeddedArtSource.isEmbedded(it) } ?: track.albumArtUrl)?.let { Uri.parse(it) }
++                                // backfill's "" sentinel (#928), not an address. An
++                                // "embedded:" one is a picture inside the row's own
++                                // audio file, which no system loader can open — it
++                                // goes to the system through the app's read-only
++                                // EmbeddedArtProvider, which serves those bytes to
++                                // any ContentResolver client.
++                                track.albumArtPath?.takeIf { it.isNotBlank() }?.let { path ->
++                                    if (EmbeddedArtSource.isEmbedded(path)) {
++                                        Uri.parse(EmbeddedArtSource.systemArtUriFor(track.id))
++                                    } else {
++                                        Uri.parse(path)
++                                    }
++                                } ?: track.albumArtUrl?.let { Uri.parse(it) }
+@@ -5067 +5075,11 @@ class PlayerRepositoryImpl @Inject constructor(
+-                (albumArtPath ?: albumArtUrl)?.toUri()
++                // The mapper already neutralised the "" sentinel; an
++                // "embedded:" address reaches the system through the app's
++                // read-only EmbeddedArtProvider instead — no system loader
++                // can open it as-is.
++                albumArtPath?.let { path ->
++                    if (EmbeddedArtSource.isEmbedded(path)) {
++                        Uri.parse(EmbeddedArtSource.systemArtUriFor(id))
++                    } else {
++                        path.toUri()
++                    }
++                } ?: albumArtUrl?.toUri()
+diff --git a/core/media/src/main/kotlin/com/stash/core/media/service/AutoBrowse.kt b/core/media/src/main/kotlin/com/stash/core/media/service/AutoBrowse.kt
+index a2ebb92..982f787 100644
+--- a/core/media/src/main/kotlin/com/stash/core/media/service/AutoBrowse.kt
++++ b/core/media/src/main/kotlin/com/stash/core/media/service/AutoBrowse.kt
+@@ -161,4 +161,11 @@ internal fun TrackEntity.toAutoMediaItem(
+-                        // "" sentinel (#928), not an address; an "embedded:" one
+-                        // is a picture inside the row's own audio file, which the
+-                        // system's loader cannot read either.
+-                        ?: albumArtPath?.takeIf { it.isNotBlank() && !EmbeddedArtSource.isEmbedded(it) }?.toUri(),
++                        // "" sentinel (#928), not an address. An "embedded:" one
++                        // is a picture inside the row's own audio file, which no
++                        // system loader can open — the app's read-only
++                        // EmbeddedArtProvider serves it instead.
++                        ?: albumArtPath?.takeIf { it.isNotBlank() }?.let { path ->
++                            if (EmbeddedArtSource.isEmbedded(path)) {
++                                Uri.parse(EmbeddedArtSource.systemArtUriFor(id))
++                            } else {
++                                path.toUri()
++                            }
++                        },
+diff --git a/core/model/src/main/kotlin/com/stash/core/model/AlbumCoverStorage.kt b/core/model/src/main/kotlin/com/stash/core/model/AlbumCoverStorage.kt
+index f109aeb..e2d728d 100644
+--- a/core/model/src/main/kotlin/com/stash/core/model/AlbumCoverStorage.kt
++++ b/core/model/src/main/kotlin/com/stash/core/model/AlbumCoverStorage.kt
+@@ -47,3 +47,5 @@ enum class AlbumCoverStorageMode {
+- * media surfaces cannot read them and skip to the remote URL — the same
+- * way they treat the `""` checked-and-none sentinel. The address leaves
+- * with its audio file: deleting or replacing the track drops it.
++ * media surfaces (the notification, Android Auto) cannot open them as-is —
++ * the media-session builders swap them for [systemArtUriFor], which the
++ * app's read-only `EmbeddedArtProvider` serves to any ContentResolver
++ * client. The address leaves with its audio file: deleting or replacing
++ * the track drops it.
+@@ -53,0 +56,9 @@ object EmbeddedArtSource {
++    /**
++     * The authority the app's `EmbeddedArtProvider` answers to. A fixed
++     * string, not `${applicationId}`-derived, so every build variant builds
++     * and serves the same address without needing the package name at the
++     * address-building sites; namespaced after the app to stay unique on a
++     * device.
++     */
++    const val SYSTEM_ART_AUTHORITY = "com.stash.app.embeddedart"
++
+@@ -61,0 +73,15 @@ object EmbeddedArtSource {
++
++    /**
++     * A `content://` URI for the same embedded picture that the system's
++     * own loaders can read: the app's `EmbeddedArtProvider` serves the
++     * bytes for `content://…/art/<trackId>`. System media surfaces (the
++     * media notification, Android Auto) cannot open an [isEmbedded]
++     * address — it points INTO the row's own audio file by a convention
++     * only this app's image loader understands — so the media-session
++     * builders swap such an address for this URI before handing the item
++     * to Media3. The provider answers by track id: nothing but a
++     * downloaded row's own embedded picture is reachable through it.
++     */
++    fun systemArtUriFor(trackId: Long): String = "content://$SYSTEM_ART_AUTHORITY/$PATH_ART/$trackId"
++
++    private const val PATH_ART = "art"
+diff --git a/data/download/src/main/kotlin/com/stash/data/download/backfill/DownloadedArtBackfillScheduler.kt b/data/download/src/main/kotlin/com/stash/data/download/backfill/DownloadedArtBackfillScheduler.kt
+index 32c7b15..b86899f 100644
+--- a/data/download/src/main/kotlin/com/stash/data/download/backfill/DownloadedArtBackfillScheduler.kt
++++ b/data/download/src/main/kotlin/com/stash/data/download/backfill/DownloadedArtBackfillScheduler.kt
+@@ -3,0 +4 @@ import android.content.Context
++import android.util.Log
+@@ -7,0 +9 @@ import androidx.work.WorkManager
++import com.stash.core.data.db.dao.TrackDao
+@@ -10,0 +13 @@ import javax.inject.Singleton
++import kotlinx.coroutines.CancellationException
+@@ -26,2 +29,14 @@ import javax.inject.Singleton
+- * to null offline and gets retried on the next version's sweep. Constraining
+- * on connectivity would hold the offline half hostage to the online half.
++ * to null offline. Constraining on connectivity would hold the offline half
++ * hostage to the online half.
++ *
++ * ## The `""` sentinels rejoin the sweep before it runs
++ * Both trigger points reset the "checked and none" sentinels first
++ * ([TrackDao.resetCheckedAndNoneCoverSentinels]): the sentinel only ever
++ * meant "checked, and the storage mode then in force had nothing for this
++ * row", so a sweep that is running precisely because the rule changed (or a
++ * new version wants a fresh pass) must not skip those rows — without the
++ * reset they would never be re-selected, and a switch from
++ * read-from-audio-files to a copy-writing mode would leave them without the
++ * durable copies the new mode exists to write. A failed reset only narrows
++ * the sweep (the `IS NULL` and `embedded:` rows still re-derive); it never
++ * blocks it.
+@@ -32,0 +48 @@ class DownloadedArtBackfillScheduler @Inject constructor(
++    private val trackDao: TrackDao,
+@@ -37,4 +53,4 @@ class DownloadedArtBackfillScheduler @Inject constructor(
+-     * rule. REPLACE, not KEEP — the once-per-version gate's work has
+-     * usually already run and finished, and KEEP would leave that finished
+-     * run in place. The worker is idempotent and self-draining, so an
+-     * overlap is only wasted work, never wrong rows.
++     * rule, sentinels included. REPLACE, not KEEP — the once-per-version
++     * gate's work has usually already run and finished, and KEEP would
++     * leave that finished run in place. The worker is idempotent and
++     * self-draining, so an overlap is only wasted work, never wrong rows.
+@@ -42 +58,2 @@ class DownloadedArtBackfillScheduler @Inject constructor(
+-    fun requestBackfillNow() {
++    suspend fun requestBackfillNow() {
++        resetSentinels("requested")
+@@ -53,0 +71,3 @@ class DownloadedArtBackfillScheduler @Inject constructor(
++        // The once-per-version wholesale retry of the `""` rows the worker's
++        // KDoc promises: the new version's sweep re-derives them too.
++        resetSentinels("version sweep")
+@@ -63,0 +84,10 @@ class DownloadedArtBackfillScheduler @Inject constructor(
++    private suspend fun resetSentinels(why: String) {
++        try {
++            trackDao.resetCheckedAndNoneCoverSentinels()
++        } catch (e: CancellationException) {
++            throw e
++        } catch (e: Exception) {
++            Log.w(TAG, "resetting the checked-and-none sentinels before a backfill ($why) failed: ${e.message}")
++        }
++    }
++
+@@ -71,0 +102,2 @@ class DownloadedArtBackfillScheduler @Inject constructor(
++
++        const val TAG = "DownloadedArtBackfill"
+diff --git a/data/download/src/main/kotlin/com/stash/data/download/backfill/DownloadedArtBackfillWorker.kt b/data/download/src/main/kotlin/com/stash/data/download/backfill/DownloadedArtBackfillWorker.kt
+index 803c7fa..766edc0 100644
+--- a/data/download/src/main/kotlin/com/stash/data/download/backfill/DownloadedArtBackfillWorker.kt
++++ b/data/download/src/main/kotlin/com/stash/data/download/backfill/DownloadedArtBackfillWorker.kt
+@@ -67,4 +67,5 @@ import dagger.assisted.AssistedInject
+- * the worker on every release, so a track whose file was temporarily
+- * unreadable (or whose fetch failed offline) misses at most one release,
+- * never forever. That trade (stamp and terminate, retry per version)
+- * mirrors how [MetadataBackfillWorker] treats its own failures.
++ * the worker on every release — resetting those sentinels back to `NULL`
++ * first, so the batch query actually selects them again — so a track whose
++ * file was temporarily unreadable (or whose fetch failed offline) misses at
++ * most one release, never forever. That trade (stamp and terminate, retry
++ * per version) mirrors how [MetadataBackfillWorker] treats its own failures.
+diff --git a/feature/settings/src/main/kotlin/com/stash/feature/settings/libraryhealth/LibraryHealthScreen.kt b/feature/settings/src/main/kotlin/com/stash/feature/settings/libraryhealth/LibraryHealthScreen.kt
+index 7328575..f6e78b9 100644
+--- a/feature/settings/src/main/kotlin/com/stash/feature/settings/libraryhealth/LibraryHealthScreen.kt
++++ b/feature/settings/src/main/kotlin/com/stash/feature/settings/libraryhealth/LibraryHealthScreen.kt
+@@ -794,0 +795 @@ private fun CoverCleanupSection(
++                            state.percent,
+@@ -820,0 +822,15 @@ private fun CoverCleanupSection(
++                    // A partially-failed run must not read as success: the
++                    // files that stayed (referenced by a row whose clear
++                    // failed, or whose delete failed) are counted here, and
++                    // the offer below stays up for the retry.
++                    if (state.filesRemaining > 0) {
++                        Spacer(Modifier.height(4.dp))
++                        Text(
++                            text = stringResource(
++                                R.string.settings_library_health_cleanup_remaining,
++                                state.filesRemaining,
++                            ),
++                            style = MaterialTheme.typography.bodySmall,
++                            color = MaterialTheme.colorScheme.onSurfaceVariant,
++                        )
++                    }
+diff --git a/feature/settings/src/main/res/values/strings.xml b/feature/settings/src/main/res/values/strings.xml
+index 3bba8ea..e60343b 100644
+--- a/feature/settings/src/main/res/values/strings.xml
++++ b/feature/settings/src/main/res/values/strings.xml
+@@ -1080 +1080 @@
+-    <string name="settings_library_health_cleanup_progress">Cleaning up… %1$d / %2$d covers</string>
++    <string name="settings_library_health_cleanup_progress">Cleaning up… %1$d%% (%2$d / %3$d covers)</string>
+@@ -1082,0 +1083 @@
++    <string name="settings_library_health_cleanup_remaining">%1$d cover files could not be removed (still referenced or busy) — they stay on storage. Run Cleanup again later to retry.</string>
