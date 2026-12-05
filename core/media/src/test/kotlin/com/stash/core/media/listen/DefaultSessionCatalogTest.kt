@@ -8,6 +8,7 @@ import com.stash.core.data.radio.RadioSeed
 import com.stash.core.data.radio.RadioSession
 import com.stash.core.data.radio.RadioStationGenerator
 import com.stash.core.data.repository.MusicRepository
+import com.stash.core.media.radioEngines
 import com.stash.core.model.Track
 import com.stash.core.model.share.SharedTrack
 import io.mockk.coEvery
@@ -24,7 +25,7 @@ class DefaultSessionCatalogTest {
     private val musicRepository: MusicRepository = mockk()
     private val trackDao: TrackDao = mockk()
     private val radio: RadioStationGenerator = mockk()
-    private val catalog = DefaultSessionCatalog(musicRepository, trackDao, radio)
+    private val catalog = DefaultSessionCatalog(musicRepository, trackDao, radioEngines(radio))
     private val descriptor = SharedTrack("Avril 14th", "Aphex Twin", youtubeId = "yt1")
 
     @Test fun `a listener plays the exact-persisted row, streamed when its download has gone`() = runTest {
@@ -127,6 +128,19 @@ class DefaultSessionCatalogTest {
         coEvery { trackDao.getById(4) } returns TrackEntity(id = 4, title = "Tracked", artist = "Me", albumArtUrl = "https://tracker.example/x.jpg")
         assertThat(catalog.sharedTrackFor(MediaItem.Builder().setMediaId("3").build())!!.artUrl).isEqualTo(cover)
         assertThat(catalog.sharedTrackFor(MediaItem.Builder().setMediaId("4").build())!!.artUrl).isNull()
+    }
+
+    @Test fun `a row with no cover sends the one the player shows, else its video's thumbnail`() = runTest {
+        val shown = "https://lh3.googleusercontent.com/abc=w544-h544"
+        coEvery { trackDao.getById(5) } returns TrackEntity(id = 5, title = "Zombie", artist = "The Cranberries", youtubeId = "6Ejga4kJUts")
+        val withArt = MediaItem.Builder().setMediaId("5")
+            .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setArtworkUri(android.net.Uri.parse(shown)).build()).build()
+        assertThat(catalog.sharedTrackFor(withArt)!!.artUrl).isEqualTo(shown)
+        assertThat(catalog.sharedTrackFor(MediaItem.Builder().setMediaId("5").build())!!.artUrl)
+            .isEqualTo("https://i.ytimg.com/vi/6Ejga4kJUts/hqdefault.jpg")
+        // ...and the song still plays its own row when it comes back from the room.
+        val made = catalog.sharedTrackFor(withArt)!!
+        assertThat(catalog.mediaItemFor(made)!!.mediaId).isEqualTo("5")
     }
 
     @Test fun `our own song, echoed back with an adder and its cover, still plays its row`() = runTest {

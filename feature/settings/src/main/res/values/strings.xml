@@ -512,6 +512,8 @@
     <string name="settings_connecting">Connecting…</string>
     <string name="settings_connect">Connect</string>
     <string name="settings_auto_flac_upgrade_title">Upgrade to FLAC after sync</string>
+    <string name="settings_catalogue_tags_title">Fill in missing tags from Apple\'s music catalogue</string>
+    <string name="settings_catalogue_tags_subtitle">Adds a song\'s album, year, track number and genre when its file lacks them. The song\'s artist and title are sent to Apple\'s public search.</string>
     <string name="settings_auto_flac_upgrade_subtitle">Finds lossless versions of older downloads</string>
     <string name="settings_tidal_aac_fallback_title">Tidal AAC when no FLAC</string>
     <string name="settings_tidal_aac_fallback_subtitle">Tidal\'s 320 kbps AAC when there\'s no FLAC</string>
@@ -642,6 +644,13 @@
     <string name="settings_streaming_unavailable">Streaming is unavailable in this build.</string>
     <string name="settings_autoplay_radio_title">Autoplay radio</string>
     <string name="settings_autoplay_radio_desc">A radio keeps playing when the queue ends</string>
+    <string name="settings_radio_engine_title">Radio engine</string>
+    <string name="settings_radio_engine_desc">Where Start radio and autoplay find their songs</string>
+    <string name="settings_radio_engine_youtube_music">YouTube Music</string>
+    <string name="settings_radio_engine_connect_first">Connect YouTube Music in Accounts to use this</string>
+    <string name="settings_radio_engine_youtube_music_desc">YouTube Music\'s own station algorithm. Learns from your account\'s listening.</string>
+    <string name="settings_radio_engine_stash">Stash</string>
+    <string name="settings_radio_engine_stash_desc">A similarity graph from Last.fm. Works without a YouTube Music account.</string>
     <string name="settings_crossfade_title">Crossfade</string>
     <string name="settings_crossfade_desc">Blend into the next song. Skips still cut.</string>
     <!-- Settings > Playback, last line. Stash follows Android's Battery Saver on its own; there is no Stash switch for it. -->
@@ -800,6 +809,24 @@
         <item quantity="one">Puts your %1$d download (%2$s) on your computer. Plug this phone in, choose File transfer, open Stash on the computer, then tap Send to computer.</item>
         <item quantity="other">Puts your %1$d downloads (%2$s) on your computer. Plug this phone in, choose File transfer, open Stash on the computer, then tap Send to computer.</item>
     </plurals>
+    <plurals name="settings_send_computer_desc_new">
+        <item quantity="one">Puts the %1$d download your computer doesn\'t have yet (%2$s) on it. Plug this phone in, choose File transfer, open Stash on the computer, then tap Send to computer.</item>
+        <item quantity="other">Puts the %1$d downloads your computer doesn\'t have yet (%2$s) on it. Plug this phone in, choose File transfer, open Stash on the computer, then tap Send to computer.</item>
+    </plurals>
+    <plurals name="settings_send_computer_there">
+        <item quantity="one">%1$d song is on your computer already, so it isn\'t copied again.</item>
+        <item quantity="other">%1$d songs are on your computer already, so they aren\'t copied again.</item>
+    </plurals>
+    <string name="settings_send_computer_library_only_chosen">Your computer has every download you chose. Send your latest likes, playlists and plays to it.</string>
+    <plurals name="settings_send_computer_left_out">
+        <item quantity="one">%1$d song you left out on your computer isn\'t sent again.</item>
+        <item quantity="other">%1$d songs you left out on your computer aren\'t sent again.</item>
+    </plurals>
+    <string name="settings_send_computer_left_out_too">Send them too</string>
+    <string name="settings_send_computer_library_only">Your computer has all your downloads. Send your latest likes, playlists and plays to it.</string>
+    <string name="settings_send_computer_library_too">Your likes, playlists and plays go with them.</string>
+    <string name="settings_send_computer_copy_too">Copy those too</string>
+    <string name="settings_send_computer_send_again">Send them again</string>
     <string name="settings_send_computer_button">Send to computer</string>
     <string name="settings_send_computer_usb_unplugged">Not plugged into a computer yet.</string>
     <string name="settings_send_computer_usb_no_mtp">Plugged in, but File transfer is off: tap the USB notification and choose File transfer.</string>
@@ -814,11 +841,25 @@
         <item quantity="one">%1$d song ready. Waiting for your computer…</item>
         <item quantity="other">%1$d songs ready. Waiting for your computer…</item>
     </plurals>
-    <string name="settings_send_computer_waiting_desc">Open Stash on your computer: it starts taking them by itself.</string>
+    <string name="settings_send_computer_waiting_desc">Open Stash on your computer and choose which songs to take.</string>
+    <string name="settings_send_computer_waiting_library">Your likes, playlists and plays are ready. Open Stash on your computer to bring them in.</string>
+    <string name="settings_send_computer_library_left_out">Your likes, playlists and plays couldn\'t go with them this time.</string>
     <plurals name="settings_send_computer_not_copied">
         <item quantity="one">%1$d song could not be copied.</item>
         <item quantity="other">%1$d songs could not be copied.</item>
     </plurals>
+    <plurals name="settings_send_computer_full">
+        <item quantity="one">The phone ran out of room. %1$d song is ready for your computer. The rest need %2$s more even once it has it: free some space, then tap Send to computer again.</item>
+        <item quantity="other">The phone ran out of room. %1$d songs are ready for your computer. The rest need %2$s more even once it has them: free some space, then tap Send to computer again.</item>
+    </plurals>
+    <plurals name="settings_send_computer_full_room">
+        <item quantity="one">The phone ran out of room. %1$d song is ready for your computer: once it has it, tap Send to computer again for the rest.</item>
+        <item quantity="other">The phone ran out of room. %1$d songs are ready for your computer: once it has them, tap Send to computer again for the rest.</item>
+    </plurals>
+    <string name="settings_send_computer_remove_copies">Remove the copies</string>
+    <string name="settings_send_computer_library_in_the_way">An older stash-library.json from another copy of Stash is in Download › Stash transfer. Delete it in the Files app (or let your computer take that send), then tap Send to computer again.</string>
+    <string name="settings_send_computer_list_in_the_way">An older stash-transfer.json from another copy of Stash is in Download › Stash transfer. Delete it in the Files app (or let your computer take that send), then tap Send to computer again.</string>
+    <string name="settings_send_computer_no_answer">Your phone\'s storage didn\'t answer. Tap Send to computer again.</string>
     <string name="settings_send_computer_taking">Your computer is taking them: %1$d of %2$d</string>
     <string name="settings_send_computer_taking_desc">Keep the phone plugged in.</string>
     <plurals name="settings_send_computer_finished">
@@ -826,7 +867,22 @@
         <item quantity="other">All %1$d songs are on your computer.</item>
     </plurals>
     <string name="settings_send_computer_finished_desc">You can unplug the phone. Your downloads stay on it too.</string>
+    <string name="settings_send_computer_finished_library">Your likes, playlists and plays are on your computer.</string>
+    <plurals name="settings_send_computer_finished_rest_full">
+        <item quantity="one">%1$d more wasn\'t copied, because the phone ran out of room: tap Send to computer again to send it.</item>
+        <item quantity="other">%1$d more weren\'t copied, because the phone ran out of room: tap Send to computer again to send them.</item>
+    </plurals>
+    <plurals name="settings_send_computer_finished_rest_free">
+        <item quantity="one">%1$d more wasn\'t copied, because the phone ran out of room: free %2$s, then tap Send to computer again.</item>
+        <item quantity="other">%1$d more weren\'t copied, because the phone ran out of room: free %2$s, then tap Send to computer again.</item>
+    </plurals>
+    <plurals name="settings_send_computer_finished_failed">
+        <item quantity="one">%1$d more song couldn\'t be copied.</item>
+        <item quantity="other">%1$d more songs couldn\'t be copied.</item>
+    </plurals>
     <string name="settings_send_computer_partly">Your computer took %1$d of %2$d songs.</string>
+    <string name="settings_send_computer_chosen">Your computer has %1$d of the %2$d songs now.</string>
+    <string name="settings_send_computer_chosen_desc">It left the others, as you chose there. You can unplug the phone. All your downloads stay on it.</string>
     <string name="settings_send_computer_partly_desc">It stopped before the rest. Plug the phone back in (File transfer) to finish, or tap Send to computer again.</string>
     <plurals name="settings_storage_reorganize_desc">
         <item quantity="one">%1$d downloaded track doesn\'t follow the \"%2$s\" structure yet. Move them now? New downloads already use it.</item>
@@ -1113,6 +1169,12 @@
     <!-- Settings > Library & Storage > Your Stash: the link's page, which also gathers supporter status, cloud and backups -->
     <string name="settings_your_stash_title">Your Stash</string>
     <string name="settings_your_stash_nav_subtitle">Link the web player, see your devices, supporter status, cloud and backups</string>
+    <!-- The first row of Settings (owner 12-02: signing in was buried in Library &amp; Storage). -->
+    <string name="settings_hub_stash_sign_in_title">Sign in to Stash</string>
+    <string name="settings_hub_stash_sign_in_subtitle">Your likes, playlists and history on every device</string>
+    <string name="settings_hub_stash_signed_in_subtitle">Your Stash · devices, listening and sign-in</string>
+    <string name="settings_hub_stash_member_subtitle">Sign in again to keep syncing</string>
+    <string name="settings_hub_stash_unreadable_subtitle">Your Stash can\'t be reached just now</string>
     <string name="settings_your_stash_posture">Your Stash is your devices. An account is optional; with none, nothing changes. What your phone and browsers share with each other is encrypted before it leaves them.</string>
     <string name="settings_your_stash_section_devices">Devices</string>
     <string name="settings_your_stash_no_browser_yet">No browser linked yet</string>
@@ -1468,6 +1530,82 @@
     <string name="settings_addons_status_working">Working</string>
     <string name="settings_addons_status_off">Switched off</string>
     <string name="settings_addons_not_loaded">Not reachable right now</string>
+    <string name="settings_addons_status_verify">Needs verifying</string>
+    <string name="settings_addons_status_sign_in">Needs signing in</string>
+    <string name="settings_addons_status_verify_detail">Open its page once and it starts working. Stash never logs the page or its address.</string>
+    <string name="settings_addons_verify_opening">Opening its page</string>
+    <string name="settings_addons_settings_action">Settings</string>
+    <string name="settings_addons_mornye_title">Mornye extensions</string>
+    <string name="settings_addons_mornye_subtitle">Install, sign in to and set up extensions that run on this phone</string>
+    <string name="settings_addons_page_extension_settings">Extension settings</string>
+    <string name="settings_addons_page_extension_ran">Runs on this phone and talks to the sites it lists. Stash does not log or keep what it sends.</string>
+    <string name="settings_mornye_title">Mornye extensions</string>
+    <string name="settings_mornye_unavailable">Extensions are not available in this version of Stash.</string>
+    <string name="settings_mornye_installed">Installed</string>
+    <string name="settings_mornye_available">Available</string>
+    <string name="settings_mornye_advanced">Advanced</string>
+    <string name="settings_mornye_loading">Loading…</string>
+    <string name="settings_mornye_none">No extensions yet. Install one below, or from a file.</string>
+    <string name="settings_mornye_all_installed">All installed</string>
+    <string name="settings_mornye_install">Install</string>
+    <string name="settings_mornye_installing">Installing…</string>
+    <string name="settings_mornye_from_file">From file…</string>
+    <string name="settings_mornye_refresh">Refresh</string>
+    <string name="settings_mornye_refreshing">Refreshing…</string>
+    <string name="settings_mornye_update_to">Update to %1$s</string>
+    <string name="settings_mornye_updating">Updating…</string>
+    <string name="settings_mornye_settings">Settings</string>
+    <string name="settings_mornye_close">Close</string>
+    <string name="settings_mornye_from">from %1$s</string>
+    <string name="settings_mornye_no_search">no search</string>
+    <string name="settings_mornye_state_off">Off</string>
+    <string name="settings_mornye_state_ready">Ready</string>
+    <string name="settings_mornye_state_needs">Needs %1$s</string>
+    <string name="settings_mornye_remove_desc">Remove %1$s</string>
+    <string name="settings_mornye_remove_title">Remove %1$s?</string>
+    <string name="settings_mornye_remove_body">It stops being a source, and its settings and its sign-in on this phone are deleted.</string>
+    <string name="settings_mornye_verified">Verified</string>
+    <string name="settings_mornye_not_verified">Not verified</string>
+    <string name="settings_mornye_signed_in">Signed in</string>
+    <string name="settings_mornye_not_signed_in">Not signed in</string>
+    <string name="settings_mornye_verify_again">Verify again</string>
+    <string name="settings_mornye_forget">Forget</string>
+    <string name="settings_mornye_sign_out">Sign out</string>
+    <string name="settings_mornye_quality_note">Stash chooses the quality from your Audio and Quality settings and the Lossless switches, so the extension’s own quality choice is not used.</string>
+    <string name="settings_mornye_keeps_yes">Plays songs, and keeps them when you download.</string>
+    <string name="settings_mornye_save">Save</string>
+    <string name="settings_mornye_saved">Saved.</string>
+    <string name="settings_mornye_saved_type">Saved. Type to change</string>
+    <string name="settings_mornye_continue">Continue</string>
+    <string name="settings_mornye_done">Done.</string>
+    <string name="settings_mornye_not_worked">That did not work.</string>
+    <string name="settings_mornye_signed_out">Signed out.</string>
+    <string name="settings_mornye_file_unreadable">That file could not be read.</string>
+    <string name="settings_mornye_file_too_big">That file is too big (over 32 MB).</string>
+    <string name="settings_mornye_page_busy">Another page is open. Finish or close it, then try again.</string>
+    <string name="settings_mornye_signed_in_done">Signed in.</string>
+    <string name="settings_mornye_verify_desc">Verify %1$s</string>
+    <string name="settings_mornye_settings_desc">Settings for %1$s</string>
+    <string name="settings_mornye_update_desc">Update %1$s to %2$s</string>
+    <string name="settings_mornye_reset_title">Extension sign-ins were reset</string>
+    <string name="settings_mornye_reset_body">The key that protects them on this phone was made again, so the extensions’ saved sign-ins and settings could not be opened. Sign in to them again.</string>
+    <string name="settings_mornye_reset_ok">OK</string>
+    <string name="settings_mornye_repositories">Repositories</string>
+    <string name="settings_mornye_show">Show</string>
+    <string name="settings_mornye_hide">Hide</string>
+    <string name="settings_mornye_repo_count">%1$d extensions</string>
+    <string name="settings_mornye_repo_count_builtin">%1$d extensions · built in</string>
+    <string name="settings_mornye_repo_link">Repository link</string>
+    <string name="settings_mornye_repo_add">Add</string>
+    <string name="settings_addons_status_settings">Needs its settings</string>
+    <string name="settings_addons_status_settings_detail">Fill in what it asks for in its settings, and it starts working.</string>
+    <string name="settings_addons_verify_action">Verify</string>
+    <string name="settings_addons_sign_in_action">Sign in</string>
+    <string name="settings_addons_verify_screen_title">Verify</string>
+    <string name="settings_addons_verify_unreachable">The page could not be loaded.</string>
+    <string name="settings_addons_verify_refused">This extension named a page Stash will not open.</string>
+    <string name="settings_addons_verify_failed">That did not work. Try again.</string>
+    <string name="settings_addons_verify_done">Verified.</string>
     <string name="settings_addons_status_new_link">Needs a new link</string>
     <string name="settings_addons_status_new_link_detail">The link you added stopped working. Ask whoever runs this add-on for a new one, then replace it here.</string>
     <string name="settings_addons_status_newer">Needs a newer Stash</string>
@@ -1573,6 +1711,11 @@
     <string name="settings_addons_sheet_more_title">Wants to see more</string>
     <string name="settings_addons_sheet_more_intro">%1$s, on %2$s, now asks for more than you agreed to. Stash doesn\'t run it or check it.</string>
     <string name="settings_addons_sheet_allow">Allow</string>
+
+    <!-- Qobuz token -->
+    <string name="settings_qobuz_use_token">Use a token instead</string>
+    <string name="settings_qobuz_token_label">User auth token</string>
+    <string name="settings_qobuz_token_hint">From play.qobuz.com or open.qobuz.com (user_auth_token)</string>
 
     <!-- Stash accounts (optional): the welcome screen. Shown over the listener's own covers. -->
     <string name="account_cd_wordmark">Stash</string>

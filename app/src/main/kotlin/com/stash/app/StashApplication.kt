@@ -313,6 +313,10 @@ class StashApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var metadataBackfillScheduler: MetadataBackfillScheduler
 
+    /** Songs saved without their catalogue lookup in a busy sync: the pass for them is queued at start when any are left. */
+    @Inject
+    lateinit var owedTagLookups: com.stash.data.download.files.OwedTagLookups
+
     /** Gate for the one-time canonical re-key after schema 55, see [maybeEnqueueCanonicalRecompute]. */
     @Inject
     lateinit var canonicalRecomputeState: com.stash.core.data.library.CanonicalRecomputeState
@@ -339,6 +343,14 @@ class StashApplication : Application(), Configuration.Provider {
     /** Only to apply a library folder re-granted during a restore, see [RestoredFolderHandoff]. */
     @Inject
     lateinit var storagePreference: com.stash.core.data.prefs.StoragePreference
+
+    /** The one Mornye engine of the app (see MornyeModule); only the debug check uses it so far. Lazy: it is not made in a build that does not run it. */
+    @Inject
+    lateinit var mornyeEngine: dagger.Lazy<com.stash.core.mornye.MornyeEngine>
+
+    /** The Mornye extensions that are ready, as sources for the play order; started only when this build has Mornye on. */
+    @Inject
+    lateinit var mornyeAddons: dagger.Lazy<com.stash.core.addons.MornyeAddons>
 
     /** Forgets other Spotify accounts' sign-ins whose account is gone (a restore, a removal cut short). */
     @Inject
@@ -415,6 +427,8 @@ class StashApplication : Application(), Configuration.Provider {
         // Begin capturing the logcat tail as early as possible so the most
         // recent logs are available to attach when the user shares a report.
         logcatCapture.start()
+        // Mornye PR 1 spike: prove the Rust engine runs on this phone (debug builds only, logcat tag MornyeSelfTest).
+        if (BuildConfig.MORNYE_ENABLED && BuildConfig.DEBUG) MornyeSelfTest.runInBackground(this, mornyeEngine.get())
         // Install the app-wide Coil ImageLoader synchronously so it is ready
         // for the first Compose frame (and any AsyncImage composed before any
         // async startup work completes).
@@ -487,6 +501,8 @@ class StashApplication : Application(), Configuration.Provider {
         startLosslessConfig()
         addonIndexFetcher.start(applicationScope, losslessConfigFetcher)
         addonRegistry.start(applicationScope, losslessConfigFetcher.refreshedAt)
+        // Mornye extensions: sources only in a build that has them on (debug until the feature is released).
+        if (BuildConfig.MORNYE_ENABLED) mornyeAddons.get().start(applicationScope)
         // This install's own pass for Stash's Tidal add-on, once the add-on offers its check (anti-leech step 3).
         tidalInstallPass.start(applicationScope, signedDefaultAddons.unpassed, losslessConfigFetcher.refreshedAt)
         losslessQuotaRefresher.start(applicationScope)
@@ -808,6 +824,15 @@ class StashApplication : Application(), Configuration.Provider {
         // Idempotent (re-installing the same binary does not re-enqueue).
         applicationScope.launch {
             metadataBackfillScheduler.scheduleIfNeeded()
+        }
+        applicationScope.launch {
+            try {
+                com.stash.data.download.backfill.TagLookupPass.scheduleIfOwed(applicationContext, owedTagLookups)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("StashStartup", "tag lookup pass not queued", e)
+            }
         }
         // No automatic lyrics walk over the library (owner decision 2026-10-21): the word-synced
         // upgrade runs only when the user asks (Settings → Playback → Lyrics → "Re-check library",

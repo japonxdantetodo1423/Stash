@@ -85,10 +85,19 @@ private val NEVER_BACKED_UP = listOf(
     "lastfm_session.preferences_pb",
     "listenbrainz.preferences_pb",
     "tidal_install_pass.preferences_pb",
+    "owed_tag_lookups.preferences_pb",
 )
 
 /** The same list, for the test that keeps `data_extraction_rules.xml` in step with it. */
 internal val NEVER_BACKED_UP_FILES: List<String> get() = NEVER_BACKED_UP
+
+/**
+ * Mornye extensions (`:core:mornye`) keep everything under `no_backup/` (their packages, what they sealed, the
+ * Keystore-sealed key). `no_backup/` is never in Android's backup or a device transfer and this backup does not read it,
+ * but the paths are listed in `data_extraction_rules.xml` anyway, and a test keeps that file in step with this list. The
+ * names are `MornyePaths.DIR` and `MornyePaths.KEY_FILE` (a test there checks them).
+ */
+internal val NEVER_BACKED_UP_NO_BACKUP_PATHS: List<String> = listOf("mornye", "mornye.key")
 
 private fun neverBackedUp(fileName: String): Boolean = NEVER_BACKED_UP.any { fileName.startsWith(it) }
 
@@ -825,6 +834,7 @@ class DatabaseBackupManager @Inject constructor(
             val rollback = File(dbFile.path + ".rollback")
             if (scope.swapsDatabaseFile) {
                 if (dbFile.exists()) dbFile.copyTo(rollback, overwrite = true) else rollback.delete()
+                noteLibrarySwap()
             }
             try {
                 if (scope.swapsDatabaseFile) {
@@ -934,6 +944,22 @@ class DatabaseBackupManager @Inject constructor(
             throw e
         } catch (e: Exception) {
             android.util.Log.w("BackupManager", "Couldn't re-arm the mix pin cleanup", e)
+        }
+    }
+
+    /**
+     * The swapped-in library gives its row ids out again, to other songs, so what is kept outside the database by row id
+     * (Send to computer's memory of the songs the computer has) must not be trusted after it ([LibrarySwaps]). Noted
+     * before the swap: a phone that dies during it has let go already, and a swap that fails and rolls back only costs
+     * the next send copying every song. Best-effort, like [rearmCanonicalRecompute].
+     */
+    private fun noteLibrarySwap() {
+        try {
+            LibrarySwaps.note(context)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("BackupManager", "Couldn't note the library swap", e)
         }
     }
 

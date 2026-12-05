@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -160,6 +161,9 @@ class StashPlaybackService : MediaLibraryService() {
     /** The add-on client: its media client plays `addon:` streams under the base rules (add-ons plan phase 4 §2.6). */
     @Inject lateinit var addonClient: com.stash.core.addons.HttpAddonClient
     @Inject lateinit var addonStreamRungs: com.stash.core.media.streaming.AddonStreamRungs
+
+    /** Reads a Mornye extension's songs for the player ([com.stash.core.media.streaming.MornyeDataSource]). */
+    @Inject lateinit var mornyeDataSources: com.stash.core.media.streaming.MornyeDataSource.Factory
     /** Judges each add-on stream before a sound of it plays; its refusals drop the crossfade spare that holds one. */
     @Inject lateinit var addonStreamCheck: com.stash.core.media.streaming.AddonStreamCheck
     @Inject lateinit var cloudLinkResolver: com.stash.data.cloud.playback.CloudLinkResolver
@@ -820,11 +824,11 @@ class StashPlaybackService : MediaLibraryService() {
             },
             // An add-on's stream plays on the add-on media client: no fetch from the user's own
             // network, whatever the add-on answered (add-ons plan phase 4 §2.6).
-            addonDataSourceFactory = com.stash.core.media.streaming.AddonPlayback.dataSourceFactory(addonClient),
+            addonDataSourceFactory = com.stash.core.media.streaming.AddonPlayback.dataSourceFactory(addonClient, mornyeDataSources.takeIf { it.available }),
             isAddonOrigin = { item ->
                 val scheme = item.localConfiguration?.uri?.scheme?.lowercase()
                 val origin = item.mediaMetadata.extras?.getString(EXTRA_STREAM_ORIGIN)
-                (scheme == "http" || scheme == "https") &&
+                com.stash.core.media.streaming.AddonPlayback.isAddonScheme(scheme) &&
                     com.stash.core.media.streaming.AddonPlayback.isAddonOrigin(origin)
             },
             isDashStream = { item -> item.mediaMetadata.extras?.getBoolean(EXTRA_STREAM_DASH) == true },
@@ -1229,7 +1233,11 @@ class StashPlaybackService : MediaLibraryService() {
             CastKind.SPEAKER -> {
                 val factory = mediaSourceFactory ?: return false
                 val server = castServer ?: com.stash.core.media.cast.CastMediaServer(
-                    audioSource = { entry -> factory.dataSourceFactoryFor(entry.payload as MediaItem).createDataSource() },
+                    audioSource = { entry ->
+                        val item = entry.payload as MediaItem
+                        // A DASH song is served from the file prepareForCast flattened it into (#918).
+                        castDashFiles?.dataSourceFor(item.mediaId) ?: factory.dataSourceFactoryFor(item).createDataSource()
+                    },
                     artworkSource = { androidx.media3.datasource.DefaultDataSource.Factory(this).createDataSource() },
                     onEvent = playbackDiagnosticsLog::recordCast,
                 ).also { castServer = it }
@@ -1242,6 +1250,7 @@ class StashPlaybackService : MediaLibraryService() {
             }
             CastKind.BROWSER -> {
                 castServer?.stop()
+                castDashFiles?.clear()
                 releaseCastLocks()
             }
         }
@@ -1273,6 +1282,7 @@ class StashPlaybackService : MediaLibraryService() {
         val handoff = wrapper.detach()
         wrapper.removeListener(castListener)
         castServer?.stop()
+        castDashFiles?.clear()
         releaseCastLocks()
         castIdleSinceMs = null
         val kind = castKind
@@ -1357,7 +1367,9 @@ class StashPlaybackService : MediaLibraryService() {
         return com.stash.core.media.cast.CastMedia(
             contentId = contentId,
             url = url,
-            contentType = castContentType(uri, extras?.getString(EXTRA_STREAM_CODEC)),
+            // A flattened DASH song is what it became (FLAC, or its container), not what its codec extra says.
+            contentType = castDashFiles?.ready(item.mediaId)?.contentType
+                ?: castContentType(uri, extras?.getString(EXTRA_STREAM_CODEC)),
             title = metadata.title?.toString(),
             artist = metadata.artist?.toString(),
             album = metadata.albumTitle?.toString(),
@@ -1371,44 +1383,87 @@ class StashPlaybackService : MediaLibraryService() {
      * only what saves the speaker a wait or a failure:
      *  - a stream that still has to be resolved (a stash-resolve placeholder
      *    with no cached URL: lossless lookup, maybe yt-dlp for up to 45 s) is
-     *    resolved here, by opening its first byte through the same routing,
-     *    which fills the URL cache. Otherwise the speaker's own request would
-     *    wait on the resolve, and the speaker can give up first.
+     *    resolved here, as the player would resolve it
+     *    ([StashMediaSourceFactory.castDashFor]), which fills the URL cache.
+     *    Otherwise the speaker's own request would wait on the resolve, and
+     *    the speaker can give up first.
+     *  - a DASH stream (Tidal's lossless and hi-res, an add-on's) is read whole
+     *    into one file the server can serve ([com.stash.core.media.cast.DashFlattener],
+     *    issue #918). The server pipes one file's bytes; a manifest's would only
+     *    reach the speaker as text it can't play.
      *  - a content:// file is opened once, so one whose folder access is gone
      *    fails here, before the speaker is asked for it. Local, so cheap.
-     * Everything else (file://, a resolved or cached stream) is ready as it
-     * is: a test open would only add a network round trip to every song start.
+     * Everything else (file://, a resolved or cached progressive stream) is
+     * ready as it is: a test open would only add a network round trip to every
+     * song start.
      */
     private fun prepareForCast(item: MediaItem, done: (Boolean) -> Unit) {
         val uri = item.localConfiguration?.uri
         val scheme = uri?.scheme?.lowercase()
         val factory = mediaSourceFactory
-        val needsOpen = when (scheme) {
-            "content" -> true
-            com.stash.core.media.streaming.STASH_RESOLVE_SCHEME ->
-                uri.lastPathSegment?.toLongOrNull()?.let { streamUrlCache.get(it) } == null
-            else -> false
-        }
-        if (uri == null || factory == null || !needsOpen) {
+        val isPlaceholder = scheme == com.stash.core.media.streaming.STASH_RESOLVE_SCHEME
+        // Placeholders and http(s) links may be DASH; a placeholder's answer is only known once resolved.
+        val mayBeDash = isPlaceholder || scheme == "http" || scheme == "https"
+        if (uri == null || factory == null || (!mayBeDash && scheme != "content")) {
             done(true)
             return
         }
         serviceScope.launch {
-            val ready = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                val source = factory.dataSourceFactoryFor(item).createDataSource()
-                try {
-                    source.open(androidx.media3.datasource.DataSpec.Builder().setUri(uri).setLength(1).build())
-                    true
-                } catch (e: Exception) { // IOException, or SecurityException for a content:// file
-                    android.util.Log.w("StashPlayback", "cast: couldn't prepare a $scheme song: ${e.message}")
-                    false
-                } finally {
-                    runCatching { source.close() }
+            val ready = try {
+                val dash = if (mayBeDash) factory.castDashFor(item) else null
+                when {
+                    dash != null -> {
+                        flattenForCast(item, dash)
+                        true
+                    }
+                    // A placeholder that resolved to a progressive stream (now cached) or a downloaded file, or an http(s) file.
+                    mayBeDash -> true
+                    else -> kotlinx.coroutines.withContext(Dispatchers.IO) { testOpen(factory, item, uri) }
                 }
+            } catch (e: Exception) {
+                if (!currentCoroutineContext().isActive) throw e // the service is going away
+                // IOException (a resolve that found nothing, a segment that wouldn't load), a SecurityException
+                // for a content:// file, or a flattening cancelled because newer songs were asked for.
+                android.util.Log.w("StashPlayback", "cast: couldn't prepare a $scheme song: ${e.message}")
+                val why = when (e) {
+                    is com.stash.core.media.cast.DashFlattener.UnsupportedDashException -> e.reason
+                    is kotlinx.coroutines.CancellationException -> "skipped past while it was read"
+                    else -> e.javaClass.simpleName
+                }
+                playbackDiagnosticsLog.recordCast("song prepare failed: $scheme ($why)")
+                false
             }
-            if (!ready) playbackDiagnosticsLog.recordCast("song prepare failed: $scheme")
             done(ready)
         }
+    }
+
+    /** Reads the first byte of [item], so a file that can't be read fails before the speaker is asked for it. */
+    private fun testOpen(factory: StashMediaSourceFactory, item: MediaItem, uri: android.net.Uri): Boolean {
+        val source = factory.dataSourceFactoryFor(item).createDataSource()
+        return try {
+            source.open(androidx.media3.datasource.DataSpec.Builder().setUri(uri).setLength(1).build())
+            true
+        } finally {
+            runCatching { source.close() }
+        }
+    }
+
+    /** The flattened files of the DASH songs a speaker plays; made on the first one. Read by the cast server's threads. */
+    @Volatile private var castDashFiles: com.stash.core.media.cast.CastDashFiles? = null
+
+    /** Reads DASH song [item] into a file the cast server serves; the diagnostics get its size and time, never its link. */
+    private suspend fun flattenForCast(item: MediaItem, dash: StashMediaSourceFactory.CastDash) {
+        val files = castDashFiles ?: com.stash.core.media.cast.CastDashFiles(
+            dir = java.io.File(cacheDir, "cast-dash"),
+            scope = serviceScope,
+        ).also { castDashFiles = it }
+        if (files.ready(item.mediaId) != null) return
+        val started = android.os.SystemClock.elapsedRealtime()
+        val flat = files.prepare(item.mediaId, dash.mpdUrl, dash.http)
+        val seconds = (android.os.SystemClock.elapsedRealtime() - started) / 1000.0
+        playbackDiagnosticsLog.recordCast(
+            "DASH song read for the speaker: ${flat.contentType}, ${flat.length / (1024 * 1024)} MB, ${"%.1f".format(java.util.Locale.ROOT, seconds)} s",
+        )
     }
 
     /**
@@ -2452,6 +2507,7 @@ class StashPlaybackService : MediaLibraryService() {
             }
         }
         castServer?.stop()
+        castDashFiles?.clear()
         releaseCastLocks()
         closeComputerSession()
         serviceScope.cancel()
@@ -3239,6 +3295,8 @@ class StashPlaybackService : MediaLibraryService() {
             // controllers that legitimately drive it: this app and its notification, the system
             // and apps the user trusted with media control or notification access (SystemUI, the
             // Wear companion), and Android Auto / Automotive. See [grantedCustomActions].
+            // isTrusted is false for any app Stash can't see: the <queries> in this module's
+            // manifest makes notification-access apps (island apps, #919) visible to it.
             val privileged = controller.isTrusted ||
                 session.isMediaNotificationController(controller) ||
                 session.isAutoCompanionController(controller) ||
@@ -3652,7 +3710,7 @@ internal fun togetherLine(state: com.stash.core.media.listen.ListenTogetherState
  */
 internal fun isResolvedForCrossfade(item: MediaItem, isSetAside: (String?) -> Boolean): Boolean {
     val scheme = item.localConfiguration?.uri?.scheme?.lowercase() ?: return false
-    if (scheme != "http" && scheme != "https") return true
+    if (!com.stash.core.media.streaming.AddonPlayback.isAddonScheme(scheme)) return true
     val origin = item.mediaMetadata.extras?.getString(StashPlaybackService.EXTRA_STREAM_ORIGIN) ?: return false
     return !isSetAside(origin)
 }

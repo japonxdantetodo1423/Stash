@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -97,6 +98,18 @@ private const val SPOTIFY_COOKIE_INVALID = "Invalid or expired sp_dc cookie. Ple
  * Equalizer state is managed by [EqualizerViewModel] on the dedicated EQ screen;
  * this ViewModel no longer owns any EQ methods.
  */
+
+/**
+ * One row of the Radio engine picker: an engine this build has, and whether it can serve
+ * right now. `available` false means the row is shown but not selectable, with a hint to
+ * connect the service first — which is better than hiding it, because a listener who expects
+ * the option needs to know why it isn't there yet.
+ */
+data class RadioEngineOption(
+    val id: com.stash.core.data.radio.RadioEngineId,
+    val available: Boolean,
+)
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
@@ -138,6 +151,8 @@ class SettingsViewModel @Inject constructor(
     private val streamingPreference: com.stash.core.data.prefs.StreamingPreference,
     private val crossfadePreference: com.stash.core.data.prefs.CrossfadePreference,
     private val autoplayRadioPreference: com.stash.core.data.prefs.AutoplayRadioPreference,
+    private val radioEnginePreference: com.stash.core.data.prefs.RadioEnginePreference,
+    private val radioEngines: com.stash.core.data.radio.RadioEngines,
     private val headphonePreference: com.stash.core.data.prefs.HeadphonePreference,
     private val databaseBackupManager: DatabaseBackupManager,
     private val listenBrainzPreference: com.stash.core.data.listenbrainz.ListenBrainzPreference,
@@ -443,6 +458,43 @@ class SettingsViewModel @Inject constructor(
             true,
         )
 
+    /** Which engine builds stations: Stash's Last.fm graph, or YouTube Music. Stash by default. */
+    val radioEngine: kotlinx.coroutines.flow.StateFlow<com.stash.core.data.radio.RadioEngineId> =
+        radioEnginePreference.engine.stateIn(
+            viewModelScope,
+            kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+            com.stash.core.data.prefs.RadioEnginePreferencesManager.DEFAULT,
+        )
+
+    /**
+     * The engines this build actually has, and whether each can serve right now — the picker
+     * shows only these, so a build without the YouTube Music module can't offer it, and an
+     * install with no account is told to connect one rather than being handed a choice that
+     * silently does nothing.
+     *
+     * Re-read whenever the choice changes, since that is when a listener has just come back
+     * from connecting (or disconnecting) an account, and it is the only signal this screen
+     * gets.
+     */
+    val radioEngineOptions: kotlinx.coroutines.flow.StateFlow<List<RadioEngineOption>> =
+        radioEnginePreference.engine
+            .map { chosen ->
+                radioEngines.all().map { engine ->
+                    // The engine in use is always selectable: a choice that became unavailable
+                    // must still be switchable away from.
+                    RadioEngineOption(
+                        id = engine.id,
+                        available = engine.id == chosen || engine.available(),
+                    )
+                }
+            }
+            .catch { emit(emptyList()) }
+            .stateIn(
+                viewModelScope,
+                kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+                radioEngines.all().map { RadioEngineOption(it.id, available = true) },
+            )
+
     val headphoneResumeOnReconnect: kotlinx.coroutines.flow.StateFlow<Boolean> =
         headphonePreference.resumeOnReconnect.stateIn(
             viewModelScope,
@@ -456,6 +508,10 @@ class SettingsViewModel @Inject constructor(
 
     fun onAutoplayRadioToggle(enabled: Boolean) {
         viewModelScope.launch { autoplayRadioPreference.setEnabled(enabled) }
+    }
+
+    fun onRadioEngineChange(engine: com.stash.core.data.radio.RadioEngineId) {
+        viewModelScope.launch { radioEnginePreference.setEngine(engine) }
     }
 
     val crossfadeEnabled: kotlinx.coroutines.flow.StateFlow<Boolean> =
@@ -2059,6 +2115,40 @@ class SettingsViewModel @Inject constructor(
                     _qobuzConnectError.value = "Couldn't reach Qobuz. Check your connection and try again."
             }
             _qobuzConnecting.value = false
+        }
+    }
+
+    /**
+     * Connect with a pasted Qobuz user_auth_token instead of email + password. [onConnected] runs
+     * after a successful connect, so the screen can clear the field (the token is not kept anywhere
+     * on screen once it is stored). Every failure, whatever its kind, ends as a message: nothing
+     * thrown here may reach the crash reporter, and the token is never put in a message or a log.
+     */
+    fun onConnectQobuzToken(token: String, onConnected: () -> Unit = {}) {
+        if (token.isBlank()) {
+            _qobuzConnectError.value = "Paste your Qobuz user auth token."
+            return
+        }
+        viewModelScope.launch {
+            _qobuzConnecting.value = true
+            _qobuzConnectError.value = null
+            try {
+                when (qobuzAccountConnector.connectWithToken(token)) {
+                    is QobuzLoginResult.Success -> onConnected()
+                    QobuzLoginResult.InvalidCredentials ->
+                        _qobuzConnectError.value = "That token was rejected. It may be expired, from a different app, or have a stray character in it."
+                    QobuzLoginResult.FreeAccount ->
+                        _qobuzConnectError.value = "That account has no lossless subscription — Qobuz only serves FLAC to paid plans."
+                    QobuzLoginResult.Error ->
+                        _qobuzConnectError.value = "Couldn't reach Qobuz. Check your connection and try again."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _qobuzConnectError.value = "Couldn't connect that token. Please try again."
+            } finally {
+                _qobuzConnecting.value = false
+            }
         }
     }
 

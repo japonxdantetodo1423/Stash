@@ -66,12 +66,33 @@ data class PlaylistDiagnosticsRow(
     val empty: Int,
 )
 
+/** A song in a playlist, by the playlist's name ([PlaylistDao.playlistNamesOfSongs]). */
+data class SongPlaylistName(
+    val trackId: Long,
+    val name: String,
+)
+
 /**
  * Data-access object for [PlaylistEntity] and the
  * [PlaylistTrackCrossRef] join table.
  */
 @Dao
 interface PlaylistDao {
+
+    /**
+     * Every song's playlists by name: the listener's own and the ones synced from a service, not Stash's mixes, its
+     * Downloads list or its own likes (a like travels on its own). Send to computer tells the computer each song's
+     * playlists, to choose songs by.
+     */
+    @Query("""
+        SELECT pt.track_id AS trackId, p.name AS name FROM playlist_tracks pt
+        INNER JOIN playlists p ON p.id = pt.playlist_id
+        WHERE pt.removed_at IS NULL
+          AND p.is_active = 1
+          AND p.type NOT IN ('STASH_MIX', 'DOWNLOADS_MIX', 'STASH_LIKED')
+        ORDER BY p.name
+    """)
+    suspend fun playlistNamesOfSongs(): List<SongPlaylistName>
 
     // ── Inserts ─────────────────────────────────────────────────────────
 
@@ -646,6 +667,23 @@ interface PlaylistDao {
         """
     )
     suspend fun isInSpotifyLikedSongs(trackId: Long, spotifyUri: String?): Boolean
+
+    /**
+     * A Spotify account's Liked Songs as the last sync stored them: the songs' Spotify URIs, top first ([sourceId] is
+     * that account's row, [com.stash.core.data.sync.SpotifyPlaylistIds]). The next sync keeps this order wherever
+     * Spotify's add dates can't decide it (#920).
+     */
+    @Query(
+        """
+        SELECT t.spotify_uri FROM playlist_tracks pt
+        INNER JOIN playlists p ON p.id = pt.playlist_id
+        INNER JOIN tracks t ON t.id = pt.track_id
+        WHERE p.type = 'LIKED_SONGS' AND p.source = 'SPOTIFY' AND p.source_id = :sourceId
+          AND pt.removed_at IS NULL AND t.spotify_uri IS NOT NULL
+        ORDER BY pt.position ASC, pt.added_at ASC, t.id ASC
+        """
+    )
+    suspend fun spotifyLikedSongsStoredOrder(sourceId: String): List<String>
 
     // ── Snapshot queries ─────────────────────────────────────────────────
 

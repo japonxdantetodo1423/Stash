@@ -352,7 +352,7 @@ class DatabaseBackupExportScopeTest {
         }
     }
 
-    private val loginStores = listOf("qbdlx_creds", "auth_tokens", "lastfm_session", "listenbrainz", "tidal_install_pass")
+    private val loginStores = listOf("qbdlx_creds", "auth_tokens", "lastfm_session", "listenbrainz", "tidal_install_pass", "owed_tag_lookups")
 
     @Test fun `a settings backup never carries a login file, the Qobuz one included`() = runTest {
         val files = loginStores.flatMap { n -> context.preferencesDataStoreFile(n).let { listOf(it, File(it.path + ".tmp")) } }
@@ -419,6 +419,9 @@ class DatabaseBackupExportScopeTest {
             for (name in NEVER_BACKED_UP_FILES) {
                 val file = if (name.endsWith(".preferences_pb")) name else "$name.preferences_pb"
                 assertTrue("$tag must exclude datastore/$file", body.contains("path=\"datastore/$file\""))
+            }
+            for (path in NEVER_BACKED_UP_NO_BACKUP_PATHS) {
+                assertTrue("$tag must exclude no_backup/$path", body.contains("path=\"no_backup/$path\""))
             }
         }
     }
