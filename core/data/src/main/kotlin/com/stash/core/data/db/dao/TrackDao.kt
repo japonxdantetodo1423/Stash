@@ -1841,7 +1841,6 @@ interface TrackDao {
      * Without it they are never selected again, and a song that had no cover
      * under one mode keeps none under the next.
      */
-     */
     @Query(
         """
         SELECT * FROM tracks
