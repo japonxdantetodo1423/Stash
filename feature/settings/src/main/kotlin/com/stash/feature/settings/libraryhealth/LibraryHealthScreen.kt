@@ -153,7 +153,7 @@ fun LibraryHealthScreen(
             onFetch = lyricsViewModel::fetchLyrics,
         )
 
-        Spacer(Modifier.height(20))
+        Spacer(Modifier.height(20.dp))
 
         CoverCleanupSection(
             state = cleanupState,
