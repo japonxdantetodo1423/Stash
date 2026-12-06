@@ -36,6 +36,7 @@ object CoilConfiguration {
         context: PlatformContext,
         okHttp: OkHttpClient,
         embeddedArtReader: EmbeddedPictureReader,
+        embeddedArtFallback: EmbeddedArtFetcher.Fallback? = null,
     ): ImageLoader =
         ImageLoader.Builder(context)
             .memoryCache {
@@ -50,7 +51,7 @@ object CoilConfiguration {
                     .build()
             }
             .components {
-                add(EmbeddedArtFetcher.Factory(embeddedArtReader))
+                add(EmbeddedArtFetcher.Factory(embeddedArtReader, embeddedArtFallback))
                 add(
                     ArtSizeInterceptor(
                         maxVariantPx = DataSaverArtCap(context) { DataSaverSnapshot.isOn(context) },

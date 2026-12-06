@@ -41,6 +41,15 @@ class AlbumCoverStoragePreference @Inject constructor(
 ) {
     private val modeKey = stringPreferencesKey("mode")
 
+    /**
+     * The mode the last downloaded-art backfill ran under. A mode switch
+     * makes the rows that were checked under the old one worth checking
+     * again: a row stamped with the "" checked-and-none sentinel means
+     * "no cover found under that mode", not "no cover, ever" — under a
+     * different mode it may well find one (the remote cover, a copy).
+     */
+    private val appliedModeKey = stringPreferencesKey("applied_mode")
+
     val mode: Flow<AlbumCoverStorageMode> = context.albumCoverStorageDataStore.data.map { prefs ->
         prefs[modeKey]
             ?.let { stored -> AlbumCoverStorageMode.entries.firstOrNull { it.name == stored } }
@@ -52,4 +61,28 @@ class AlbumCoverStoragePreference @Inject constructor(
     suspend fun setMode(value: AlbumCoverStorageMode) {
         context.albumCoverStorageDataStore.edit { it[modeKey] = value.name }
     }
+
+    /**
+     * The mode the last backfill ran under, or null when it never ran.
+     */
+    suspend fun appliedMode(): AlbumCoverStorageMode? = context.albumCoverStorageDataStore.data
+        .map { prefs -> prefs[appliedModeKey] }
+        .first()
+        ?.let { stored -> AlbumCoverStorageMode.entries.firstOrNull { it.name == stored } }
+
+    /**
+     * Records the mode a backfill pass just ran under, so the next one
+     * knows whether the rows it stamped are worth re-checking.
+     */
+    suspend fun markApplied(value: AlbumCoverStorageMode) {
+        context.albumCoverStorageDataStore.edit { it[appliedModeKey] = value.name }
+    }
+
+    /**
+     * Whether the mode changed since the last backfill pass: the rows
+     * stamped with the checked-and-none sentinel under the old mode are
+     * worth another look (a different mode can find what that one did
+     * not).
+     */
+    suspend fun modeChangedSinceApplied(): Boolean = appliedMode() != current()
 }
