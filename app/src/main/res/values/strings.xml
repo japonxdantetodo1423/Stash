@@ -4,6 +4,7 @@
     <string name="resume_playback_short">Resume</string>
     <string name="resume_playback_long">Resume playback</string>
     <string name="cast_connect_failed">Couldn\'t connect to %1$s</string>
+    <string name="cast_speaker_failing">The speaker couldn\'t play these songs. Check that it and this phone are on the same Wi-Fi, then try again.</string>
     <string name="like_mirror_signed_out">Your likes can\'t reach %1$s. Sign in to it again in Settings.</string>
 
     <!-- Home screen widget -->
@@ -29,4 +30,11 @@
         <item quantity="one">Downloading %d song again: it saved as a short clip</item>
         <item quantity="other">Downloading %d songs again: they saved as short clips</item>
     </plurals>
+
+    <!-- The bottom bar's five tabs. Short: five sit side by side under their icons. -->
+    <string name="nav_home">Home</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_sync">Sync</string>
+    <string name="nav_settings">Settings</string>
 </resources>
