@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.stash.core.data.db.dao.LibraryArtDao
 import com.stash.core.data.db.dao.TrackDao
 import com.stash.core.data.db.entity.TrackEntity
 import com.stash.core.data.mapper.toDomain
@@ -76,19 +77,40 @@ import dagger.assisted.AssistedInject
  * most one release, never forever. That trade (stamp and terminate, retry
  * per version) mirrors how [MetadataBackfillWorker] treats its own failures.
  *
- * No banner or progress surface: the pass is silent housekeeping the user
- * sees as covers simply reappearing, not as work to wait on.
+ * ## The progress Library Health shows
+ * The sweep is silent housekeeping no one waits on — but Library Health's
+ * "Missing album covers" row (#928) does tell its story: every step lands
+ * in [DownloadedArtBackfillStateStore] — on disk, so the row survives the
+ * process the same way the WorkManager job does — as
+ * [DownloadedArtBackfillState.Running] while the loop works (a whole-run
+ * percentage against the snapshot total taken before the first batch) and
+ * [DownloadedArtBackfillState.Done] when it ends (the rows that left with a
+ * cover and the ones still without one). A run that ends in [Result.retry]
+ * resets the slate to Idle: the sweep is not running between attempts, and
+ * the row says so rather than freezing on a number.
  */
 @HiltWorker
 class DownloadedArtBackfillWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val trackDao: TrackDao,
+    private val libraryArtDao: LibraryArtDao,
     private val albumArtCache: AlbumArtCache,
     private val pictureReader: EmbeddedPictureReader,
     private val coverStore: DownloadedCoverStore,
     private val coverPolicy: DownloadedCoverPolicy,
+    private val stateStore: DownloadedArtBackfillStateStore,
 ) : CoroutineWorker(appContext, params) {
+
+    /** How one row's processing ended — the counters [DownloadedArtBackfillState.Done] reports. */
+    private enum class RowOutcome {
+        /** The row left the sweep with a cover address. */
+        ADDRESSED,
+        /** The row was stamped with the `""` checked-and-none sentinel: nothing under the mode in force. */
+        CHECKED_NONE,
+        /** The stamp write itself failed — the run ends in retry. */
+        WRITE_FAILED,
+    }
 
     override suspend fun doWork(): Result {
         val mode = coverPolicy.mode()
@@ -102,6 +124,21 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
         // the very condition the query selects on — so re-deriving it would
         // hand back the same row for ever and the sweep would never end.
         val includeEmbedded = mode == AlbumCoverStorageMode.PERMANENT
+        // The whole-run denominator, a snapshot before the first batch (see
+        // the class KDoc): rows that change while the sweep runs shift the
+        // stamps, not this number. A read that fails starts the walk at a
+        // 0-of-0 opening rather than failing the sweep for it.
+        val total = runCatching { libraryArtDao.countTracksNeedingDownloadedArt(includeEmbedded) }
+            .onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.w(TAG, "counting the rows needing art failed: ${e.message}")
+            }
+            .getOrDefault(0)
+        runCatching { stateStore.setRunning(0, total) }
+            .onFailure { e -> Log.w(TAG, "recording the sweep's start failed: ${e.message}") }
+        var processed = 0
+        var addressed = 0
+        var stillMissing = 0
         // Safety net: a row that stays in the result set after its stamp
         // (a write that silently did nothing, a query that keeps matching
         // it) is stamped once and then skipped, so the sweep always ends.
@@ -112,19 +149,46 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
             // the class KDoc.
             val batch = trackDao.getTracksNeedingDownloadedArt(BATCH_SIZE, offset = 0, includeEmbedded = includeEmbedded)
                 .filter { seen.add(it.id) }
-            if (batch.isEmpty()) return Result.success()
+            if (batch.isEmpty()) {
+                runCatching { stateStore.setDone(addressed, stillMissing) }
+                    .onFailure { e -> Log.w(TAG, "recording the sweep's result failed: ${e.message}") }
+                return Result.success()
+            }
             for (entity in batch) {
                 // A failed stamp write leaves the row IS NULL, so the next
                 // offset-0 query would select it again forever. Stop the run
                 // and let WorkManager's backoff retry instead.
-                if (!processEntity(entity, mode)) return Result.retry()
+                when (processEntity(entity, mode)) {
+                    RowOutcome.ADDRESSED -> addressed++
+                    RowOutcome.CHECKED_NONE -> stillMissing++
+                    RowOutcome.WRITE_FAILED -> {
+                        runCatching { stateStore.setIdle() }
+                            .onFailure { e -> Log.w(TAG, "recording the interrupted sweep failed: ${e.message}") }
+                        return Result.retry()
+                    }
+                }
+                processed++
+                runCatching { stateStore.setRunning(processed, total) }
+                    .onFailure { e -> Log.w(TAG, "recording the sweep's progress failed: ${e.message}") }
             }
         }
     }
 
-    /** Returns false only when the row's stamp write failed (see [stamp]). */
-    private suspend fun processEntity(entity: TrackEntity, mode: AlbumCoverStorageMode): Boolean {
-        val pathString = entity.filePath ?: return stamp(entity.id, null)
+    /** Returns how the row ended (see [RowOutcome]); `path` is the address stamped, null for the sentinel. */
+    private suspend fun processEntity(entity: TrackEntity, mode: AlbumCoverStorageMode): RowOutcome {
+        val address = addressFor(entity, mode) ?: return stampOutcome(entity.id, null)
+        return stampOutcome(entity.id, address)
+    }
+
+    /**
+     * The address the row should carry under [mode], or null when this pass
+     * found nothing for it: rung 1, the picture embedded in the row's own
+     * audio file; rung 2, the remote cover (the copy-writing modes only —
+     * the read-from-audio-files mode writes nothing the URL rung could
+     * resolve, and the row's URL still draws online).
+     */
+    private suspend fun addressFor(entity: TrackEntity, mode: AlbumCoverStorageMode): String? {
+        val pathString = entity.filePath ?: return null
 
         // Rung 1: the cover embedded in the audio file — offline, and the
         // bytes the file's own tags carry.
@@ -138,9 +202,9 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
             when (mode) {
                 // The file carries its own picture: address it, no copy.
                 AlbumCoverStorageMode.ORIGINAL, AlbumCoverStorageMode.COMBINED ->
-                    return stamp(entity.id, EmbeddedArtSource.uriFor(pathString))
+                    return EmbeddedArtSource.uriFor(pathString)
                 AlbumCoverStorageMode.PERMANENT ->
-                    coverStore.save(embedded)?.let { path -> return stamp(entity.id, path) }
+                    coverStore.save(embedded)?.let { path -> return path }
             }
         }
 
@@ -148,8 +212,8 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
         // download pipeline uses. Offline this resolves to null. The
         // read-from-audio-files mode skips it entirely: nothing it resolves
         // would be written anywhere, and the row's URL still draws online.
-        if (mode == AlbumCoverStorageMode.ORIGINAL) return stamp(entity.id, null)
-        val fromUrl = entity.albumArtUrl?.takeIf { it.isNotBlank() }?.let { url ->
+        if (mode == AlbumCoverStorageMode.ORIGINAL) return null
+        return entity.albumArtUrl?.takeIf { it.isNotBlank() }?.let { url ->
             runCatching { albumArtCache.resolveArt(entity.toDomain()) }
                 .onFailure { e ->
                     if (e is kotlinx.coroutines.CancellationException) throw e
@@ -157,10 +221,6 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
                 }
                 .getOrNull()
         }?.let { art -> runCatching { albumArtCache.persistArtFile(art) }.getOrNull() }
-        // Explicit return: K2 (Kotlin 2.3) rejects the block's implicit
-        // tail expression here — "Missing return statement" — which is what
-        // broke the v6 verification build.
-        return stamp(entity.id, fromUrl)
     }
 
     /**
@@ -168,20 +228,20 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
      * absolute path, or an `embedded:` address into the row's own audio
      * file), or `""` when null: "checked, and none obtainable this pass"
      * (keeps the batch query moving; retried wholesale on the next app
-     * version). Returns false only when the write itself failed (disk full,
-     * a locked database): the caller ends the run with [Result.retry]
-     * rather than loop over the row it could not stamp. Cancellation is
-     * never swallowed.
+     * version). Returns how the row ended; [RowOutcome.WRITE_FAILED] only
+     * when the write itself failed (disk full, a locked database) — the
+     * caller ends the run with [Result.retry] rather than loop over the
+     * row it could not stamp. Cancellation is never swallowed.
      */
-    private suspend fun stamp(trackId: Long, path: String?): Boolean =
+    private suspend fun stampOutcome(trackId: Long, path: String?): RowOutcome =
         try {
             trackDao.setAlbumArtPath(trackId, path ?: "")
-            true
+            if (path != null) RowOutcome.ADDRESSED else RowOutcome.CHECKED_NONE
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "setAlbumArtPath failed for $trackId: ${e.message}")
-            false
+            RowOutcome.WRITE_FAILED
         }
 
     companion object {

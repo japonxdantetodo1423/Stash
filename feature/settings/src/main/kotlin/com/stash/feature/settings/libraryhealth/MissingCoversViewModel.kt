@@ -2,7 +2,7 @@ package com.stash.feature.settings.libraryhealth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.stash.core.data.db.dao.TrackDao
+import com.stash.core.data.db.dao.LibraryArtDao
 import com.stash.data.download.backfill.DownloadedArtBackfillScheduler
 import com.stash.data.download.backfill.DownloadedArtBackfillState
 import com.stash.data.download.backfill.DownloadedArtBackfillStateStore
@@ -27,7 +27,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class MissingCoversViewModel @Inject constructor(
-    private val trackDao: TrackDao,
+    private val libraryArtDao: LibraryArtDao,
     private val scheduler: DownloadedArtBackfillScheduler,
     stateStore: DownloadedArtBackfillStateStore,
 ) : ViewModel() {
@@ -55,7 +55,7 @@ class MissingCoversViewModel @Inject constructor(
     /** Re-reads the no-cover count — on entry and after every finished sweep. */
     fun refreshCount() {
         viewModelScope.launch {
-            _missing.value = runCatching { trackDao.countTracksWithoutCoverAddress() }
+            _missing.value = runCatching { libraryArtDao.countTracksWithoutCoverAddress() }
                 .onFailure { e -> Log.w(TAG, "counting the tracks without a cover failed: ${e.message}") }
                 .getOrNull()
         }

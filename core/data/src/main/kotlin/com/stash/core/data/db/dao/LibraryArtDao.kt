@@ -48,4 +48,40 @@ interface LibraryArtDao {
         """,
     )
     suspend fun scannedArt(): List<ScannedArt>
+
+    /**
+     * How many downloaded tracks carry no cover address at all (#928) — the
+     * number Library Health's "Missing album covers" row offers work with.
+     * Both the never-checked row (`NULL`) and the checked-and-none sentinel
+     * (`""`) count: the sweep's reset puts both back in play, so both are
+     * work on offer, not a permanent state of the library.
+     */
+    @Query(
+        """
+        SELECT COUNT(*) FROM tracks
+        WHERE is_downloaded = 1
+          AND file_path IS NOT NULL
+          AND (album_art_path IS NULL OR album_art_path = '')
+        """
+    )
+    suspend fun countTracksWithoutCoverAddress(): Int
+
+    /**
+     * The count behind the downloaded-art sweep's first page
+     * ([TrackDao.getTracksNeedingDownloadedArt]'s selection, counts instead
+     * of rows) — the sweep's whole-run total, taken once before its loop
+     * starts so the progress the "Missing album covers" row shows has a
+     * denominator. A snapshot: rows that change while the sweep runs shift
+     * the honest stamps, not this number.
+     */
+    @Query(
+        """
+        SELECT COUNT(*) FROM tracks
+        WHERE is_downloaded = 1
+          AND file_path IS NOT NULL
+          AND (album_art_path IS NULL
+               OR (:includeEmbedded AND album_art_path LIKE 'embedded:%'))
+        """
+    )
+    suspend fun countTracksNeedingDownloadedArt(includeEmbedded: Boolean): Int
 }
