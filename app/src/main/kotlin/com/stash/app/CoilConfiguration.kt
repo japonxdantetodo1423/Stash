@@ -1,5 +1,6 @@
 package com.stash.app
 
+import android.content.Context
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.disk.DiskCache
@@ -10,6 +11,10 @@ import com.stash.core.common.DataSaverArtCap
 import com.stash.core.data.prefs.DataSaverSnapshot
 import com.stash.core.ui.util.ArtSizeInterceptor
 import com.stash.data.download.files.EmbeddedPictureReader
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
 
@@ -29,16 +34,43 @@ import okio.Path.Companion.toOkioPath
  *    restricts the app or Stash's own Data saver switch is on.
  *  - [EmbeddedArtFetcher]: the `embedded:<audio path>` cover addresses the
  *    "read from audio files" storage modes record (#928), drawn from the
- *    picture inside each downloaded file.
+ *    picture inside each downloaded file — with [EmbeddedArtFallbackResolver]
+ *    as its fallback rung: an address whose file cannot be read any more
+ *    (moved, grant revoked) falls back to the row's own remote cover, so
+ *    the row does not go blank for it.
+ *
+ * The resolver is pulled from the Hilt graph through [EmbeddedArtEntryPoint]
+ * rather than a parameter: the one caller ([StashApplication]'s
+ * `SingletonImageLoader.setSafe`) has the graph built but no reason to know
+ * the fetcher's rungs, and this way the fallback follows the resolver
+ * wherever the loader is built. A graph that cannot be read (a build without
+ * it, a test) builds the loader without the fallback rung — exactly the
+ * behaviour before it existed.
  */
 object CoilConfiguration {
+    /** The Hilt graph's way in for [EmbeddedArtFallbackResolver]. */
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    interface EmbeddedArtEntryPoint {
+        fun embeddedArtFallbackResolver(): EmbeddedArtFallbackResolver
+    }
+
     fun build(
         context: PlatformContext,
         okHttp: OkHttpClient,
         embeddedArtReader: EmbeddedPictureReader,
-        embeddedArtFallback: EmbeddedArtFetcher.Fallback? = null,
-    ): ImageLoader =
-        ImageLoader.Builder(context)
+    ): ImageLoader {
+        // The application context the loader is built from is the one
+        // EntryPointAccessors wants; runCatching keeps a graph that cannot
+        // be read (or a context that is not the app's) from taking the
+        // whole loader down — the fetcher simply runs without the rung.
+        val embeddedArtFallback = runCatching {
+            EntryPointAccessors.fromApplication(
+                context as Context,
+                EmbeddedArtEntryPoint::class.java,
+            ).embeddedArtFallbackResolver()
+        }.getOrNull()
+        return ImageLoader.Builder(context)
             .memoryCache {
                 MemoryCache.Builder()
                     .maxSizePercent(context, 0.25)
@@ -61,4 +93,5 @@ object CoilConfiguration {
             }
             .crossfade(false) // hero does its own crossfade
             .build()
+    }
 }

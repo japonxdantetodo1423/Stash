@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// ── Release signing configuration ───────────────────────────────────────────
+// ── Release signing configuration ─────────────────────────────────────────
 //
 // Reads signing credentials from one of two sources, in order of precedence:
 //
@@ -48,7 +48,7 @@ val hasReleaseSigning = releaseStoreFilePath != null &&
 // shrinking). Off by default; see the debug build type below.
 val minifyDebug: Boolean = providers.gradleProperty("stash.minifyDebug").orNull.toBoolean()
 
-// ── Last.fm API credentials ────────────────────────────────────────────────
+// ── Last.fm API credentials ─────────────────────────────────────────────
 //
 // Read from `local.properties` (gitignored) or env vars (CI). Users who want
 // Last.fm scrobbling need to register a Last.fm API account at
@@ -57,7 +57,7 @@ val minifyDebug: Boolean = providers.gradleProperty("stash.minifyDebug").orNull.
 //   lastfm.apiKey=...
 //   lastfm.apiSecret=...
 // Missing credentials are NOT an error — the app builds + runs normally, the
-// Last.fm UI just shows "Not configured" and the scrobbler no-ops.
+// Last.fm UI just shows "Not configured" and the scrobber no-ops.
 val localPropertiesFile = rootProject.file("local.properties")
 val localProperties = Properties().apply {
     if (localPropertiesFile.exists()) {
@@ -80,7 +80,7 @@ val lastFmExtraApiKeys: String =
 val lastFmProxyUrl: String =
     localProperties.getProperty("lastfm.proxyUrl") ?: System.getenv("LASTFM_PROXY_URL").orEmpty()
 
-// ── The app's own locales (androidResources.localeFilters below) ──────────────
+// ── The app's own locales (androidResources.localeFilters below) ─────────────
 //
 // Read from the values-<lang>[-r<REGION>] folders of every module, so a translation added later is
 // never filtered out by accident: values-de-rDE gives "de" and "de-rDE".
@@ -108,7 +108,7 @@ val googleDriveEnabled: Boolean =
     (localProperties.getProperty("GOOGLE_DRIVE_ENABLED") ?: System.getenv("GOOGLE_DRIVE_ENABLED")).orEmpty().trim()
         .equals("true", ignoreCase = true)
 
-// ── Link Stash on the web (sync-v1) ────────────────────────────────────────
+// ── Link Stash on the web (sync-v1) ─────────────────────────────────────
 //
 // Release builds talk to https://sync.stashfm.app with the feature on (it shipped; the flag stays as the off switch).
 // Debug builds show it too, and can point at a local Worker with
@@ -178,8 +178,8 @@ android {
         // The verification build: master is at 0.9.126 (162); this one carries
         // the album-cover work on top, so it takes the next code and a
         // version name that says which build it is.
-        versionCode = 163
-        versionName = "0.9.126-v8"
+        versionCode = 164
+        versionName = "0.9.126-v9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Cloud storage sign-in. OneDrive redirects to `${applicationId}://oauth/onedrive` (the
         // data:cloud manifest declares it, so debug and release each get their own); Dropbox to
