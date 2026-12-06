@@ -37,6 +37,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stash.core.data.db.dao.LibraryHealthBucket
 import com.stash.core.model.AlbumCoverStorageMode
+import com.stash.data.download.backfill.DownloadedArtBackfillState
 import com.stash.data.download.files.CoverCleanupState
 import com.stash.core.ui.components.GlassCard
 import com.stash.core.ui.components.SectionHeader
@@ -67,6 +68,7 @@ fun LibraryHealthScreen(
     flacViewModel: FlacUpgradeViewModel = hiltViewModel(),
     duplicatesViewModel: PossibleDuplicatesViewModel = hiltViewModel(),
     cleanupViewModel: CoverCleanupViewModel = hiltViewModel(),
+    missingCoversViewModel: MissingCoversViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val duplicates by duplicatesViewModel.state.collectAsStateWithLifecycle()
@@ -79,6 +81,8 @@ fun LibraryHealthScreen(
     val flacState by flacViewModel.state.collectAsStateWithLifecycle()
     val cleanupState by cleanupViewModel.state.collectAsStateWithLifecycle()
     val cleanupMode by cleanupViewModel.mode.collectAsStateWithLifecycle()
+    val missingCoversState by missingCoversViewModel.state.collectAsStateWithLifecycle()
+    val missingCoverCount by missingCoversViewModel.missing.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -151,6 +155,14 @@ fun LibraryHealthScreen(
         LyricsFetchSection(
             status = lyricsStatus,
             onFetch = lyricsViewModel::fetchLyrics,
+        )
+
+        Spacer(Modifier.height(20.dp))
+
+        MissingCoversSection(
+            state = missingCoversState,
+            missing = missingCoverCount,
+            onStart = missingCoversViewModel::startBackfill,
         )
 
         Spacer(Modifier.height(20.dp))
@@ -757,6 +769,90 @@ private fun humanizeFormat(format: String): String = when (format.lowercase()) {
     "vorbis" -> "Vorbis"
     "unknown" -> stringResource(R.string.settings_library_health_format_unknown)
     else -> format
+}
+
+/**
+ * "Missing album covers" (#928): how many downloaded tracks carry no cover
+ * at all, the sweep's live progress while it gives them one, and the one
+ * ask — re-check every row without a cover under the storage mode in force
+ * (the sweep resets the checked-and-none sentinels first, so a row that
+ * came up empty before is looked at again).
+ *
+ * The row exists to offer work: nothing shows while the count runs, and
+ * nothing once every downloaded track has its cover — a library with
+ * nothing to fix is not told it is healthy here, the same silence the
+ * other offer rows keep.
+ */
+@Composable
+private fun MissingCoversSection(
+    state: DownloadedArtBackfillState,
+    missing: Int?,
+    onStart: () -> Unit,
+) {
+    if (missing == null) return
+    if (missing == 0 && state is DownloadedArtBackfillState.Idle) return
+
+    SectionHeader(title = stringResource(R.string.settings_library_health_section_missing_covers))
+    GlassCard {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            when (state) {
+                is DownloadedArtBackfillState.Running -> {
+                    val total = state.total.coerceAtLeast(1)
+                    Text(
+                        text = stringResource(
+                            R.string.settings_library_health_missing_covers_progress,
+                            state.percent,
+                            state.processed,
+                            total,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { state.processed.toFloat() / total.toFloat() },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                is DownloadedArtBackfillState.Done -> {
+                    Text(
+                        text = stringResource(
+                            R.string.settings_library_health_missing_covers_done,
+                            state.addressed,
+                            state.stillMissing,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    // The count is re-read when a sweep ends (the ViewModel
+                    // watches for it), so `missing` here already tells the
+                    // story the sweep left behind: still-empty rows keep the
+                    // offer up for another ask.
+                    if (missing > 0) {
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = onStart) {
+                            Text(stringResource(R.string.settings_library_health_missing_covers_button))
+                        }
+                    }
+                }
+                DownloadedArtBackfillState.Idle -> {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.settings_library_health_missing_covers_desc,
+                            missing,
+                            missing,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = onStart) {
+                        Text(stringResource(R.string.settings_library_health_missing_covers_button))
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**

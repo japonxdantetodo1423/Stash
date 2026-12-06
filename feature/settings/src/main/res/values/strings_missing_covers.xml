@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Missing album covers (#928): Library Health's offer row for the
+  downloaded-art backfill sweep — how many downloaded tracks carry no
+  cover, the sweep's live progress, and the ask that re-checks every row
+  without one under the storage mode in force.
+-->
+<resources>
+    <string name="settings_library_health_section_missing_covers">Missing album covers</string>
+    <string name="settings_library_health_missing_covers_button">Download missing covers</string>
+    <string name="settings_library_health_missing_covers_progress">Checking covers… %1$d%% (%2$d / %3$d tracks)</string>
+    <string name="settings_library_health_missing_covers_done">Done: %1$d tracks got their cover, %2$d still without one.</string>
+    <plurals name="settings_library_health_missing_covers_desc">
+        <item quantity="one">%d downloaded track has no album cover.</item>
+        <item quantity="other">%d downloaded tracks have no album cover.</item>
+    </plurals>
+</resources>
