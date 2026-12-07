@@ -143,14 +143,23 @@ class DownloadedCoverCleanupManager @Inject constructor(
             // And whatever still points into the store after that pass - a
             // row that was written again meanwhile, a clear that did not
             // take - keeps its file too.
+            var referencesVerifiable = true
             val stillReferenced = runCatching {
                 trackDao.distinctAlbumArtPaths().filter { it.startsWith(durablePrefix) }.toSet()
             }.getOrElse { e ->
                 if (e is CancellationException) throw e
-                // The check itself failed: keep everything, a leftover file
-                // is harmless and a whole album's lost covers are not.
+                // The check itself failed, and an unverifiable database
+                // never decides a deletion: every file keeps its place.
+                // The rows whose clear failed are not the whole story — a
+                // row written again meanwhile, or a clear that did not
+                // take, is invisible to them — so "keep everything" is
+                // the only safe answer, exactly what the old comment
+                // promised and the old fallback did not do. A leftover
+                // cover file is harmless; a whole album's lost covers are
+                // not.
                 Log.w(TAG, "checking the remaining cover references failed: " + e.message)
-                failedToClear.toSet()
+                referencesVerifiable = false
+                emptySet()
             }
             // Files last, one by one: progress is honest (the counter is
             // unique files, not songs — one album's songs share a file), and
@@ -174,8 +183,12 @@ class DownloadedCoverCleanupManager @Inject constructor(
             for (file in files) {
                 val bytes = file.length()
                 // A file a song still shows stays: a leftover cover copy is
-                // harmless, a song with no cover at all is not.
-                val inUse = file.absolutePath in failedToClear || file.absolutePath in stillReferenced
+                // harmless, a song with no cover at all is not. And while
+                // the references could not be verified, every file stays:
+                // kept is the only answer an unknown database gives.
+                val inUse = !referencesVerifiable ||
+                    file.absolutePath in failedToClear ||
+                    file.absolutePath in stillReferenced
                 if (inUse) {
                     kept++
                 } else if (runCatching { file.delete() }.getOrDefault(false)) {
