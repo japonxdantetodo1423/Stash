@@ -77,7 +77,7 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:launchMode="singleTask"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            android:theme="@style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -280,5 +280,25 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!--
+            #928 storage modes: the system's read-only window onto an
+            "embedded:" cover — the picture inside a downloaded row's own
+            audio file. The media notification, the system card and Android
+            Auto cannot open an "embedded:" address (it is a convention only
+            the app's image loader understands), so the media-session builders
+            swap such an address for
+            content://<applicationId>.embeddedart/art/<trackId> and the bytes
+            flow through here instead. Read-only by design: one downloaded
+            row's own picture, looked up by id, nothing else reachable
+            (EmbeddedArtProvider). Exported because the surfaces it serves run
+            in other processes (system UI, the car); the per-build authority
+            (${applicationId}) keeps the debug APK and the official app
+            installable side by side instead of fighting over one authority.
+        -->
+        <provider
+            android:name=".EmbeddedArtProvider"
+            android:authorities="${applicationId}.embeddedart"
+            android:exported="true" />
     </application>
 </manifest>

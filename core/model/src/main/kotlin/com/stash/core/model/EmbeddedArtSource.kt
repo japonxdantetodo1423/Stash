@@ -78,5 +78,21 @@ object EmbeddedArtSource {
      */
     fun systemArtUriFor(trackId: Long): String = "content://$systemArtAuthority/$PATH_ART/$trackId"
 
+    /**
+     * The cover address a SYSTEM surface (the media notification, the system
+     * card, Android Auto) draws for a row, or null when the row records none.
+     * An [isEmbedded] address — a picture inside the row's own audio file that
+     * only the app's image loader can open — is swapped for [systemArtUriFor]'s
+     * `content://` address, which the app's read-only `EmbeddedArtProvider`
+     * serves. Any other non-blank address (a durable copy's path, a remote
+     * URL) is handed through as it is, and the downloaded-art backfill's blank
+     * `""` checked-and-none sentinel is no address at all.
+     */
+    fun systemArtPathFor(trackId: Long, albumArtPath: String?): String? = when {
+        isEmbedded(albumArtPath) -> systemArtUriFor(trackId)
+        albumArtPath.isNullOrBlank() -> null
+        else -> albumArtPath
+    }
+
     private const val PATH_ART = "art"
 }
