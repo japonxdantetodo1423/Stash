@@ -157,11 +157,13 @@ internal fun TrackEntity.toAutoMediaItem(
                 .setAlbumTitle(album)
                 .setArtworkUri(
                     (if (tileArt) autoTileArtUri(albumArtUrl) else albumArtUrl?.toUri())
-                        // Blank album_art_path is the downloaded-art backfill's
-                        // "" sentinel (#928), not an address; an "embedded:" one
-                        // is a picture inside the row's own audio file, which the
-                        // system's loader cannot read either.
-                        ?: albumArtPath?.takeIf { it.isNotBlank() && !EmbeddedArtSource.isEmbedded(it) }?.toUri(),
+                        // The car fetches artwork with its own ContentResolver, which
+                        // cannot open an "embedded:" address either (a picture inside
+                        // the row's own audio file, #928): it is swapped for the app's
+                        // read-only provider's content:// address, so the car draws
+                        // the cover offline too. A blank album_art_path is the
+                        // downloaded-art backfill's "" sentinel, not an address.
+                        ?: EmbeddedArtSource.systemArtPathFor(id, albumArtPath)?.toUri(),
                 )
                 .setIsPlayable(true)
                 .setIsBrowsable(false)

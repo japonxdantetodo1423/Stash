@@ -9,7 +9,9 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.ListeningExecutorService
 import com.google.common.util.concurrent.MoreExecutors
+import com.google.common.util.concurrent.Executors
 import com.stash.core.common.ArtUrlSizer
+import com.stash.core.model.EmbeddedArtSource
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -37,6 +39,14 @@ import java.util.concurrent.TimeUnit
  * Cancelling the returned future (media3 does on a track change) cancels the attempt and never
  * starts the fallback.
  *
+ * An `embedded:` artwork URI (#928 storage modes — the picture inside the row's own audio
+ * file) is re-pointed first, at [embeddedContentUri]'s `content://` address of the app's
+ * read-only `EmbeddedArtProvider`: `DataSourceBitmapLoader` cannot open an `embedded:` scheme
+ * at all, so without this the notification, the lock screen and the car's now-playing screen
+ * all showed a downloaded song with no cover offline. The conversion happens HERE, at the one
+ * place every system artwork load passes through, so the metadata keeps the row's own address
+ * — the same leave-it-as-stored rule the sizing follows.
+ *
  * Size: the platform downsamples artwork for the notification and lock screen, and the session
  * metadata has to cross Binder, so [targetPx] is 1024 and the delegate must cap its decode
  * (`DataSourceBitmapLoader.Builder.setMaximumOutputDimension`): a Qobuz `_max` is up to 4000px.
@@ -54,6 +64,11 @@ internal class SizedArtBitmapLoader(
 ) : BitmapLoader by delegate {
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
+        // An `embedded:` address is a scheme only the app's image loader
+        // understands, and the delegate cannot open it: re-point it at the
+        // provider's `content://` address first. The picture has no size
+        // variants of its own, so the sizing walk below does not apply.
+        embeddedContentUri(uri)?.let { return delegate.loadBitmap(it) }
         val stored = uri.toString()
         val sized = ArtUrlSizer.forSize(stored, targetPx, maxVariantPx())
         if (sized == null || sized == stored) return delegate.loadBitmap(uri)
@@ -78,6 +93,23 @@ internal class SizedArtBitmapLoader(
             Throwable::class.java,
             { delegate.loadBitmap(uri) },
             MoreExecutors.directExecutor(),
+        )
+    }
+
+    /**
+     * The `content://` address of the app's `EmbeddedArtProvider` for an
+     * `embedded:` artwork uri, or null when [uri] is any other scheme (it
+     * passes through untouched). The audio file the address names — a plain
+     * path or a SAF `content://` document — rides as one percent-encoded
+     * segment, and the provider reads the picture straight from it, no row
+     * lookup needed.
+     */
+    private fun embeddedContentUri(uri: Uri): Uri? {
+        if (uri.scheme != EMBEDDED_SCHEME) return null
+        val audioPath = uri.schemeSpecificPart?.takeIf { it.isNotBlank() } ?: return null
+        return Uri.parse(
+            "content://" + EmbeddedArtSource.systemArtAuthority + "/" + PATH_EMBEDDED +
+                "/" + Uri.encode(audioPath),
         )
     }
 
@@ -109,6 +141,12 @@ internal class SizedArtBitmapLoader(
 
         /** Decoders can round a sampled size down by a pixel or two. */
         private const val ROUNDING_SLACK_PX = 2
+
+        /** The scheme of a cover address that points into the row's own audio file ([EmbeddedArtSource]). */
+        private const val EMBEDDED_SCHEME = "embedded"
+
+        /** The provider path a converted `embedded:` address goes through. */
+        private const val PATH_EMBEDDED = "embedded"
 
         /**
          * The threads the delegate DataSourceBitmapLoader fetches and decodes on. Two, not media3's

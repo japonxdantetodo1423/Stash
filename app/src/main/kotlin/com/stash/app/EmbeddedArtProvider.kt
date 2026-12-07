@@ -26,19 +26,28 @@ import java.util.concurrent.ConcurrentHashMap
  * The system's read-only window onto `embedded:` covers (#928): the media
  * notification, Android Auto and every other ContentResolver client cannot
  * open an `embedded:` address — it points INTO a row's own audio file by a
- * convention only this app's image loader understands — so the
- * media-session builders (PlayerRepositoryImpl, AutoBrowse) swap such an
- * address for `content://<applicationId>.embeddedart/art/<trackId>` and the
- * bytes flow through here instead. Registered app-wide in the manifest, under
- * the build's own package name, so the debug APK and the official app can be
- * installed side by side.
+ * convention only this app's image loader understands — so the system's
+ * artwork loads swap such an address for one of the two shapes served here:
  *
- * **Serves one thing only:** the embedded picture of a downloaded row,
- * looked up by id. Nothing else is reachable through it — no directory
- * listing, no arbitrary paths — and it is entirely read-only. Exported
- * because the surfaces it serves run in other processes (system UI, the
- * car); in-app readers (Media3's bitmap loader, Coil) go through the same
- * URIs with no permission needed.
+ *  - `content://<applicationId>.embeddedart/art/<trackId>` — the row's own
+ *    picture, looked up by id ([EmbeddedArtSource.systemArtUriFor], what the
+ *    media-session builders build for browse surfaces), or
+ *  - `content://<applicationId>.embeddedart/embedded/<audio path>` — the same
+ *    bytes straight from the audio file the address names, what the session's
+ *    bitmap loader re-points an `embedded:` artwork uri at when the item's
+ *    metadata carries the row's own address (no id lookup needed).
+ *
+ * Registered app-wide in the manifest, under the build's own package name, so
+ * the debug APK and the official app can be installed side by side.
+ *
+ * **Serves one thing only:** the embedded picture of a downloaded row's own
+ * audio file — by id or by the file path that file is recorded under. Nothing
+ * else is reachable through it — no directory listing, no arbitrary file
+ * reads: a `/embedded/` request is answered with the picture tags of exactly
+ * the one audio file named, the same read the app's own image loader would
+ * make — and it is entirely read-only. Exported because the surfaces it
+ * serves run in other processes (system UI, the car); in-app readers (Media3's
+ * bitmap loader, Coil) go through the same URIs with no permission needed.
  *
  * A row that is gone, carries no file, or whose file has no picture (or
  * cannot be opened right now) answers 404 — the system surface then shows
@@ -61,8 +70,8 @@ class EmbeddedArtProvider : ContentProvider() {
         // The provider is created BEFORE the application's onCreate (the
         // system installs the providers right after attaching the context),
         // so the package name is recorded here too: the addresses the
-        // media-session builders hand out must match the authority this
-        // provider answers to, whichever runs first.
+        // media-session builders and the session's bitmap loader build must
+        // match the authority this provider answers to, whichever runs first.
         EmbeddedArtSource.setSystemArtPackageName(app.packageName)
         entryPoint = runCatching {
             EntryPointAccessors.fromApplication(app.applicationContext, EmbeddedArtEntryPoint::class.java)
@@ -119,8 +128,8 @@ class EmbeddedArtProvider : ContentProvider() {
      * inside the audio file, so answering would mean reading them — twice
      * for every artwork (once for the type, once for the image) and on the
      * caller's thread, which is how the system UI ended up with an ANR.
-     * The format learned when the picture was read is remembered, and
-     * JPEG — the format Stash embeds — is the answer until then. A decoder
+     * The format learned when the picture was read is remembered, and JPEG —
+     * the format Stash embeds — is the answer until then. A decoder
      * sniffs the magic bytes anyway.
      */
     override fun getType(uri: Uri): String? =
@@ -153,7 +162,9 @@ class EmbeddedArtProvider : ContentProvider() {
         // The row's existence is the answer; the picture's own bytes are only
         // handed out by open, so _SIZE stays unknown here (null), the way
         // documents providers serve streaming sizes.
-        val trackId = trackIdOf(uri) ?: throw FileNotFoundException("No track for $uri")
+        val trackId = trackIdOf(uri)
+        val embeddedPath = embeddedPathOf(uri)
+        if (trackId == null && embeddedPath == null) throw FileNotFoundException("No track for $uri")
         val columns: Array<String> = when (val requested = projection) {
             null -> arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
             else -> arrayOf(*requested)
@@ -162,7 +173,8 @@ class EmbeddedArtProvider : ContentProvider() {
             addRow(
                 columns.map { column ->
                     when (column) {
-                        OpenableColumns.DISPLAY_NAME -> "stash-embedded-cover-$trackId"
+                        OpenableColumns.DISPLAY_NAME ->
+                            if (embeddedPath != null) "stash-embedded-cover" else "stash-embedded-cover-$trackId"
                         else -> null
                     }
                 },
@@ -190,9 +202,22 @@ class EmbeddedArtProvider : ContentProvider() {
     }
 
     /**
-     * The embedded picture the uri's row points at: the row's own audio
-     * file, read with the same [EmbeddedPictureReader] the backfill and the
-     * Coil fetcher use — one pipeline, one set of quirks.
+     * The audio file a `/embedded/<path>` request points at, or null when the
+     * uri is not one of those. The loader percent-encodes the whole audio
+     * address into one segment, and the framework hands path segments back
+     * decoded, so this is the file's own path or `content://` document uri.
+     */
+    private fun embeddedPathOf(uri: Uri): String? {
+        if (uri.pathSegments.firstOrNull() != PATH_EMBEDDED) return null
+        return uri.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * The embedded picture the uri points at: for a `/embedded/` request, the
+     * named audio file read directly (no row lookup — the file is the
+     * address); for an `/art/<id>` request, the row's own audio file, found by
+     * id. Either way the read uses the same [EmbeddedPictureReader] the
+     * backfill and the Coil fetcher use — one pipeline, one set of quirks.
      *
      * Suspend all the way down (Room lookup, tag read), and this runs on the
      * pipe's writer thread — a background thread of this process — so the
@@ -209,8 +234,19 @@ class EmbeddedArtProvider : ContentProvider() {
      * every file that answers in time.
      */
     private fun artBytes(uri: Uri): ByteArray? {
-        val trackId = trackIdOf(uri) ?: return null
         val point = entryPoint ?: return null
+        // A /embedded/<path> request names the audio file itself: the picture
+        // is read straight from it, no row lookup needed.
+        embeddedPathOf(uri)?.let { audioPath ->
+            return runCatching {
+                runBlocking {
+                    withTimeoutOrNull(ART_READ_TIMEOUT_MS) {
+                        point.pictureReader().read(audioPath)
+                    }
+                }
+            }.getOrNull()
+        }
+        val trackId = trackIdOf(uri) ?: return null
         val track = runCatching {
             runBlocking {
                 withTimeoutOrNull(ART_LOOKUP_TIMEOUT_MS) {
@@ -269,6 +305,9 @@ class EmbeddedArtProvider : ContentProvider() {
         const val MIME_IMAGE = "image/"
 
         const val PATH_ART = "art"
+
+        /** The path prefix of a by-file request: /embedded/<audio path>. */
+        const val PATH_EMBEDDED = "embedded"
 
         /** The embedded format Stash writes (and what the system decodes it as). */
         const val MIME_JPEG = "image/jpeg"
