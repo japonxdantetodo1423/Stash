@@ -184,7 +184,7 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
                 }
                 .getOrNull()
         }?.let { art -> runCatching { albumArtCache.persistArtFile(art) }.getOrNull() }
-        stamp(entity.id, fromUrl)
+        return stamp(entity.id, fromUrl)
     }
 
     /**
