@@ -11,7 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -95,13 +97,14 @@ class AlbumArtCache @Inject constructor(
     /**
      * Saves a durable copy of the cover in [art] (a [FileOrganizer.getAlbumArtDir]
      * cache file this class resolved earlier) into [DownloadedCoverStore] and returns
-     * the absolute path to record on the row, or null when [art] is gone, empty, or
-     * the write failed. Callers treat null as "no path to record" and leave the
-     * row alone — the download itself is never blocked by this (#928).
+     * the absolute path to record on the row, or null when [art] is gone, empty,
+     * over [MAX_ART_BYTES], or the write failed. Callers treat null as
+     * "no path to record" and leave the row alone — the download itself is
+     * never blocked by this (#928).
      */
     fun persistArtFile(art: File): String? = coverStore.save(
         runCatching {
-            art.takeIf { it.isFile && it.length() > 0 }?.readBytes()
+            art.takeIf { it.isFile && it.length() in 1..MAX_ART_BYTES }?.readBytes()
         }.getOrNull(),
     )
 
@@ -223,7 +226,10 @@ class AlbumArtCache @Inject constructor(
         return scaler.fit(bytes, EMBED_PX)
     }
 
-    /** The image bytes at [url], or null when it is not a non-empty image or the fetch fails. */
+    /**
+     * The image bytes at [url], or null when it is not a non-empty image, is over
+     * [MAX_ART_BYTES], or the fetch fails.
+     */
     private fun fetch(url: String): ByteArray? = try {
         httpClient.newCall(Request.Builder().url(url).build()).execute().use { resp ->
             if (!resp.isSuccessful) return@use null
@@ -233,13 +239,42 @@ class AlbumArtCache @Inject constructor(
             val contentType = body.contentType()?.toString()
                 ?: resp.header("Content-Type").orEmpty()
             if (!contentType.startsWith("image/")) return@use null
-            body.bytes().takeIf { it.isNotEmpty() }
+            // A body that already announces more bytes than any cover needs
+            // never enters memory: no unbounded read (#928 audit).
+            val declared = body.contentLength()
+            if (declared != -1L && declared > MAX_ART_BYTES) return@use null
+            readBounded(body.byteStream(), declared).takeIf { it.isNotEmpty() }
         }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Log.w(TAG, "art fetch failed for $url: ${e.message}")
         null
+    }
+
+    /**
+     * Reads at most [MAX_ART_BYTES] bytes of [input]: an "image" past that
+     * ceiling is not a cover this app wants to embed or keep, and reading it
+     * whole could take the heap with it — many resolutions run at once, and
+     * the backfill sweep can follow them. A body that ends before its
+     * declared length is refused too: `body.bytes()` would have thrown on
+     * the truncation, and a half-downloaded cover is no cover.
+     */
+    private fun readBounded(input: InputStream, declared: Long): ByteArray? {
+        val out = ByteArrayOutputStream()
+        var total = 0L
+        input.use { stream ->
+            val chunk = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = stream.read(chunk)
+                if (read < 0) break
+                total += read
+                if (total > MAX_ART_BYTES) return null
+                out.write(chunk, 0, read)
+            }
+        }
+        if (declared != -1L && total != declared) return null
+        return out.toByteArray()
     }
 
     /**
@@ -270,6 +305,13 @@ class AlbumArtCache @Inject constructor(
     companion object {
         /** Long side of the embedded cover: the usual full-size cover (Apple's, MusicBrainz's). */
         const val EMBED_PX = 1200
+
+        /**
+         * The byte ceiling every cover read is bounded by: the 1200px covers
+         * this class embeds are well under 2 MB, so anything past 20 MB is
+         * not a cover and is discarded rather than read into the heap.
+         */
+        private const val MAX_ART_BYTES = 20L * 1024 * 1024
 
         private const val TAG = "AlbumArtCache"
         private val YT_MUSIC_SIZE_SUFFIX = Regex("=w\\d+-h\\d+(?:-[a-z0-9]+)*")
