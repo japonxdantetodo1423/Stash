@@ -197,7 +197,7 @@
         <receiver
             android:name="com.stash.core.data.sync.DownloadControlReceiver"
             android:exported="false" />
-        <!-- The auto-live notification's End session (only the app's own PendingIntents reach it). -->
+        <!-- The auto-live notification's End session (only the app's own PendingIntent reaches it). -->
         <receiver
             android:name="com.stash.core.media.listen.AutoLiveEndReceiver"
             android:exported="false" />
