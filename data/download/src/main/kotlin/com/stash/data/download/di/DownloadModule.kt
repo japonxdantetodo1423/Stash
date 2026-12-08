@@ -22,11 +22,11 @@ import javax.inject.Singleton
 abstract class DownloadModule {
 
     /**
-     * Provides [TrackUploaderImpl] wherever [TrackUploader] is injected.
+     * Provides [TrackDownloaderImpl] wherever [TrackDownloader] is injected.
      */
     @Binds
     @Singleton
-    abstract fun bindTrackUploader(impl: TrackUploaderImpl): TrackUploader
+    abstract fun bindTrackDownloader(impl: TrackDownloaderImpl): TrackDownloader
 
     /**
      * Provides [QualityPreferencesManager] wherever [QualityPreference] is injected.
