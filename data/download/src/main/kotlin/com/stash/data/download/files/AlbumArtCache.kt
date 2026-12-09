@@ -243,7 +243,7 @@ class AlbumArtCache @Inject constructor(
             // never enters memory: no unbounded read (#928 audit).
             val declared = body.contentLength()
             if (declared != -1L && declared > MAX_ART_BYTES) return@use null
-            readBounded(body.byteStream(), declared).takeIf { it.isNotEmpty() }
+            readBounded(body.byteStream(), declared)?.takeIf { it.isNotEmpty() }
         }
     } catch (e: CancellationException) {
         throw e
