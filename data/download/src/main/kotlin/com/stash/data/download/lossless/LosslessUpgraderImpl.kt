@@ -152,13 +152,15 @@ class LosslessUpgraderImpl @Inject constructor(
         // An "embedded:" cover address (#928 storage modes) pointed into a
         // file this upgrade replaced. The download's own stamp usually
         // wrote the new address already; one still pointing at the old path
-        // would outlive the file the upgrade deletes below — clear it, and
-        // the row falls back to its remote URL until the backfill
-        // re-derives it.
+        // would outlive the file the upgrade deletes below. Clear it to
+        // NULL — the "to derive" state — not the checked-none sentinel "":
+        // the backfill sweep only re-derives NULL rows, so the "" sentinel
+        // would park the row's cover on its remote URL until the next app
+        // version (L2, audit 2026-12-08).
         runCatching {
             val currentArt = trackDao.getById(track.id)?.albumArtPath
             if (EmbeddedArtSource.isEmbedded(currentArt) && currentArt != EmbeddedArtSource.uriFor(newPath)) {
-                trackDao.setAlbumArtPath(track.id, "")
+                trackDao.clearAlbumArtPathForTrack(track.id)
             }
         }.onFailure { e -> Log.w(TAG, "stale embedded cover check failed for ${track.id}", e) }
 
