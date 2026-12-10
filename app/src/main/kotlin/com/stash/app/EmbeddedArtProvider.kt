@@ -41,10 +41,13 @@ import java.util.concurrent.ConcurrentHashMap
  * the debug APK and the official app can be installed side by side.
  *
  * **Serves one thing only:** the embedded picture of a downloaded row's own
- * audio file — by id or by the file path that file is recorded under. Nothing
+ * audio file — by id or by the file path that file is recorded under, and
+ * the path shape is verified against the library before anything is read
+ * (an exported provider is not a filesystem oracle). Nothing
  * else is reachable through it — no directory listing, no arbitrary file
  * reads: a `/embedded/` request is answered with the picture tags of exactly
- * the one audio file named, the same read the app's own image loader would
+ * the one audio file named — and only when that file is the file of a row
+ * Stash itself downloaded — the same read the app's own image loader would
  * make — and it is entirely read-only. Exported because the surfaces it
  * serves run in other processes (system UI, the car); in-app readers (Media3's
  * bitmap loader, Coil) go through the same URIs with no permission needed.
@@ -106,13 +109,10 @@ class EmbeddedArtProvider : ContentProvider() {
                     val bytes = artBytes(uri)
                     if (bytes != null) {
                         // The real format, remembered for the next getType() call.
-                        val trackId = trackIdOf(uri)
-                        if (trackId != null) {
-                            // The map stays small: the formats of the last
-                            // few pictures are enough to answer getType().
-                            if (mimeTypes.size > MAX_MIME_ENTRIES) mimeTypes.clear()
-                            mimeTypes[trackId] = mimeTypeOf(bytes)
-                        }
+                        // The map stays small: the formats of the last
+                        // few pictures are enough to answer getType().
+                        if (mimeTypes.size > MAX_MIME_ENTRIES) mimeTypes.clear()
+                        mimeTypes[mimeKeyOf(uri)] = mimeTypeOf(bytes)
                         ParcelFileDescriptor.AutoCloseOutputStream(pipeEnd).use { it.write(bytes) }
                     }
                 } catch (e: Exception) {
@@ -128,12 +128,26 @@ class EmbeddedArtProvider : ContentProvider() {
      * inside the audio file, so answering would mean reading them — twice
      * for every artwork (once for the type, once for the image) and on the
      * caller's thread, which is how the system UI ended up with an ANR.
-     * The format learned when the picture was read is remembered, and JPEG —
-     * the format Stash embeds — is the answer until then. A decoder
+     * The format learned when the picture was read is remembered (by uri,
+     * so the `/embedded/` shape learns it too, not just `/art/<id>`), and
+     * JPEG — the format Stash embeds — is the answer until then. A decoder
      * sniffs the magic bytes anyway.
      */
     override fun getType(uri: Uri): String? =
-        trackIdOf(uri)?.let { mimeTypes[it] } ?: MIME_JPEG
+        mimeTypes[mimeKeyOf(uri)] ?: MIME_JPEG
+
+    /**
+     * [ContentResolver.openFileDescriptor] clients — some launchers and
+     * Wear surfaces — come through here rather than openTypedAssetFile.
+     * Same bytes, same rules, same 404s: the typed answer's descriptor,
+     * handed back bare. Write modes are refused on the read-only principle.
+     */
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
+        if (mode.contains('w') || mode.contains('r') && mode.contains('+')) {
+            throw FileNotFoundException("Read-only provider: $mode")
+        }
+        return openTypedAssetFile(uri, MIME_ANY, null)?.parcelFileDescriptor
+    }
 
     /**
      * Opens the picture for a client that asked for a type. Every image type
@@ -235,16 +249,23 @@ class EmbeddedArtProvider : ContentProvider() {
      */
     private fun artBytes(uri: Uri): ByteArray? {
         val point = entryPoint ?: return null
-        // A /embedded/<path> request names the audio file itself: the picture
-        // is read straight from it, no row lookup needed.
+        // A /embedded/<path> request names the audio file itself. The
+        // provider is exported, so that name is a caller-supplied string:
+        // it is read only when it is the audio file of a row Stash itself
+        // downloaded. An exported provider must not become a filesystem
+        // oracle for paths the library never held (audit D1).
         embeddedPathOf(uri)?.let { audioPath ->
-            return runCatching {
+            // The gate is the row the library itself records: the file must
+            // be the file_path of a row that is still a download. The
+            // lookup is the same bounded one the /art/<id> shape uses.
+            val row = runCatching {
                 runBlocking {
-                    withTimeoutOrNull(ART_READ_TIMEOUT_MS) {
-                        point.pictureReader().read(audioPath)
+                    withTimeoutOrNull(ART_LOOKUP_TIMEOUT_MS) {
+                        point.trackDao().getByFilePath(audioPath)
                     }
                 }
             }.getOrNull()
+            return if (row?.isDownloaded == true) readEmbeddedPicture(point, audioPath) else null
         }
         val trackId = trackIdOf(uri) ?: return null
         val track = runCatching {
@@ -254,26 +275,35 @@ class EmbeddedArtProvider : ContentProvider() {
                 }
             }
         }.getOrNull() ?: return null
+        // The row must still BE a download (audit D2): a streaming row's id
+        // is not a handle onto the app's files.
+        if (!track.isDownloaded) return null
         val audioPath = track.filePath?.takeIf { it.isNotBlank() } ?: return null
-        // The reader is suspend (it reads the file's tags on the IO
-        // dispatcher), and this runs on the pipe's writer thread — a
-        // background thread of this process — so blocking it here is
-        // exactly what that thread is for.
-        return runCatching {
+        return readEmbeddedPicture(point, audioPath)
+    }
+
+    /**
+     * The picture inside [audioPath]: bounded by [ART_READ_TIMEOUT_MS] on the
+     * read and by [EmbeddedArtSource.MAX_ART_BYTES] on the answer — the
+     * exported surface never hands a system client more than the cover
+     * work's shared ceiling, whatever a corrupted file claims to carry
+     * (audit E3).
+     */
+    private fun readEmbeddedPicture(point: EmbeddedArtEntryPoint, audioPath: String): ByteArray? =
+        runCatching {
             runBlocking {
                 withTimeoutOrNull(ART_READ_TIMEOUT_MS) {
                     point.pictureReader().read(audioPath)
                 }
             }
         }.getOrNull()
-    }
+            ?.takeIf { it.isNotEmpty() && it.size <= EmbeddedArtSource.MAX_ART_BYTES }
 
-    /**
-     * The format of each picture, learned when its bytes are read. A picture
-     * read before this provider was asked about it is not known yet, so
-     * [MIME_JPEG] — the format Stash embeds — is the answer until then.
-     */
-    private val mimeTypes = ConcurrentHashMap<Long, String>()
+    /** The cache key a uri's learned format is remembered under. */
+    private fun mimeKeyOf(uri: Uri): String =
+        trackIdOf(uri)?.toString() ?: embeddedPathOf(uri) ?: uri.toString()
+
+    private val mimeTypes = ConcurrentHashMap<String, String>()
 
     /** The image format the bytes carry, by their magic number. */
     private fun mimeTypeOf(bytes: ByteArray): String = when {
