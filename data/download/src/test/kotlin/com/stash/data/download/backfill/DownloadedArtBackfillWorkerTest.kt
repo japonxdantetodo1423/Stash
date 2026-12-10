@@ -41,8 +41,10 @@ import java.io.File
  *    the `""` checked-and-none sentinel without a fetch.
  *  - A row with no embedded picture and a usable URL gets the store path
  *    resolved through [AlbumArtCache] (the copy-writing modes).
- *  - Every row is stamped exactly once — the self-draining shape mirrors
- *    [MetadataBackfillWorker]'s.
+ *  - Every row is stamped exactly once — and a row that KEEPS matching
+ *    the query after its stamp (the re-checked sentinel re-stamped `""`, a
+ *    kept `embedded:` address) is stamped once and walked past, not
+ *    re-delivered for ever (audit A1).
  *  - A row whose stamp write fails ends the run with `Result.retry()`:
  *    the loop never re-selects an unstamped row forever (the offset-0
  *    query would return it on every pass otherwise).
@@ -324,21 +326,56 @@ class DownloadedArtBackfillWorkerTest {
     }
 
     @Test
-    fun `a row that stays in the result set is stamped once and the sweep still ends`() = runTest {
-        // A stamp that does not take the row out of the query (a write that
-        // silently did nothing) must not spin the sweep for ever.
-        coEvery { pictureReader.read("/music/7.flac") } returns ByteArray(16) { 3 }
-        val row = stubEntity(id = 7)
+    fun `a whole library of re-checked sentinel rows is visited, not just the first page`() = runTest {
+        // The audit-A1 starvation case, played against a faithful fake of
+        // the candidate query: every row re-stamps "" (no art anywhere), so
+        // every row KEEPS matching the includeChecked selection — exactly
+        // the rows the old fixed offset of 0 re-delivered for ever while
+        // the seen-filter drained the page and ended the pass after the
+        // first 50. The walk must advance past the drained pages and visit
+        // the whole library.
+        appliedMode += AlbumCoverStorageMode.ORIGINAL
+        coEvery { pictureReader.read(any()) } returns null
+        val rows = (1L..120L).map { stubEntity(id = it) }
+        // The fake tracks every stamp the way the query's own WHERE does: a
+        // real address leaves the candidate set, the "" sentinel stays in
+        // it, an unstamped row is still NULL and matches too.
+        val stamped = mutableMapOf<Long, String>()
+        coEvery { trackDao.setAlbumArtPath(any(), any()) } coAnswers {
+            captured += firstArg<Long>() to secondArg<String>()
+            stamped[firstArg()] = secondArg()
+        }
+        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } coAnswers {
+            val limit = firstArg<Int>()
+            val offset = secondArg<Int>()
+            rows.filter { (stamped[it.id] ?: "") == "" }.drop(offset).take(limit)
+        }
+
+        val result = buildSubject(mode = AlbumCoverStorageMode.COMBINED).doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertThat(captured.map { it.first }).containsExactlyElementsOf((1L..120L).toList()).inOrder()
+    }
+
+    @Test
+    fun `a re-derivation that fails keeps the row's working embedded address`() = runTest {
+        // A mode switch to permanent re-selects the "embedded:" rows. When
+        // the re-derivation fails on both rungs (the file unreadable right
+        // now, no network), the row must keep the address that still draws —
+        // stamping the checked-and-none sentinel would park it coverless
+        // until the next release (audit A5).
+        appliedMode += AlbumCoverStorageMode.ORIGINAL
+        coEvery { pictureReader.read(any()) } returns null
+        coEvery { albumArtCache.resolveArt(any()) } returns null
         coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } returnsMany listOf(
-            listOf(row),
-            listOf(row),
-            listOf(row),
+            listOf(stubEntity(id = 9, albumArtUrl = "https://i.scdn.co/image/9", albumArtPath = "embedded:/music/9.flac")),
+            emptyList(),
         )
         setUpCapture()
 
         val result = buildSubject(mode = AlbumCoverStorageMode.PERMANENT).doWork()
 
         assertEquals(ListenableWorker.Result.success(), result)
-        assertThat(captured.map { it.first }).containsExactly(7L)
+        assertThat(captured).containsExactly(9L to "embedded:/music/9.flac")
     }
 }

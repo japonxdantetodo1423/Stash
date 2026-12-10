@@ -21,6 +21,17 @@ object EmbeddedArtSource {
     const val PREFIX = "embedded:"
 
     /**
+     * The one byte ceiling every piece of the offline-cover work agrees on
+     * (20 MiB): the HTTP fetch reads at most this much ([AlbumArtCache]'s
+     * bounded read), a stored copy past it is refused ([DownloadedCoverStore]
+     * refuses the save), and the exported provider serves at most this much
+     * to a system client. A "picture" past it is junk or an attack, not art;
+     * stated here, in the one module all three can see, so the bound is one
+     * number instead of three that drift apart.
+     */
+    const val MAX_ART_BYTES: Long = 20L * 1024 * 1024
+
+    /**
      * The suffix of the authority the app's `EmbeddedArtProvider` answers to.
      * The package name comes first and is the app's REAL one at runtime
      * (`com.stash.app` in a release build, `com.stash.app.debug` in a debug

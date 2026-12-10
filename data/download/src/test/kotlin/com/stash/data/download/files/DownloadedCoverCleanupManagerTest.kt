@@ -30,8 +30,8 @@ import java.util.UUID
  * [CoverCleanupWorker] runs; the tests drive it directly, the way the
  * worker does, and read the run's story off a recording fake of
  * [CoverCleanupStateStore] — the interface exists for exactly this (a
- * DataStore wants a real Context), so every assertion lands on the walk
- * the screens watch, not only on the totals the run ends with. Under
+ * DataStore wants a real Context), so every assertion lands on the walk the
+ * screens watch, not only on the totals the run ends with. Under
  * test: rows clear before their files go, and only the durable ones (an
  * "embedded:" address or a remote URL is somebody else's); a file a song
  * still points at stays, whatever the keep reason; the state walk lands
@@ -241,21 +241,71 @@ class DownloadedCoverCleanupManagerTest {
     }
 
     @Test
-    fun `a dead writer's temp leftover goes with the rest`() = runBlocking {
-        // A half-written file a dead process left: named cover_*.tmp, not
-        // a cover any row points at — the run's file pass sweeps it with
-        // the rest.
-        val leftover = File(storeDir.apply { mkdirs() }, DownloadedCoverStore.PREFIX + UUID.randomUUID() + ".tmp")
-        leftover.writeBytes(ByteArray(50))
+    fun `a dead writer's temp leftover goes, a live writer's temp stays`() = runBlocking {
+        // Two half-written files named cover_*.tmp, neither a cover any row
+        // points at. The STALE one — past DownloadedCoverStore.TMP_AGE_MS —
+        // is a dead process's leftover and the run sweeps it with the rest.
+        // The YOUNG one may be a save in flight on another thread; deleting
+        // it under the writer would fail that save, so it is left for the
+        // store's own age-based sweep (audit C1).
+        val oldLeftover = File(storeDir.apply { mkdirs() }, DownloadedCoverStore.PREFIX + UUID.randomUUID() + ".tmp")
+        oldLeftover.writeBytes(ByteArray(50))
+        check(oldLeftover.setLastModified(System.currentTimeMillis() - DownloadedCoverStore.TMP_AGE_MS - 1_000))
+        val liveTmp = File(storeDir, DownloadedCoverStore.PREFIX + UUID.randomUUID() + ".tmp")
+        liveTmp.writeBytes(ByteArray(70))
         coEvery { trackDao.distinctAlbumArtPaths() } returns emptyList()
 
         val completed = manager().runOnce()
 
         assertThat(completed).isTrue()
-        assertThat(leftover.exists()).isFalse()
+        assertThat(oldLeftover.exists()).isFalse()
+        assertThat(liveTmp.exists()).isTrue()
         val done = lastDone()
+        // Only the stale one counted: one file deleted, the live temp not
+        // even enumerated.
         assertThat(done.filesDeleted).isEqualTo(1)
         assertThat(done.bytesFreed).isEqualTo(50L)
+    }
+
+    @Test
+    fun `a delete that fails is counted, not swallowed, and the file stays`() = runBlocking {
+        // No row points into the store — the deletes fail on their own: the
+        // directory went read-only (a synced or locked folder, a volume the
+        // system holds). The run must still finish, still say true, and its
+        // ending must say what stayed instead of reporting a clean sweep.
+        val first = cover("cover_aaa.jpg")
+        val second = cover("cover_bbb.jpg", bytes = 150)
+        coEvery { trackDao.distinctAlbumArtPaths() } returnsMany listOf(
+            listOf(first.absolutePath, second.absolutePath),
+            emptyList(),
+        )
+        coEvery { trackDao.clearAlbumArtPath(any()) } returns Unit
+        check(storeDir.setWritable(false, false)) { "could not make the store read-only" }
+
+        val completed = try {
+            manager().runOnce()
+        } finally {
+            // Give TemporaryFolder's cleanup its write bit back.
+            storeDir.setWritable(true, true)
+        }
+
+        assertThat(completed).isTrue()
+        // Both files are still there — the space was NOT freed — and the
+        // rows were still cleared first, so no song points at a missing file.
+        assertThat(first.exists()).isTrue()
+        assertThat(second.exists()).isTrue()
+        val done = lastDone()
+        assertThat(done.filesDeleted).isEqualTo(0)
+        assertThat(done.filesKept).isEqualTo(2)
+        assertThat(done.bytesFreed).isEqualTo(0L)
+        // The walk the screens watch still lands: every file processed,
+        // the ending honest about what stayed.
+        assertThat(stateStore.recorded).containsExactly(
+            CoverCleanupState.Running(processed = 0, total = 0),
+            CoverCleanupState.Running(processed = 1, total = 2),
+            CoverCleanupState.Running(processed = 2, total = 2),
+            CoverCleanupState.Done(filesDeleted = 0, bytesFreed = 0L, filesKept = 2),
+        ).inOrder()
     }
 }
 

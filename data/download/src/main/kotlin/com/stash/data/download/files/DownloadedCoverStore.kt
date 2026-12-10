@@ -3,6 +3,7 @@ package com.stash.data.download.files
 import android.content.Context
 import android.util.Log
 import androidx.annotation.VisibleForTesting
+import com.stash.core.model.EmbeddedArtSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.nio.file.Files
@@ -61,6 +62,13 @@ class DownloadedCoverStore @VisibleForTesting internal constructor(val dir: File
      */
     fun save(bytes: ByteArray?): String? {
         if (bytes == null || bytes.isEmpty()) return null
+        // One shared ceiling for every cover the offline work stores
+        // (audit E3): a "picture" past it is junk or an attack, not art,
+        // and writing it down would pin its whole size in filesDir. The
+        // HTTP fetch has the same bound (AlbumArtCache) and the provider
+        // the same one on serving — one number, stated once
+        // ([EmbeddedArtSource.MAX_ART_BYTES]).
+        if (bytes.size > EmbeddedArtSource.MAX_ART_BYTES) return null
         return try {
             dir.mkdirs()
             val hash = MessageDigest.getInstance("SHA-1").digest(bytes)
@@ -134,7 +142,13 @@ class DownloadedCoverStore @VisibleForTesting internal constructor(val dir: File
         /** The sweep runs at most this often, whatever the number of saves. */
         const val SWEEP_INTERVAL_MS = 60_000L
 
-        private const val TMP_SUFFIX = ".tmp"
+        /**
+         * The temp-write suffix. Public: the cleanup shares the "a young
+         * `.tmp` belongs to a live writer" rule (it only ever deletes ones
+         * past [TMP_AGE_MS]), so the two never disagree on the shape of a
+         * half-written cover.
+         */
+        const val TMP_SUFFIX = ".tmp"
         private const val TAG = "DownloadedCoverStore"
     }
 }

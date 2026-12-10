@@ -112,7 +112,7 @@ class DownloadedCoverCleanupManager @Inject constructor(
         if (runCatching { preference.current() }.getOrNull() != AlbumCoverStorageMode.ORIGINAL) {
             Log.w(TAG, "cleanup requested outside Read-from-audio-files mode; ignored")
             runCatching { stateStore.setIdle() }
-                .onFailure { e -> Log.w(TAG, "recording the refused cleanup failed: ${e.message}") }
+                .onFailure { e -> Log(w(TAG, "recording the refused cleanup failed: ${e.message}")) }
             return@withContext true
         }
         runCatching { stateStore.setRunning(0, 0) }
@@ -165,10 +165,18 @@ class DownloadedCoverCleanupManager @Inject constructor(
             // unique files, not songs — one album's songs share a file), and
             // an interrupted run leaves a restorable state: rows already
             // cleared, the not-yet-deleted files simply finished by the next
-            // run. A `.tmp` swept here is a dead writer's leftover, not a
-            // cover; it goes with the rest.
+            // run. A `.tmp` is a writer's half-written cover, not a cover:
+            // only one older than DownloadedCoverStore.TMP_AGE_MS is a dead
+            // writer's leftover and goes with the rest — a young one may be
+            // a save in flight on another thread, and deleting it under the
+            // writer would fail that save (audit C1: the store's own sweep
+            // uses the same age for the same reason).
+            val tmpStaleBefore = System.currentTimeMillis() - DownloadedCoverStore.TMP_AGE_MS
             val files = coverStore.dir.listFiles()
-                ?.filter { it.isFile && it.name.startsWith(DownloadedCoverStore.PREFIX) }
+                ?.filter { file ->
+                    file.isFile && file.name.startsWith(DownloadedCoverStore.PREFIX) &&
+                        (!file.name.endsWith(DownloadedCoverStore.TMP_SUFFIX) || file.lastModified() < tmpStaleBefore)
+                }
                 .orEmpty()
                 .sortedBy { it.name }
             if (files.isEmpty()) {
@@ -208,7 +216,7 @@ class DownloadedCoverCleanupManager @Inject constructor(
                     .onFailure { e -> Log.w(TAG, "recording the cleanup progress failed: ${e.message}") }
             }
             runCatching { stateStore.setDone(deleted, freed, kept) }
-                .onFailure { e -> Log.w(TAG, "recording the cleanup result failed: ${e.message}") }
+                .onFailure { e -> Log(w(TAG, "recording the cleanup result failed: ${e.message}") }
             // The cleared rows are re-derived under the mode in force
             // (read-from-audio-files: each file's own picture). Idempotent
             // and self-draining, so a failed enqueue only delays it to the
