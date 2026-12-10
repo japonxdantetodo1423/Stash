@@ -112,7 +112,7 @@ class DownloadedCoverCleanupManager @Inject constructor(
         if (runCatching { preference.current() }.getOrNull() != AlbumCoverStorageMode.ORIGINAL) {
             Log.w(TAG, "cleanup requested outside Read-from-audio-files mode; ignored")
             runCatching { stateStore.setIdle() }
-                .onFailure { e -> Log(w(TAG, "recording the refused cleanup failed: ${e.message}")) }
+                .onFailure { e -> Log.w(TAG, "recording the refused cleanup failed: ${e.message}") }
             return@withContext true
         }
         runCatching { stateStore.setRunning(0, 0) }
@@ -216,7 +216,7 @@ class DownloadedCoverCleanupManager @Inject constructor(
                     .onFailure { e -> Log.w(TAG, "recording the cleanup progress failed: ${e.message}") }
             }
             runCatching { stateStore.setDone(deleted, freed, kept) }
-                .onFailure { e -> Log(w(TAG, "recording the cleanup result failed: ${e.message}") }
+                .onFailure { e -> Log.w(TAG, "recording the cleanup result failed: ${e.message}") }
             // The cleared rows are re-derived under the mode in force
             // (read-from-audio-files: each file's own picture). Idempotent
             // and self-draining, so a failed enqueue only delays it to the
