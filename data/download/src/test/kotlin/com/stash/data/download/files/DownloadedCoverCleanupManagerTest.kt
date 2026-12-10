@@ -47,7 +47,7 @@ class DownloadedCoverCleanupManagerTest {
     private val trackDao = mockk<TrackDao>(relaxed = true)
     private val backfillScheduler =
         mockk<DownloadedArtBackfillScheduler>(relaxed = true)
-    private val storeDir = File(tmp.root, DownloadedCoverStore.DIR_NAME)
+    private val storeDir by lazy { File(tmp.root, DownloadedCoverStore.DIR_NAME) }
     private val stateStore = RecordingCoverCleanupStateStore()
 
     private fun manager(mode: AlbumCoverStorageMode = AlbumCoverStorageMode.ORIGINAL): DownloadedCoverCleanupManager {
@@ -179,6 +179,7 @@ class DownloadedCoverCleanupManagerTest {
         // The refusal resets the slate: whatever a stale state said, the
         // screens go back to Idle.
         assertThat(stateStore.recorded).containsExactly(CoverCleanupState.Idle)
+        Unit
     }
 
     @Test

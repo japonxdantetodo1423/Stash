@@ -123,6 +123,9 @@ class SettingsViewModelTest {
         syncPreferences = syncPreferences,
         spotifyAccountDao = spotifyAccountDao,
         spotifyExtraAccountRemover = spotifyExtraAccountRemover,
+        albumCoverStoragePreference = mockk(relaxed = true),
+        coverCleanupManager = mockk(relaxed = true),
+        downloadedArtBackfillScheduler = mockk(relaxed = true),
     )
 
     // -- Display size (UI scale) ---------------------------------------------

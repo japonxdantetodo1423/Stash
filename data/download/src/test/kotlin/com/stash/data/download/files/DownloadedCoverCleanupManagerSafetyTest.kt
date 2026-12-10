@@ -35,7 +35,7 @@ class DownloadedCoverCleanupManagerSafetyTest {
     private val trackDao = mockk<TrackDao>(relaxed = true)
     private val backfillScheduler =
         mockk<DownloadedArtBackfillScheduler>(relaxed = true)
-    private val storeDir = File(tmp.root, DownloadedCoverStore.DIR_NAME)
+    private val storeDir by lazy { File(tmp.root, DownloadedCoverStore.DIR_NAME) }
     private val stateStore = SafetyRecordingCoverCleanupStateStore()
 
     private fun manager(): DownloadedCoverCleanupManager {
