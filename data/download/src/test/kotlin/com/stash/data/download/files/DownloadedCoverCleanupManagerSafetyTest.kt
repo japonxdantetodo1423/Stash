@@ -36,7 +36,7 @@ class DownloadedCoverCleanupManagerSafetyTest {
     private val backfillScheduler =
         mockk<DownloadedArtBackfillScheduler>(relaxed = true)
     private val storeDir = File(tmp.root, DownloadedCoverStore.DIR_NAME)
-    private val stateStore = RecordingCoverCleanupStateStore()
+    private val stateStore = SafetyRecordingCoverCleanupStateStore()
 
     private fun manager(): DownloadedCoverCleanupManager {
         val preference = mockk<AlbumCoverStoragePreference>()
@@ -129,9 +129,11 @@ class DownloadedCoverCleanupManagerSafetyTest {
 /**
  * The in-memory fake of [CoverCleanupStateStore] the safety tests run
  * against, recording every transition in order — the same shape the
- * manager's main test file uses.
+ * manager's main test file uses, under its own name so the two files can
+ * share the package (a top-level `private class` compiles to one JVM
+ * class name; two same-named ones in one package is a redeclaration).
  */
-private class RecordingCoverCleanupStateStore : CoverCleanupStateStore {
+private class SafetyRecordingCoverCleanupStateStore : CoverCleanupStateStore {
     private val backing = MutableStateFlow<CoverCleanupState>(CoverCleanupState.Idle)
 
     /** Every write the run made, in the order it made them. */

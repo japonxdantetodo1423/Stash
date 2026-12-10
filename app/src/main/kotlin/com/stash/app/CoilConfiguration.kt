@@ -30,20 +30,12 @@ import okio.Path.Companion.toOkioPath
  *  - [EmbeddedArtFetcher]: the `embedded:<audio path>` cover addresses the
  *    "read from audio files" storage modes record (#928), drawn from the
  *    picture inside each downloaded file.
- *  - [EmbeddedArtFallbackInterceptor]: an `embedded:` address whose audio
- *    file is gone (moved, renamed, a revoked SAF grant) re-points at the
- *    row's remote URL before any fetch runs, so a moved file no longer costs
- *    the song its cover when the row still carries one (audit A3). Runs
- *    before [ArtSizeInterceptor], so the sizing logic sees the address the
- *    request actually draws.
  */
 object CoilConfiguration {
     fun build(
         context: PlatformContext,
         okHttp: OkHttpClient,
         embeddedArtReader: EmbeddedPictureReader,
-        /** A row's remote cover URL, resolved by embedded address; the default keeps the placeholder. */
-        remoteUrlForEmbedded: suspend (address: String) -> String? = { null },
     ): ImageLoader =
         ImageLoader.Builder(context)
             .memoryCache {
@@ -59,7 +51,6 @@ object CoilConfiguration {
             }
             .components {
                 add(EmbeddedArtFetcher.Factory(embeddedArtReader))
-                add(EmbeddedArtFallbackInterceptor(remoteUrlForEmbedded))
                 add(
                     ArtSizeInterceptor(
                         maxVariantPx = DataSaverArtCap(context) { DataSaverSnapshot.isOn(context) },
