@@ -118,7 +118,7 @@ class TrackFinalizerTest {
         art.delete()
     }
 
-    @Test fun `the row can point into the file's own embedded picture (storage modes)` = runTest {
+    @Test fun `the row can point into the file's own embedded picture (storage modes)`() = runTest {
         val art = File.createTempFile("art", ".jpg").apply { writeBytes(byteArrayOf(1)) }
         coEvery { albumArtCache.resolveArt(any()) } returns art
         // The embedder is called through embedMetadataReporting (embedMetadata

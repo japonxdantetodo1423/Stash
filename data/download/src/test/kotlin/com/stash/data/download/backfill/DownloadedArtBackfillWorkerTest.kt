@@ -80,7 +80,7 @@ class DownloadedArtBackfillWorkerTest {
         coEvery { preference.modeChangedSinceApplied() } answers {
             appliedMode.firstOrNull()?.let { it != mode } ?: false
         }
-        coEvery { preference.markApplied(any()) } answers { appliedMode.clear(); appliedMode += firstArg() }
+        coEvery { preference.markApplied(any()) } answers { appliedMode.clear(); appliedMode += firstArg<AlbumCoverStorageMode>() }
         return DownloadedArtBackfillWorker(
             appContext = context,
             params = workerParams,
@@ -354,7 +354,7 @@ class DownloadedArtBackfillWorkerTest {
         val result = buildSubject(mode = AlbumCoverStorageMode.COMBINED).doWork()
 
         assertEquals(ListenableWorker.Result.success(), result)
-        assertThat(captured.map { it.first }).containsExactlyElementsOf((1L..120L).toList()).inOrder()
+        assertThat(captured.map { it.first }).isEqualTo((1L..120L).toList())
     }
 
     @Test

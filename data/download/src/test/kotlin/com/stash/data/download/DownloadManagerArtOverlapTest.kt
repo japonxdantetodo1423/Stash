@@ -85,6 +85,7 @@ class DownloadManagerArtOverlapTest {
         coEvery { fileOrganizer.getTempDir() } returns tmp.root
         coEvery { fileOrganizer.commitDownload(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             FileOrganizer.CommittedTrack("/music/evanescence-lacrymosa.opus", 5L)
+        coEvery { albumArtCache.addressForNewCover(any(), any()) } returns null
         downloaded = tmp.newFile("dl_7_abcd1234.opus").apply { writeText("audio") }
         cover = tmp.newFile("cover.jpg").apply { writeText("jpeg") }
     }
