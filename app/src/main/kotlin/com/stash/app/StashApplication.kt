@@ -23,6 +23,7 @@ import com.stash.core.data.lastfm.LastFmScrobbler
 import com.stash.core.data.youtube.YouTubeHistoryScrobbler
 import com.stash.core.data.mix.StashMixDefaults
 import com.stash.core.data.prefs.DownloadNetworkPreference
+import com.stash.core.model.EmbeddedArtSource
 import com.stash.core.media.listening.ListeningRecorder
 import com.stash.core.data.repository.MusicRepositoryImpl
 import com.stash.core.data.sync.SyncNotificationManager
@@ -56,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -140,6 +142,14 @@ class StashApplication : Application(), Configuration.Provider {
 
     @Inject
     lateinit var trackDao: TrackDao
+
+    /** The cover-copies cleanup's live state: its Done step is what purges Coil's caches (#928). */
+    @Inject
+    lateinit var downloadedCoverCleanupManager: com.stash.data.download.files.DownloadedCoverCleanupManager
+
+    /** The Album cover storage choice: a switch rewrites cover addresses, so the caches go too. */
+    @Inject
+    lateinit var albumCoverStoragePreference: com.stash.core.data.prefs.AlbumCoverStoragePreference
 
     @Inject
     lateinit var swapCoordinator: com.stash.data.download.files.SwapCoordinator
@@ -429,6 +439,11 @@ class StashApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // The embedded-art provider's authority follows the build's real package
+        // name (#928): the manifest registers `${applicationId}.embeddedart` and
+        // the media-session builders address the same string. Recorded before
+        // anything can build one of those addresses.
+        EmbeddedArtSource.setSystemArtPackageName(packageName)
         // First thing after super: install the crash-to-file handler so any
         // exception thrown by the init steps below still produces a report
         // the user can share from Settings → Diagnostics. The handler
@@ -443,7 +458,16 @@ class StashApplication : Application(), Configuration.Provider {
         // Install the app-wide Coil ImageLoader synchronously so it is ready
         // for the first Compose frame (and any AsyncImage composed before any
         // async startup work completes).
-        SingletonImageLoader.setSafe { ctx -> CoilConfiguration.build(ctx, okHttpClient, embeddedPictureReader) }
+        SingletonImageLoader.setSafe { ctx ->
+            CoilConfiguration.build(
+                ctx,
+                okHttpClient,
+                embeddedPictureReader,
+                EmbeddedArtFallbackInterceptor { address ->
+                    trackDao.remoteArtUrlForAlbumArtPath(address)
+                },
+            )
+        }
         syncNotificationManager.createChannels()
         // Foreground/background work: ProcessLifecycle rather than an Activity,
         // so rotation/recreation doesn't count as leaving. Registered here
@@ -529,6 +553,32 @@ class StashApplication : Application(), Configuration.Provider {
                 throw e
             } catch (e: Exception) {
                 Log.w("StashStartup", "applying the restored library folder failed", e)
+            }
+        }
+        // The cover copies the cleanup deletes — and the addresses a storage-mode
+        // switch rewrites — must not resurface from Coil's caches: a deleted
+        // cover drawn back out of the memory or disk cache offline was the
+        // "it came back after I deleted it" report (#928). Purge both when a
+        // cleanup run finishes, and whenever the Album cover storage mode
+        // changes. Best-effort: a purge that throws only logs.
+        applicationScope.launch {
+            val imageLoader = SingletonImageLoader.get(applicationContext)
+            var lastState = downloadedCoverCleanupManager.state.value
+            var lastMode = albumCoverStoragePreference.mode.first()
+            combine(downloadedCoverCleanupManager.state, albumCoverStoragePreference.mode) { state, mode ->
+                state to mode
+            }.collect { (state, mode) ->
+                val cleanupJustFinished = lastState is com.stash.data.download.files.CoverCleanupState.Running &&
+                    state is com.stash.data.download.files.CoverCleanupState.Done
+                val modeChanged = mode != lastMode
+                lastState = state
+                lastMode = mode
+                if (cleanupJustFinished || modeChanged) {
+                    runCatching {
+                        imageLoader.memoryCache?.clear()
+                        imageLoader.diskCache?.clear()
+                    }.onFailure { Log.w("StashStartup", "cover cache purge failed", it) }
+                }
             }
         }
         // YouTube PO tokens: learn a visitor id and boot BotGuard now, so the

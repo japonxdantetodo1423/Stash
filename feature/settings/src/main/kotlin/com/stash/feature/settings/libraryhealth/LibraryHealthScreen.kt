@@ -67,6 +67,7 @@ fun LibraryHealthScreen(
     flacViewModel: FlacUpgradeViewModel = hiltViewModel(),
     duplicatesViewModel: PossibleDuplicatesViewModel = hiltViewModel(),
     cleanupViewModel: CoverCleanupViewModel = hiltViewModel(),
+    missingCoversViewModel: MissingCoversViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val duplicates by duplicatesViewModel.state.collectAsStateWithLifecycle()
@@ -79,6 +80,8 @@ fun LibraryHealthScreen(
     val flacState by flacViewModel.state.collectAsStateWithLifecycle()
     val cleanupState by cleanupViewModel.state.collectAsStateWithLifecycle()
     val cleanupMode by cleanupViewModel.mode.collectAsStateWithLifecycle()
+    val missingCovers by missingCoversViewModel.missing.collectAsStateWithLifecycle()
+    val missingCoversStart by missingCoversViewModel.startCount.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -159,6 +162,12 @@ fun LibraryHealthScreen(
             state = cleanupState,
             mode = cleanupMode,
             onStart = cleanupViewModel::startCleanup,
+        )
+
+        MissingCoversSection(
+            missing = missingCovers,
+            startCount = missingCoversStart,
+            onDownload = missingCoversViewModel::downloadMissing,
         )
 
         Spacer(Modifier.height(40.dp))
@@ -791,7 +800,8 @@ private fun CoverCleanupSection(
                     val total = state.total.coerceAtLeast(1)
                     Text(
                         text = stringResource(
-                            R.string.settings_library_health_cleanup_progress,
+                            R.string.settings_library_health_cleanup_progress_pct,
+                            state.processed * 100 / total,
                             state.processed,
                             total,
                         ),
@@ -854,6 +864,64 @@ private fun CoverCleanupOffer(mode: AlbumCoverStorageMode, onStart: () -> Unit) 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * The "Download missing covers" row (#928): downloaded songs whose row still
+ * has no cover address that works without internet. The count is both the
+ * offer and the run's live progress — a press starts the cover sweep and the
+ * polled count goes down as the sweep stamps each row.
+ */
+@Composable
+private fun MissingCoversSection(
+    missing: Int,
+    startCount: Int,
+    onDownload: () -> Unit,
+) {
+    if (missing <= 0) return
+    SectionHeader(title = stringResource(R.string.settings_library_health_missing_covers_header))
+    GlassCard {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            val running = startCount > 0 && missing < startCount
+            if (running) {
+                val downloaded = startCount - missing
+                Text(
+                    text = stringResource(
+                        R.string.settings_library_health_missing_covers_progress,
+                        downloaded * 100 / startCount,
+                        downloaded,
+                        startCount,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { downloaded.toFloat() / startCount.toFloat() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.settings_library_health_missing_covers_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(
+                        R.string.settings_library_health_missing_covers_desc,
+                        missing,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = onDownload) {
+                    Text(stringResource(R.string.settings_library_health_missing_covers_button))
+                }
+            }
+        }
     }
 }
 

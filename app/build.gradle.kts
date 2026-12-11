@@ -175,8 +175,11 @@ android {
         applicationId = "com.stash.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 162
-        versionName = "0.9.126"
+        // v10 verification build: one past the planned v9 (164), above v8's 163, so it
+        // installs over both on the test phone. The name carries the verification tag;
+        // the next upstream release overwrites both back to its own numbering.
+        versionCode = 165
+        versionName = "0.9.126-v10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Cloud storage sign-in. OneDrive redirects to `${applicationId}://oauth/onedrive` (the
         // data:cloud manifest declares it, so debug and release each get their own); Dropbox to

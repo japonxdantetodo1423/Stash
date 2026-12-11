@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The offline-cover strings Library Health shows (#928): the "Download
+    missing covers" row and the cleanup's percent progress. Their own file
+    so the row's arrival is one addition rather than an edit through the
+    big shared file — the English is what every locale falls back to until
+    Weblate picks them up.
+-->
+<resources>
+    <string name="settings_library_health_missing_covers_header">Offline cover download</string>
+    <string name="settings_library_health_missing_covers_title">Missing offline covers</string>
+    <string name="settings_library_health_missing_covers_desc">%1$d downloaded songs show no cover without internet. Downloading gives each one a cover that works offline.</string>
+    <string name="settings_library_health_missing_covers_button">Download missing covers</string>
+    <string name="settings_library_health_missing_covers_progress">Downloading covers… %1$d%% (%2$d / %3$d)</string>
+    <string name="settings_library_health_cleanup_progress_pct">Cleaning up… %1$d%% (%2$d / %3$d covers)</string>
+</resources>

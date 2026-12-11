@@ -918,12 +918,15 @@ class MusicRepositoryImpl @Inject constructor(
         val entity = trackDao.getById(trackId) ?: return
         entity.filePath?.let { deleteTrackAudio(trackId, it) }
         // An "embedded:" cover address (#928 storage modes) pointed into the
-        // file that just went: clear it, and the row falls back to its
-        // remote URL until a future download re-stamps it. Durable copies
-        // stay, as ever — the row still shows them. Best-effort: a failed
-        // clear leaves a stale address the next download overwrites anyway.
+        // file that just went: clear it back to NULL — the "needs deriving"
+        // state, not the "" checked-and-none sentinel. The sentinel would sit
+        // on the row until the next release's sweep re-checked it, and a
+        // re-download or sweep must be free to re-derive immediately.
+        // Durable copies stay, as ever — the row still shows them.
+        // Best-effort: a failed clear leaves a stale address the next
+        // download overwrites anyway.
         if (EmbeddedArtSource.isEmbedded(entity.albumArtPath)) {
-            runCatching { trackDao.setAlbumArtPath(trackId, "") }
+            runCatching { trackDao.clearAlbumArtPathForTrack(trackId) }
         }
         // Drop pending/in-flight queue entries so a fresh download can't
         // immediately repopulate the file we just removed.

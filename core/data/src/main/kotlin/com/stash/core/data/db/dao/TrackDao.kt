@@ -1860,6 +1860,53 @@ interface TrackDao {
         includeChecked: Boolean = false,
     ): List<TrackEntity>
 
+    /**
+     * How many downloaded rows still lack a cover address under the mode in
+     * force — the same set [getTracksNeedingDownloadedArt] drains (NULL rows,
+     * plus the `""` checked-and-none sentinel, which a mode switch or a new
+     * release resets back to NULL). Library Health's "Download missing
+     * covers" row reads it as the count and as the run's live progress: the
+     * number goes down as the sweep stamps each row (#928).
+     */
+    @Query(
+        """
+        SELECT COUNT(*) FROM tracks
+        WHERE is_downloaded = 1
+          AND file_path IS NOT NULL
+          AND (album_art_path IS NULL OR album_art_path = '')
+        """
+    )
+    suspend fun countTracksMissingCoverAddress(): Int
+
+    /**
+     * The remote cover URL of the row whose `album_art_path` is [address],
+     * when it carries one. The embedded-art display fallback (#928) asks for
+     * it when the address's own audio file is gone: the request is re-pointed
+     * at the URL so the row still shows a cover online instead of its
+     * placeholder. `NULL` when the row has no URL — the placeholder stands.
+     */
+    @Query(
+        """
+        SELECT album_art_url FROM tracks
+        WHERE album_art_path = :address
+          AND album_art_url IS NOT NULL
+          AND album_art_url != ''
+        LIMIT 1
+        """
+    )
+    suspend fun remoteArtUrlForAlbumArtPath(address: String): String?
+
+    /**
+     * Clears one row's `album_art_path` back to NULL — the "needs deriving"
+     * state, not the `""` checked-and-none sentinel. Used when the address
+     * died WITH its reason: removing a download takes the embedded file away
+     * with it, so the row must be free to re-derive on its next download or
+     * sweep, not sit stamped as "checked and none" until the next release
+     * resets the sentinel (#928).
+     */
+    @Query("UPDATE tracks SET album_art_path = NULL WHERE id = :trackId")
+    suspend fun clearAlbumArtPathForTrack(trackId: Long)
+
     // ── Lyrics fetch (v0.9.36) ──────────────────────────────────────────
 
     /**
