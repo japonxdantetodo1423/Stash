@@ -46,7 +46,7 @@ enum class CaratulasTransition(val id: String, val family: CaratulasFamily) {
 
     /** The picker's name for this transition. */
     @get:StringRes
-    val labelRes: Int = when (this) {
+    val labelRes: Int get() = when (this) {
         FUNDIDO -> R.string.caratulas_transition_fundido
         FUNDIDO_ZOOM -> R.string.caratulas_transition_fundido_zoom
         FUNDIDO_DESENFOQUE -> R.string.caratulas_transition_fundido_desenfoque
