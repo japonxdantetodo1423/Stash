@@ -106,6 +106,9 @@ class GlanceNowPlayingWidgetSink @Inject constructor(
     private suspend fun refreshCover() {
         try {
             if (!store.hasPlacedWidgets()) return
+            // The cover hand-over: while a crossfade runs (widgets & system switch on), the old
+            // cover stays up and this fetch waits out the blend; without a hold it returns at once.
+            store.awaitHoldExpiry()
             while (true) {
                 when (store.refreshCover()) {
                     CoverRefresh.LOADED -> return redraw()

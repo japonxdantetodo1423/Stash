@@ -5,17 +5,21 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.util.AtomicFile
+import com.stash.core.data.prefs.CaratulasTransitionSync
 import com.stash.core.media.PlaybackResumer
 import com.stash.core.media.widget.NowPlayingWidgetState
 import com.stash.core.media.widget.WidgetCoverPolicy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -71,6 +75,7 @@ class NowPlayingWidgetStore @Inject constructor(
     @ApplicationContext private val context: Context,
     private val coverLoader: WidgetCoverLoader,
     private val resumer: PlaybackResumer,
+    private val caratulasSync: CaratulasTransitionSync,
 ) {
     @Serializable
     private data class Stored(
@@ -93,6 +98,16 @@ class NowPlayingWidgetStore @Inject constructor(
     private var coverBitmap: Bitmap? = null
 
     /**
+     * The cover hand-over (rama `configuracion`): while a crossfade runs and the widgets-and-system
+     * switch is on, the previous song's cover stays up through the blend ([heldCover], until
+     * [holdUntilMs]), and the new one takes over when it ends — the cover swaps in step with what
+     * the ear still hears. With the switch off, or crossfade off, nothing is held and the swap is
+     * immediate, as before.
+     */
+    private var heldCover: Bitmap? = null
+    private var holdUntilMs = 0L
+
+    /**
      * A cover URL that failed for good in this process (a 404, not a picture): not retried on every
      * update. A timeout or a lost connection is never recorded here, so the next update tries again.
      */
@@ -106,12 +121,22 @@ class NowPlayingWidgetStore @Inject constructor(
 
     /**
      * Stores [state] and shows it at once, before any cover fetch: a new song's title replaces the
-     * old one now, over the placeholder until its cover lands ([refreshCover]). Returns whether
-     * anything the widget draws changed.
+     * old one now, over the old cover while the crossfade runs (the hold), or over the placeholder
+     * until its cover lands ([refreshCover]). Returns whether anything the widget draws changed.
      */
     suspend fun publish(state: NowPlayingWidgetState): Boolean = locked {
         val before = stored!!
         if (before.state == state) return@locked false
+        if (before.state?.artUrl != state.artUrl && state.artUrl != null) {
+            val caratulas = caratulasSync.state.first()
+            if (caratulas.widgetsSystemActive) {
+                heldCover = coverBitmap
+                holdUntilMs = SystemClock.elapsedRealtime() + caratulas.durationMs
+            } else {
+                heldCover = null
+                holdUntilMs = 0L
+            }
+        }
         stored = before.copy(state = state)
         save()
         emit()
@@ -148,6 +173,32 @@ class NowPlayingWidgetStore @Inject constructor(
         RECEIVERS.any { manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
     } catch (e: Exception) {
         false // no widget service on this device (some TV / car builds)
+    }
+
+    /** Milliseconds left on a running cover hold, or 0 when none. */
+    suspend fun holdRemainingMs(): Long = locked {
+        if (heldCover == null) 0L else (holdUntilMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+    }
+
+    /** Drops a finished hold and re-emits (the widget falls to its placeholder until the new cover lands). */
+    suspend fun expireHold(): Boolean = locked {
+        if (heldCover == null) return@locked false
+        heldCover = null
+        holdUntilMs = 0L
+        emit()
+        true
+    }
+
+    /**
+     * Waits out a running cover hold and drops it: the sink calls this before fetching a new
+     * song's cover, so the fetch (and the swap it redraws) lands when the crossfade is over.
+     * Returns at once when nothing is held.
+     */
+    suspend fun awaitHoldExpiry() {
+        val remaining = holdRemainingMs()
+        if (remaining <= 0L) return
+        delay(remaining)
+        expireHold()
     }
 
     private suspend fun <T> locked(block: suspend () -> T): T = withContext(Dispatchers.IO) {
@@ -194,10 +245,15 @@ class NowPlayingWidgetStore @Inject constructor(
     private fun emit(): WidgetModel {
         val s = stored!!
         val coverIsCurrent = s.coverKey != null && s.coverKey == s.state?.artUrl
+        val holding = heldCover != null && SystemClock.elapsedRealtime() < holdUntilMs
         val next = WidgetModel(
             state = s.state,
-            cover = if (coverIsCurrent) coverBitmap else null,
-            accents = if (coverIsCurrent) s.accents ?: WidgetAccents.Brand else WidgetAccents.Brand,
+            cover = when {
+                coverIsCurrent -> coverBitmap
+                holding -> heldCover
+                else -> null
+            },
+            accents = if (coverIsCurrent || holding) s.accents ?: WidgetAccents.Brand else WidgetAccents.Brand,
         )
         model.value = next
         return next
