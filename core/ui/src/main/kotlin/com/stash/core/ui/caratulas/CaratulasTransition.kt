@@ -13,7 +13,7 @@ enum class CaratulasFamily(val labelRes: Int) {
 
 /**
  * The catalog of cover ("carátulas") transitions — one global transition, chosen here, that
- * every surface plays: the two fundidos, six desplazamientos (pushes and slides), four 3D
+ * every surface plays: three fundidos, seven desplazamientos (pushes and slides), four 3D
  * rotations and six compuestos (mosaics, strips and reveals). [FUNDIDO] is the default.
  *
  * The id is the persisted key ([com.stash.core.data.prefs.CaratulasTransitionPreference] stores
@@ -30,6 +30,7 @@ enum class CaratulasTransition(val id: String, val family: CaratulasFamily) {
     EMPUJE_IZQUIERDA("empuje_izquierda", CaratulasFamily.DESPLAZAMIENTOS),
     EMPUJE_DERECHA("empuje_derecha", CaratulasFamily.DESPLAZAMIENTOS),
     DIAPOSITIVA("diapositiva", CaratulasFamily.DESPLAZAMIENTOS),
+    DIAPOSITIVA_PARALAJE("diapositiva_paralaje", CaratulasFamily.DESPLAZAMIENTOS),
     DIAPOSITIVA_DIAGONAL("diapositiva_diagonal", CaratulasFamily.DESPLAZAMIENTOS),
     CUBO("cubo", CaratulasFamily.ROTACION_3D),
     ROTACION_360("rotacion_360", CaratulasFamily.ROTACION_3D),
@@ -54,6 +55,7 @@ enum class CaratulasTransition(val id: String, val family: CaratulasFamily) {
         EMPUJE_IZQUIERDA -> R.string.caratulas_transition_empuje_izquierda
         EMPUJE_DERECHA -> R.string.caratulas_transition_empuje_derecha
         DIAPOSITIVA -> R.string.caratulas_transition_diapositiva
+        DIAPOSITIVA_PARALAJE -> R.string.caratulas_transition_diapositiva_paralaje
         DIAPOSITIVA_DIAGONAL -> R.string.caratulas_transition_diapositiva_diagonal
         CUBO -> R.string.caratulas_transition_cubo
         ROTACION_360 -> R.string.caratulas_transition_rotacion_360

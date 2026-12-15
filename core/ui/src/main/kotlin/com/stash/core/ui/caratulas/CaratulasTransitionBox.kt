@@ -107,6 +107,9 @@ private fun CaratulasSimpleSwap(
                 CaratulasTransition.DIAPOSITIVA ->
                     (fadeIn(spec) + slideInHorizontally(spec) { it / 3 }) togetherWith
                         (fadeOut(spec) + slideOutHorizontally(spec) { -it / 6 })
+                CaratulasTransition.DIAPOSITIVA_PARALAJE ->
+                    (fadeIn(spec) + slideInHorizontally(spec) { it }) togetherWith
+                        (fadeOut(spec) + slideOutHorizontally(spec) { it / 4 })
                 CaratulasTransition.DIAPOSITIVA_DIAGONAL ->
                     (fadeIn(spec) + slideInHorizontally(spec) { it / 3 } + slideInVertically(spec) { it / 4 }) togetherWith
                         (fadeOut(spec) + slideOutHorizontally(spec) { it / 8 } + slideOutVertically(spec) { it / 8 })
@@ -226,8 +229,14 @@ private fun DrawScope.drawCompound(type: CaratulasTransition, p: Float, path: Pa
     when (type) {
         CaratulasTransition.REVELADO_CIRCULAR -> {
             val r = eased * size.width.coerceAtLeast(size.height)
+            val oval = Rect(
+                left = size.width / 2f - r,
+                top = size.height / 2f - r,
+                right = size.width / 2f + r,
+                bottom = size.height / 2f + r,
+            )
             path.rewind()
-            path.addOval(Offset(size.width / 2f, size.height / 2f), r)
+            path.addOval(oval)
             clipPath(path) { drawContent() }
         }
         CaratulasTransition.REVELADO_ESQUINA -> {
@@ -285,7 +294,3 @@ private fun DrawScope.drawCompound(type: CaratulasTransition, p: Float, path: Pa
         else -> drawContent()
     }
 }
-
-/** Rect for the corner-triangle reveal above, kept for the Path API's Rect overload. */
-private fun Rect(center: Offset, radius: Float): Rect =
-    androidx.compose.ui.geometry.Rect(center = center, radius = radius)
