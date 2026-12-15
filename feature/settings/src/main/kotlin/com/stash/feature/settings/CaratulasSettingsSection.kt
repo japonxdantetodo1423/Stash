@@ -11,13 +11,15 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stash.feature.settings.components.SettingsGroupCard
+import com.stash.feature.settings.components.SettingsKey
 import com.stash.feature.settings.components.SettingsRowPadH
 import com.stash.feature.settings.components.SettingsRowPadV
 import com.stash.feature.settings.components.SettingsSectionLabel
 import com.stash.feature.settings.components.SettingsToggleRow
+import com.stash.feature.settings.components.settingsTarget
 
 /**
- * Settings > Playback > Carátulas: the cover hand-over between songs.
+ * Settings > Appearance > Album covers: the cover hand-over between songs.
  *
  * Two master switches — where the transitions play (inside the app, or on the widgets and
  * system surfaces) — with at least one of them always on: turning off the last lit one is
@@ -39,6 +41,7 @@ internal fun CaratulasSettingsSection(viewModel: CaratulasSettingsViewModel = hi
             add {
                 SettingsToggleRow(
                     title = stringResource(R.string.settings_caratulas_in_app_title),
+                    modifier = Modifier.settingsTarget(SettingsKey.CARATULAS),
                     subtitle = stringResource(R.string.settings_caratulas_in_app_desc),
                     checked = inApp,
                     onCheckedChange = viewModel::onInAppToggle,

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Settings > Playback > Carátulas: the cover hand-over's two master switches and its
-         crossfade sync. The transition's duration is the crossfade's own; there is no second knob. -->
+    <!-- Settings > Appearance > Album covers: the cover hand-over's two master switches and its
+         crossfade sync. The transition's duration is the crossfade's own; there is no second knob.
+         English only: every other language is translated externally (Weblate) from this base. -->
     <string name="settings_caratulas_section">Album covers</string>
     <string name="settings_caratulas_in_app_title">Cover transitions in the app</string>
     <string name="settings_caratulas_in_app_desc">The mini player and Now Playing hand the cover over with the crossfade\'s own animation and timing</string>
