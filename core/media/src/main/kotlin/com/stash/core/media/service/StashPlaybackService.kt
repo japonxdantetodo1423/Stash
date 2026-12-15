@@ -145,6 +145,8 @@ class StashPlaybackService : MediaLibraryService() {
     @Inject lateinit var playbackResumer: PlaybackResumer
     @Inject lateinit var crossfadePreference: CrossfadePreference
     @Inject lateinit var playbackSessionBus: com.stash.core.media.PlaybackSessionBus
+    /** The carátulas switches and crossfade, for the system surfaces' artwork hand-off wait. */
+    @Inject lateinit var caratulasSync: com.stash.core.data.prefs.CaratulasTransitionSync
 
     /** Deps for the full-timeline lazy-resolve chain (LazyResolvingDataSource). */
     @Inject lateinit var streamResolver: com.stash.core.media.streaming.StreamSourceRegistry
@@ -306,13 +308,13 @@ class StashPlaybackService : MediaLibraryService() {
 
         /**
          * Extra key for the track's `isStreamable` flag. Carried alongside
-         * [EXTRA_TRACK_ID] so the auto-advance listener can decide whether
-         * to silent-skip a track that the queue would play but the user
+         * [EXTRA_TRACK_ID] so the auto-advance listener can decide whether to
+         * silent-skip a track that the queue would play but the user
          * can't reach (stream-only + offline). v0.9.37.
          */
         const val EXTRA_TRACK_IS_STREAMABLE = "stash_track_is_streamable"
 
-        // ── Streaming-format extras ───────────────────────────────────
+        // ── Streaming-format extras ───────────────────────────────
         // Written into MediaMetadata.extras when a streaming-only track
         // gets its URL resolved (PlayerRepositoryImpl.buildMediaItemForTrack).
         // Read back by MediaItem.toTrack so the Now Playing screen can
@@ -418,8 +420,8 @@ class StashPlaybackService : MediaLibraryService() {
             android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
             android.view.KeyEvent.KEYCODE_MEDIA_PAUSE,
             android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-            android.view.KeyEvent.KEYCODE_HEADSETHOOK,
             android.view.KeyEvent.KEYCODE_MEDIA_STOP,
+            android.view.KeyEvent.KEYCODE_HEADSETHOOK,
             android.view.KeyEvent.KEYCODE_MEDIA_NEXT,
             android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS,
         )
@@ -479,6 +481,14 @@ class StashPlaybackService : MediaLibraryService() {
     /** Cached crossfade prefs (off by default); collected in [onCreate]. */
     @Volatile private var crossfadeEnabled = false
     @Volatile private var crossfadeDurationMs = 6000L
+
+    /**
+     * The artwork hand-off's wait for the system surfaces (the notification, the floating
+     * island and the control centre): the crossfade's own duration while a fade runs and the
+     * widgets-and-system switch is on, else null — a changed artwork URI then loads at once.
+     * Collected in [onCreate]; read by [CaratulasArtBitmapLoader] from any thread.
+     */
+    @Volatile private var caratulasArtHoldMs: Long? = null
 
     /** mediaId the spare is currently primed for, so we don't re-prepare it. */
     @Volatile private var crossfadePreparedId: String? = null
@@ -893,42 +903,50 @@ class StashPlaybackService : MediaLibraryService() {
             // bitmap so an Android-15 AOSP ROM recycling media3's shared cached
             // instance can't crash setMetadata. Wraps the default
             // cache→datasource chain (kept, so artwork isn't re-decoded).
+            // CaratulasArtBitmapLoader, the outermost, holds a CHANGED artwork URI for the
+            // crossfade's remaining seconds while the widgets-and-system switch is on (the
+            // cover hand-over, rama `configuracion`): the notification, the floating island
+            // and the control centre keep the previous cover until the ear hears the next one.
             .setBitmapLoader(
-                SafeBitmapLoader(
-                    androidx.media3.session.CacheBitmapLoader(
-                        // Fetch notification / lock-screen artwork over the SHARED
-                        // OkHttp client rather than media3's own default HTTP stack.
-                        // The app's interceptors then apply here too — specifically
-                        // the Last.fm art fallback, without which a cover whose
-                        // upgraded variant 404s would show art in the app (Coil
-                        // walks the rungs) but none on the lock screen. Also buys
-                        // the resilient DNS and connection reuse.
-                        //
-                        // SizedArtBitmapLoader asks the cover's host for a ~1024px variant
-                        // (the library often stores =w60, _600, 770…) and falls back to the
-                        // stored URL on any failure or after 6s. The decode is capped at the
-                        // same size: a Qobuz original is up to 4000px, and the session's
-                        // metadata crosses Binder.
-                        SizedArtBitmapLoader(
-                            delegate = androidx.media3.datasource.DataSourceBitmapLoader.Builder(this)
-                                // Not the shared single-thread default: a stalled download
-                                // there would hold the stored-URL fallback (and the next
-                                // track's art) behind it for the 30s socket timeouts.
-                                .setExecutorService(SizedArtBitmapLoader.loadExecutor)
-                                // DefaultDataSource so covers stored on the phone (cloud songs'
-                                // art, a bare file path) load too; http(s) still goes through
-                                // the shared OkHttp client.
-                                .setDataSourceFactory(
-                                    androidx.media3.datasource.DefaultDataSource.Factory(
-                                        this,
-                                        androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(okHttpClient),
-                                    ),
-                                )
-                                .setMaximumOutputDimension(SizedArtBitmapLoader.TARGET_PX)
-                                .build(),
-                            maxVariantPx = com.stash.core.common.DataSaverArtCap(this) {
-                                com.stash.core.data.prefs.DataSaverSnapshot.isOn(this)
-                            },
+                CaratulasArtBitmapLoader(
+                    scope = serviceScope,
+                    holdMs = { caratulasArtHoldMs },
+                    delegate = SafeBitmapLoader(
+                        androidx.media3.session.CacheBitmapLoader(
+                            // Fetch notification / lock-screen artwork over the SHARED
+                            // OkHttp client rather than media3's own default HTTP stack.
+                            // The app's interceptors then apply here too — specifically
+                            // the Last.fm art fallback, without which a cover whose
+                            // upgraded variant 404s would show art in the app (Coil
+                            // walks the rungs) but none on the lock screen. Also buys
+                            // the resilient DNS and connection reuse.
+                            //
+                            // SizedArtBitmapLoader asks the cover's host for a ~1024px variant
+                            // (the library often stores =w60, _600, 770…) and falls back to the
+                            // stored URL on any failure or after 6s. The decode is capped at the
+                            // same size: a Qobuz original is up to 4000px, and the session's
+                            // metadata crosses Binder.
+                            SizedArtBitmapLoader(
+                                delegate = androidx.media3.datasource.DataSourceBitmapLoader.Builder(this)
+                                    // Not the shared single-thread default: a stalled download
+                                    // there would hold the stored-URL fallback (and the next
+                                    // track's art) behind it for the 30s socket timeouts.
+                                    .setExecutorService(SizedArtBitmapLoader.loadExecutor)
+                                    // DefaultDataSource so covers stored on the phone (cloud songs'
+                                    // art, a bare file path) load too; http(s) still goes through
+                                    // the shared OkHttp client.
+                                    .setDataSourceFactory(
+                                        androidx.media3.datasource.DefaultDataSource.Factory(
+                                            this,
+                                            androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(okHttpClient),
+                                        ),
+                                    )
+                                    .setMaximumOutputDimension(SizedArtBitmapLoader.TARGET_PX)
+                                    .build(),
+                                maxVariantPx = com.stash.core.common.DataSaverArtCap(this) {
+                                    com.stash.core.data.prefs.DataSaverSnapshot.isOn(this)
+                                },
+                            ),
                         ),
                     ),
                 ),
@@ -988,6 +1006,13 @@ class StashPlaybackService : MediaLibraryService() {
         // Cache crossfade prefs for the poll's prepare/fire decisions.
         serviceScope.launch { crossfadePreference.enabled.collect { onCrossfadePreference(it) } }
         serviceScope.launch { crossfadePreference.durationMs.collect { crossfadeDurationMs = it } }
+        // The cover hand-over for the system surfaces (rama `configuracion`): while a crossfade
+        // runs and the widgets-and-system switch is on, the session's artwork load for a changed
+        // cover waits out the blend (CaratulasArtBitmapLoader), so the notification, the floating
+        // island and the control centre keep the previous cover until the ear hears the next one.
+        serviceScope.launch {
+            caratulasSync.state.collect { caratulasArtHoldMs = if (it.widgetsSystemActive) it.durationMs else null }
+        }
         serviceScope.launch {
             hiResOutputController.bitPerfectEngaged.collect { setCrossfadeHeldForBitPerfect(it) }
         }
@@ -1575,8 +1600,8 @@ class StashPlaybackService : MediaLibraryService() {
             // The same lock media3 takes for WAKE_MODE_NETWORK. Since Android 14
             // the platform turns it into a LOW_LATENCY lock, which only holds
             // while the app is in the foreground with the screen on, so with the
-            // screen off Wi-Fi may enter power save: slower replies to the
-            // speaker, but the connection stays. There is no stronger lock to
+            // screen off Wi-Fi may enter power save: slower replies to the speaker, but
+            // the connection stays. There is no stronger lock to
             // ask for; the partial wake lock keeps the server itself running.
             @Suppress("DEPRECATION")
             castWifiLock = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
@@ -3488,8 +3513,7 @@ class StashPlaybackService : MediaLibraryService() {
          * without EXTRA_STREAM_ORIGIN, which routed a YouTube URL past the 403
          * refresh chain and a JioSaavn URL past its no-redirect client; and a
          * boot-time call, only populating SystemUI's resume card, spent a
-         * resolve (and lossless quota) for nothing. The placeholder resolves
-         * once, at play, through the same routing as every other queue item.
+         * resolve (and lossless quota) for nothing.
          */
         private fun buildResumeItem(track: TrackEntity): MediaItem = track.toAutoMediaItem()
 
