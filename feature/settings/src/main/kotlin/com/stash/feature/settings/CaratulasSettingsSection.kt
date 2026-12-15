@@ -26,6 +26,10 @@ import com.stash.feature.settings.components.settingsTarget
  * refused and the section says why. The transition's duration is not a knob here: it is
  * always the crossfade's own, and the note under the switches says so, live. With crossfade
  * off the transitions pause on their own; nothing else on this section changes.
+ *
+ * La fila del selector (rama `transiciones`) vive en esta misma tarjeta: la única transición
+ * global que reproduce cada superficie, elegida del catálogo de veinte entradas agrupado por
+ * sus cuatro familias y probada en vivo en su hoja inferior.
  */
 @Composable
 internal fun CaratulasSettingsSection(viewModel: CaratulasSettingsViewModel = hiltViewModel()) {
@@ -54,6 +58,12 @@ internal fun CaratulasSettingsSection(viewModel: CaratulasSettingsViewModel = hi
                     checked = widgetsSystem,
                     onCheckedChange = viewModel::onWidgetsSystemToggle,
                 )
+            }
+            // La transición en sí (rama `transiciones`): una transición global para cada
+            // superficie, elegida del catálogo agrupado por sus cuatro familias y probada
+            // en vivo en la hoja. Su duración es la propia del crossfade — la nota de abajo.
+            add {
+                CaratulasTransitionRow()
             }
             add {
                 CaratulasSyncNote(
