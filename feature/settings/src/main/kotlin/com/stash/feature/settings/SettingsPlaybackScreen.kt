@@ -209,6 +209,11 @@ fun SettingsPlaybackScreen(
                         )
                     }
                 }
+                // The cover transition (rama `transiciones`): one global choice for every surface,
+                // timed by the crossfade itself. Sits with the crossfade rows, its visual twin.
+                add {
+                    CaratulasTransitionRow()
+                }
             },
         )
 
