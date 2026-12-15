@@ -207,6 +207,11 @@ fun SettingsPlaybackScreen(
             },
         )
 
+        // The Carátulas section: where the cover hand-over plays (inside the app, and on the
+        // widgets and system surfaces), its at-least-one-on guard, and the crossfade sync note.
+        // The transition's duration is the crossfade's own — the section says so, live.
+        CaratulasSettingsSection()
+
         SettingsSectionLabel(stringResource(R.string.settings_headphones_section))
         SettingsGroupCard(
             rows = listOf {

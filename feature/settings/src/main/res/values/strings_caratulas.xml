@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > Playback > Carátulas: the cover hand-over's two master switches and its
+         crossfade sync. The transition's duration is the crossfade's own; there is no second knob. -->
+    <string name="settings_caratulas_section">Album covers</string>
+    <string name="settings_caratulas_in_app_title">Cover transitions in the app</string>
+    <string name="settings_caratulas_in_app_desc">The mini player and Now Playing hand the cover over with the crossfade\'s own animation and timing</string>
+    <string name="settings_caratulas_widgets_title">Cover transitions on widgets and system</string>
+    <string name="settings_caratulas_widgets_desc">The home-screen widget, the floating island, the control centre and the notification follow the cover hand-over</string>
+    <string name="settings_caratulas_sync_active">Duration: the crossfade\'s own — %d s. Changing the crossfade re-times every surface.</string>
+    <string name="settings_caratulas_sync_paused">Paused while crossfade is off: turn Crossfade on and the cover transitions resume.</string>
+    <string name="settings_caratulas_guard_notice">At least one of the two must stay on.</string>
+</resources>
