@@ -17,7 +17,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,10 +30,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
 import kotlin.math.abs
 
 /**
@@ -85,6 +85,7 @@ private fun CaratulasSimpleSwap(
     content: @Composable (Any?) -> Unit,
 ) {
     val spec = tween<Float>(durationMillis = durationMs.toInt().coerceIn(1, 12_000), easing = FastOutSlowInEasing)
+    val slide = tween<IntOffset>(durationMillis = durationMs.toInt().coerceIn(1, 12_000), easing = FastOutSlowInEasing)
     AnimatedContent(
         targetState = target,
         modifier = modifier,
@@ -97,22 +98,22 @@ private fun CaratulasSimpleSwap(
                         (fadeOut(spec) + scaleOut(animationSpec = spec, targetScale = 0.90f))
                 CaratulasTransition.FUNDIDO_DESENFOQUE -> fadeIn(spec) togetherWith fadeOut(spec)
                 CaratulasTransition.EMPUJE_ARRIBA ->
-                    slideInVertically(spec) { it } togetherWith slideOutVertically(spec) { -it }
+                    slideInVertically(slide) { it } togetherWith slideOutVertically(slide) { -it }
                 CaratulasTransition.EMPUJE_ABAJO ->
-                    slideInVertically(spec) { -it } togetherWith slideOutVertically(spec) { it }
+                    slideInVertically(slide) { -it } togetherWith slideOutVertically(slide) { it }
                 CaratulasTransition.EMPUJE_IZQUIERDA ->
-                    slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it }
+                    slideInHorizontally(slide) { it } togetherWith slideOutHorizontally(slide) { -it }
                 CaratulasTransition.EMPUJE_DERECHA ->
-                    slideInHorizontally(spec) { -it } togetherWith slideOutHorizontally(spec) { it }
+                    slideInHorizontally(slide) { -it } togetherWith slideOutHorizontally(slide) { it }
                 CaratulasTransition.DIAPOSITIVA ->
-                    (fadeIn(spec) + slideInHorizontally(spec) { it / 3 }) togetherWith
-                        (fadeOut(spec) + slideOutHorizontally(spec) { -it / 6 })
+                    (fadeIn(spec) + slideInHorizontally(slide) { it / 3 }) togetherWith
+                        (fadeOut(spec) + slideOutHorizontally(slide) { -it / 6 })
                 CaratulasTransition.DIAPOSITIVA_PARALAJE ->
-                    (fadeIn(spec) + slideInHorizontally(spec) { it }) togetherWith
-                        (fadeOut(spec) + slideOutHorizontally(spec) { it / 4 })
+                    (fadeIn(spec) + slideInHorizontally(slide) { it }) togetherWith
+                        (fadeOut(spec) + slideOutHorizontally(slide) { it / 4 })
                 CaratulasTransition.DIAPOSITIVA_DIAGONAL ->
-                    (fadeIn(spec) + slideInHorizontally(spec) { it / 3 } + slideInVertically(spec) { it / 4 }) togetherWith
-                        (fadeOut(spec) + slideOutHorizontally(spec) { it / 8 } + slideOutVertically(spec) { it / 8 })
+                    (fadeIn(spec) + slideInHorizontally(slide) { it / 3 } + slideInVertically(slide) { it / 4 }) togetherWith
+                        (fadeOut(spec) + slideOutHorizontally(slide) { it / 8 } + slideOutVertically(slide) { it / 8 })
                 else -> fadeIn(spec) togetherWith fadeOut(spec)
             }
         },
@@ -152,7 +153,7 @@ private fun Caratulas3dSwap(
         label = "caratulas3d",
         transitionSpec = { fadeIn(snap()) togetherWith fadeOut(snap()) },
     ) { state ->
-        val angle by transition.animateFloat(animationSpec = tween(d), label = "caratulasAngle") { s ->
+        val angle by transition.animateFloat(transitionSpec = { tween(d) }, label = "caratulasAngle") { s ->
             when {
                 s == state -> 0f
                 s == transition.targetState -> -swing
@@ -224,8 +225,12 @@ private fun staggered(index: Int, count: Int, p: Float): Float {
 }
 
 /** Draws the content through the compuesto's animated windows, at the draw level. */
-private fun DrawScope.drawCompound(type: CaratulasTransition, p: Float, path: Path) {
+private fun ContentDrawScope.drawCompound(type: CaratulasTransition, p: Float, path: Path) {
     val eased = FastOutSlowInEasing.transform(p)
+    // drawContent() must dispatch on THIS ContentDrawScope: the clip blocks below shadow it
+    // with their own plain DrawScope receiver, so the call is captured here once and the
+    // blocks invoke the capture instead.
+    val drawCover = { drawContent() }
     when (type) {
         CaratulasTransition.REVELADO_CIRCULAR -> {
             val r = eased * size.width.coerceAtLeast(size.height)
@@ -237,7 +242,7 @@ private fun DrawScope.drawCompound(type: CaratulasTransition, p: Float, path: Pa
             )
             path.rewind()
             path.addOval(oval)
-            clipPath(path) { drawContent() }
+            clipPath(path) { drawCover() }
         }
         CaratulasTransition.REVELADO_ESQUINA -> {
             path.rewind()
@@ -245,7 +250,7 @@ private fun DrawScope.drawCompound(type: CaratulasTransition, p: Float, path: Pa
             path.lineTo(eased * size.width, 0f)
             path.lineTo(0f, eased * size.height)
             path.close()
-            clipPath(path) { drawContent() }
+            clipPath(path) { drawCover() }
         }
         CaratulasTransition.MOSAICO -> {
             // Nine tiles in reading order, each growing from its own centre.
@@ -258,7 +263,7 @@ private fun DrawScope.drawCompound(type: CaratulasTransition, p: Float, path: Pa
                 val h = ch * tp
                 val left = (i % 3) * cw + (cw - w) / 2f
                 val top = (i / 3) * ch + (ch - h) / 2f
-                clipRect(left, top, left + w, top + h) { drawContent() }
+                clipRect(left, top, left + w, top + h) { drawCover() }
             }
         }
         CaratulasTransition.FRAGMENTOS -> {
@@ -267,7 +272,7 @@ private fun DrawScope.drawCompound(type: CaratulasTransition, p: Float, path: Pa
             for (i in 0 until 6) {
                 val tp = FastOutSlowInEasing.transform(staggered(i, 6, p))
                 if (tp <= 0f) continue
-                clipRect(i * cw, 0f, (i + 1) * cw, size.height * tp) { drawContent() }
+                clipRect(i * cw, 0f, (i + 1) * cw, size.height * tp) { drawCover() }
             }
         }
         CaratulasTransition.FRANJAS -> {
@@ -276,7 +281,7 @@ private fun DrawScope.drawCompound(type: CaratulasTransition, p: Float, path: Pa
             for (i in 0 until 5) {
                 val tp = FastOutSlowInEasing.transform(staggered(i, 5, p))
                 if (tp <= 0f) continue
-                clipRect(0f, i * rh, size.width * tp, (i + 1) * rh) { drawContent() }
+                clipRect(0f, i * rh, size.width * tp, (i + 1) * rh) { drawCover() }
             }
         }
         CaratulasTransition.PERSIANA -> {
@@ -288,7 +293,7 @@ private fun DrawScope.drawCompound(type: CaratulasTransition, p: Float, path: Pa
                 val forward = i % 2 == 0
                 val left = if (forward) 0f else size.width * (1f - tp)
                 val right = if (forward) size.width * tp else size.width
-                clipRect(left, i * rh, right, (i + 1) * rh) { drawContent() }
+                clipRect(left, i * rh, right, (i + 1) * rh) { drawCover() }
             }
         }
         else -> drawContent()
