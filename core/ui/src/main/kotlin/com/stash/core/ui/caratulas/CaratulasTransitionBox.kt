@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,17 +42,18 @@ import kotlin.math.abs
  * [transition]'s effect. One global transition for every surface that calls this; there is no
  * per-surface choice.
  *
- * The duration is always passed in by the caller (the crossfade's own, live from
+ * The duration is always passed in by the caller (already resolved to the animation's own time
+ * — two thirds of the crossfade's, or the 2 s default without it — by
  * `com.stash.core.data.prefs.CaratulasTransitionSync`); nothing here stores or fetches it.
- * With [active] false the content swaps at once, without animation — crossfade off, or the
- * surface's switch off. Everything is Compose animation on the device: no network, nothing
- * remote, no bitmaps leave this box.
+ * With [active] false the content swaps at once, without animation — crossfade off with no
+ * keep-running option, or the surface's switch off. Everything is Compose animation on the
+ * device: no network, nothing remote, no bitmaps leave this box.
  *
  * The families route to their renderers: fundidos and desplazamientos ride Compose's
- * [AnimatedContent] enter/exit specs; the 3D rotations animate a graphics layer per face; the
- * compuestos draw the arriving cover through animated shapes (tiles, strips, blinds, circles)
- * clipped at the draw level — one content instance, drawn through up to nine windows, never
- * nine composables.
+ * [AnimatedContent] enter/exit specs; the 3D rotations drive both faces from one explicit
+ * progress; the compuestos draw the arriving cover through animated shapes (tiles, strips,
+ * blinds, circles) clipped at the draw level — one content instance, drawn through up to nine
+ * windows, never nine composables.
  */
 @Composable
 fun CaratulasTransitionBox(
@@ -119,14 +119,22 @@ private fun CaratulasSimpleSwap(
         },
     ) { state ->
         if (type == CaratulasTransition.FUNDIDO_DESENFOQUE) {
-            // Each face blurs as it fades (the old out, the new in); on devices without
-            // RenderEffect the blur is skipped and the plain fade carries it.
-            val blur by transition.animateFloat(label = "caratulasBlur") { s ->
+            // Each face blurs as it fades (the old out, the new in), on a tween matched to the
+            // fade itself: the default spring here would keep wobbling after the fade lands and
+            // leave the settled cover hazy. On devices without RenderEffect the blur is skipped
+            // and the plain fade carries it.
+            val blurMs = durationMs.toInt().coerceIn(1, 12_000)
+            val blur by transition.animateFloat(
+                transitionSpec = { tween(blurMs, easing = LinearEasing) },
+                label = "caratulasBlur",
+            ) { s ->
                 if (s == state) 0f else 20f
             }
             Box(
                 Modifier.graphicsLayer {
-                    if (blur > 0.5f) renderEffect = BlurEffect(blur, blur, TileMode.Decal)
+                    // The effect must clear as the blur lands on zero: leaving the last radius
+                    // set keeps the settled cover blurred forever (the stuck-blur bug).
+                    renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
                 },
             ) { content(state) }
         } else {
@@ -135,7 +143,22 @@ private fun CaratulasSimpleSwap(
     }
 }
 
-/** Cubo, rotación 360 and the volteos: both faces animate one shared rotation angle. */
+/**
+ * Cubo, rotación 360 and the volteos: ONE explicit progress (0..1) drives both faces, so the
+ * hand-over is deterministic — no per-face transition children left to guess their start value,
+ * which is what made these stalls, pops and half-rotations before. The outgoing face swings to
+ * its edge and the incoming face takes over exactly there, in the same direction, so a face is
+ * never seen past ±90° where a flat plane would show its mirrored back; the swap lands at the
+ * edge-on moment, with no blank frame between the two covers.
+ *
+ * Geometry per type, camera pulled back to 64 dp so the perspective never tears the faces:
+ *  - Cubo: the outgoing hinges on its right edge and sinks into the screen while the incoming
+ *    rises from that same depth hinged on its left edge — two faces of one turning cube.
+ *  - Volteos (horizontal and vertical): both faces pivot at the centre and swing to the edge,
+ *    the plain mirror-free card flip.
+ *  - 360° spin: the outgoing runs a full half-turn (front, then hidden past its edge) and the
+ *    incoming finishes the circle from the far side, so the pair sweeps the full 360° cleanly.
+ */
 @Composable
 private fun Caratulas3dSwap(
     target: Any?,
@@ -144,33 +167,54 @@ private fun Caratulas3dSwap(
     modifier: Modifier,
     content: @Composable (Any?) -> Unit,
 ) {
-    val d = durationMs.toInt().coerceIn(1, 12_000)
-    // Cubo and the volteos swing to the edge (90°); the 360 sweep runs a full 180° per face.
-    val swing = if (type == CaratulasTransition.ROTACION_360) 180f else 90f
-    AnimatedContent(
-        targetState = target,
-        modifier = modifier,
-        label = "caratulas3d",
-        transitionSpec = { fadeIn(snap()) togetherWith fadeOut(snap()) },
-    ) { state ->
-        val angle by transition.animateFloat(transitionSpec = { tween(d) }, label = "caratulasAngle") { s ->
-            when {
-                s == state -> 0f
-                s == transition.targetState -> -swing
-                else -> swing
-            }
+    var settled by remember { mutableStateOf(target) }
+    var swapping by remember { mutableStateOf(false) }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(target, durationMs) {
+        if (target == settled) return@LaunchedEffect
+        swapping = true
+        progress.snapTo(0f)
+        try {
+            progress.animateTo(1f, tween(durationMs.toInt().coerceIn(1, 12_000), easing = FastOutSlowInEasing))
+        } finally {
+            // Also on interruption (a faster song arrives mid-swap): land the interrupted
+            // hand-over first, then the next effect restarts from a clean, flat state.
+            settled = target
+            swapping = false
+            progress.snapTo(0f)
         }
+    }
+    // Cubo and the volteos swing to the edge (90°); the 360 sweep runs a full half-turn per
+    // face, the pair covering the whole circle.
+    val swing = if (type == CaratulasTransition.ROTACION_360) 180f else 90f
+    Box(modifier) {
+        // The outgoing (settled) face, rotating away while the progress runs. The angle is read
+        // from the Animatable inside the layer block, so each frame is a layer update — the
+        // composition does not rebuild per frame.
         Box(
             Modifier.graphicsLayer {
-                when (type) {
-                    CaratulasTransition.VOLTEO_VERTICAL -> rotationX = angle
-                    else -> rotationY = angle
-                }
-                cameraDistance = 32f * density
-                // A face gone past the edge would show its mirrored back: off with it.
+                val angle = -swing * progress.value
+                if (type == CaratulasTransition.CUBO) pivotX = size.width
+                if (type == CaratulasTransition.VOLTEO_VERTICAL) rotationX = angle else rotationY = angle
+                cameraDistance = 64f * density
+                // A face gone past its edge would show its mirrored back: off with it (the 360
+                // sweep's hidden second half — the incoming face covers exactly that window).
                 alpha = if (abs(angle) > 90f) 0f else 1f
             },
-        ) { content(state) }
+        ) { content(settled) }
+        if (swapping) {
+            // The incoming face, arriving from the same depth the outgoing sank into, settling
+            // flat exactly as the progress lands.
+            Box(
+                Modifier.graphicsLayer {
+                    val angle = swing * (1f - progress.value)
+                    if (type == CaratulasTransition.CUBO) pivotX = 0f
+                    if (type == CaratulasTransition.VOLTEO_VERTICAL) rotationX = angle else rotationY = angle
+                    cameraDistance = 64f * density
+                    alpha = if (abs(angle) > 90f) 0f else 1f
+                },
+            ) { content(target) }
+        }
     }
 }
 
