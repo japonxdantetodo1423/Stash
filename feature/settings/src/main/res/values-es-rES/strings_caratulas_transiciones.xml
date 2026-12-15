@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Ajustes > Reproducción: el selector global de la transición de carátulas
-         (rama `transiciones`). Su duración es la del crossfade; Fundido es el inicial. -->
-    <string name="settings_caratulas_transition_title">Transición de carátulas</string>
-    <string name="settings_caratulas_transition_subtitle">Una transición global para todas las superficies; su duración es la del crossfade</string>
-    <string name="settings_caratulas_transition_sheet_title">Transición de carátulas</string>
-    <string name="settings_caratulas_transition_current">Actual</string>
-</resources>
