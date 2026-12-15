@@ -314,7 +314,7 @@ class StashPlaybackService : MediaLibraryService() {
          */
         const val EXTRA_TRACK_IS_STREAMABLE = "stash_track_is_streamable"
 
-        // ── Streaming-format extras ───────────────────────────────
+        // ── Streaming-format extras ───────────────────────────────────
         // Written into MediaMetadata.extras when a streaming-only track
         // gets its URL resolved (PlayerRepositoryImpl.buildMediaItemForTrack).
         // Read back by MediaItem.toTrack so the Now Playing screen can
