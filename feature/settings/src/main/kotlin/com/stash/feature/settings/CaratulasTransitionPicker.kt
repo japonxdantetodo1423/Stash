@@ -1,22 +1,32 @@
 package com.stash.feature.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,10 +37,12 @@ import androidx.lifecycle.viewModelScope
 import com.stash.core.data.prefs.CaratulasTransitionPreference
 import com.stash.core.ui.caratulas.CaratulasFamily
 import com.stash.core.ui.caratulas.CaratulasTransition
+import com.stash.core.ui.caratulas.CaratulasTransitionBox
 import com.stash.core.ui.components.sheetBarsFollow
 import com.stash.core.ui.theme.StashTheme
 import com.stash.feature.settings.components.SettingsValueRow
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -63,7 +75,8 @@ class CaratulasTransitionPickerViewModel @Inject constructor(
  * The "Cover transition" row (rama `transiciones`): the one global transition every surface
  * plays, picked from the twenty-entry catalog grouped by its four families. Its duration is
  * never a setting here — it is always the crossfade's own, as the subtitle says. Fundido is
- * the initial default.
+ * the initial default. The sheet stays open on a pick so the choice can be auditioned against
+ * the others before dismissing.
  */
 @Composable
 internal fun CaratulasTransitionRow(viewModel: CaratulasTransitionPickerViewModel = hiltViewModel()) {
@@ -78,16 +91,13 @@ internal fun CaratulasTransitionRow(viewModel: CaratulasTransitionPickerViewMode
     if (sheetOpen) {
         CaratulasTransitionSheet(
             selected = selected,
-            onSelect = { transition ->
-                viewModel.onSelect(transition)
-                sheetOpen = false
-            },
+            onSelect = viewModel::onSelect,
             onDismiss = { sheetOpen = false },
         )
     }
 }
 
-/** The catalog sheet: twenty transitions under their four family headings, one marked current. */
+/** The catalog sheet: a live preview on top, then the twenty transitions under their four family headings, one marked current. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CaratulasTransitionSheet(
@@ -95,6 +105,10 @@ private fun CaratulasTransitionSheet(
     onSelect: (CaratulasTransition) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    // The auditioned transition: the pick on entering, and every tapped row afterwards. A tap
+    // previews the transition in the box AND keeps it (the row's Current mark moves), so several
+    // can be tried before dismissing the sheet.
+    var previewed by remember { mutableStateOf(selected) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -108,18 +122,25 @@ private fun CaratulasTransitionSheet(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
+            CaratulasTransitionPreview(
+                transition = previewed,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
             CaratulasFamily.entries.forEach { family ->
                 Text(
                     text = stringResource(family.labelRes),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
                 )
                 CaratulasTransition.entries.filter { it.family == family }.forEach { transition ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelect(transition) }
+                            .clickable {
+                                previewed = transition
+                                onSelect(transition)
+                            }
                             .padding(horizontal = 20.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -143,6 +164,55 @@ private fun CaratulasTransitionSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * A live look at [transition] (rama `transiciones`): two placeholder covers trade places with
+ * the picked transition, on a slow loop, so the listener sees what a choice does before keeping
+ * it. The preview plays at the sheet's own pace (2 s) — it is a look at the transition's shape,
+ * not at the hand-over's timing, which stays the crossfade's own on every surface. Everything
+ * runs in Compose on the device; nothing loads or leaves it.
+ */
+@Composable
+private fun CaratulasTransitionPreview(transition: CaratulasTransition, modifier: Modifier = Modifier) {
+    var coverA by remember { mutableStateOf(true) }
+    LaunchedEffect(transition) {
+        coverA = !coverA // the tapped transition plays at once; then the loop keeps swapping
+        while (true) {
+            delay(2_400)
+            coverA = !coverA
+        }
+    }
+    CaratulasTransitionBox(
+        target = coverA,
+        transition = transition,
+        durationMs = 2_000,
+        modifier = modifier
+            .padding(top = 8.dp)
+            .size(96.dp)
+            .clip(RoundedCornerShape(14.dp)),
+    ) { current ->
+        val isA = current == true
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    if (isA) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.MusicNote,
+                contentDescription = null,
+                tint = if (isA) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                },
+                modifier = Modifier.size(36.dp),
+            )
         }
     }
 }

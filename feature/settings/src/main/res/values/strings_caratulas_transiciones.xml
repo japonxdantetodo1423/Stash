@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Settings > Playback: the cover transition's global picker (rama `transiciones`).
-         Its duration is the crossfade's own; Fundido is the initial default. -->
+    <!-- Settings > Appearance > Album covers: the cover transition's global picker (rama
+         `transiciones`). Its duration is the crossfade's own; Fundido is the initial default.
+         English only: every other language is translated externally (Weblate) from this base. -->
     <string name="settings_caratulas_transition_title">Cover transition</string>
     <string name="settings_caratulas_transition_subtitle">One global transition for every surface; its duration is the crossfade\'s</string>
     <string name="settings_caratulas_transition_sheet_title">Cover transition</string>
