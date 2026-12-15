@@ -67,7 +67,7 @@ private val ThemeOptions = listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.SYS
  * Settings > Appearance, one screen: theme (Dark / Light / System, with Pure
  * black under it while a dark theme can show), Home layout (its own page) and
  * whether Search shows its mood and genre tiles, display size, the Now Playing
- * backdrop and full art, the album-cover transitions ([CaratulasSettingsSection]),
+ * backdrop and full art, the album-cover transition picker ([CaratulasTransitionRow]),
  * the tab Stash opens on, and the app's language. Home
  * sits under the theme and the language last (owner 2026-11-03: Home layout was
  * buried at the bottom).
@@ -185,7 +185,6 @@ fun SettingsAppearanceScreen(
                 {
                     SettingsSliderRow(
                         title = stringResource(R.string.settings_ui_scale_title),
-                        modifier = Modifier.settingsTarget(SettingsKey.UI_SCALE),
                         valueLabel = String.format(java.util.Locale.US, "%.2fx", draftScale),
                         subtitle = stringResource(R.string.settings_ui_scale_subtitle),
                         value = draftScale,
@@ -316,10 +315,17 @@ fun SettingsAppearanceScreen(
         }
         SettingsGroupCard(rows = fullArt)
 
-        // The carátulas section: where the cover hand-over plays (inside the app, and on the
-        // widgets and system surfaces), its at-least-one-on guard, and the crossfade sync note.
-        // The transition's duration is the crossfade's own — the section says so, live.
-        CaratulasSettingsSection()
+        // The carátulas section (rama `transiciones`): the one global cover transition every
+        // surface plays, picked from the twenty-entry catalog grouped by its four families and
+        // auditioned live in the sheet. Its duration is the crossfade's own — the row says so.
+        SettingsSectionLabel(stringResource(R.string.settings_caratulas_section))
+        SettingsGroupCard(
+            rows = listOf(
+                {
+                    CaratulasTransitionRow()
+                },
+            ),
+        )
 
         if (titleButtonSheet) {
             SettingsChoiceSheet(
