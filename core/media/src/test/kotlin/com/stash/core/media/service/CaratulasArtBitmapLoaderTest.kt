@@ -7,7 +7,9 @@ import androidx.media3.common.util.UnstableApi
 import com.google.common.truth.Truth.assertThat
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
@@ -39,7 +41,7 @@ class CaratulasArtBitmapLoaderTest {
     }
 
     private fun loader(delegate: FakeLoader, hold: Long?): CaratulasArtBitmapLoader =
-        CaratulasArtBitmapLoader(delegate, Dispatchers.Default) { hold }
+        CaratulasArtBitmapLoader(delegate, CoroutineScope(Dispatchers.Default)) { hold }
 
     @Test fun `a changed uri waits out the hold`() = runBlocking {
         val delegate = FakeLoader()
