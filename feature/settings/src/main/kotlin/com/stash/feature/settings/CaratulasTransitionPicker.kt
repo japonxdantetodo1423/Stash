@@ -74,18 +74,24 @@ class CaratulasTransitionPickerViewModel @Inject constructor(
 /**
  * The "Cover transition" row (rama `transiciones`): the one global transition every surface
  * plays, picked from the twenty-entry catalog grouped by its four families. Its duration is
- * never a setting here — it is always the crossfade's own, as the subtitle says. Fundido is
- * the initial default. The sheet stays open on a pick so the choice can be auditioned against
- * the others before dismissing.
+ * never a setting here — the sync resolves it (two thirds of the crossfade's, or the 2 s
+ * default without it). Fundido is the initial default. With [enabled] false the row grays out
+ * and stops answering: nothing reproduces the transition right now, so picking one would
+ * invite a contradictory state. The sheet stays open on a pick so the choice can be auditioned
+ * against the others before dismissing.
  */
 @Composable
-internal fun CaratulasTransitionRow(viewModel: CaratulasTransitionPickerViewModel = hiltViewModel()) {
+internal fun CaratulasTransitionRow(
+    enabled: Boolean = true,
+    viewModel: CaratulasTransitionPickerViewModel = hiltViewModel(),
+) {
     val selected by viewModel.selected.collectAsStateWithLifecycle()
     var sheetOpen by remember { mutableStateOf(false) }
     SettingsValueRow(
         title = stringResource(R.string.settings_caratulas_transition_title),
         subtitle = stringResource(R.string.settings_caratulas_transition_subtitle),
         value = stringResource(selected.labelRes),
+        enabled = enabled,
         onClick = { sheetOpen = true },
     )
     if (sheetOpen) {
@@ -172,7 +178,7 @@ private fun CaratulasTransitionSheet(
  * A live look at [transition] (rama `transiciones`): two placeholder covers trade places with
  * the picked transition, on a slow loop, so the listener sees what a choice does before keeping
  * it. The preview plays at the sheet's own pace (2 s) — it is a look at the transition's shape,
- * not at the hand-over's timing, which stays the crossfade's own on every surface. Everything
+ * not at the hand-over's timing, which the sync resolves on every surface. Everything
  * runs in Compose on the device; nothing loads or leaves it.
  */
 @Composable
