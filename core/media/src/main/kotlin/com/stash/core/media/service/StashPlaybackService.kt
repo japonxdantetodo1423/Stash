@@ -308,8 +308,8 @@ class StashPlaybackService : MediaLibraryService() {
 
         /**
          * Extra key for the track's `isStreamable` flag. Carried alongside
-         * [EXTRA_TRACK_ID] so the auto-advance listener can decide whether to
-         * silent-skip a track that the queue would play but the user
+         * [EXTRA_TRACK_ID] so the auto-advance listener can decide whether
+         * to silent-skip a track that the queue would play but the user
          * can't reach (stream-only + offline). v0.9.37.
          */
         const val EXTRA_TRACK_IS_STREAMABLE = "stash_track_is_streamable"
@@ -420,8 +420,8 @@ class StashPlaybackService : MediaLibraryService() {
             android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
             android.view.KeyEvent.KEYCODE_MEDIA_PAUSE,
             android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-            android.view.KeyEvent.KEYCODE_MEDIA_STOP,
             android.view.KeyEvent.KEYCODE_HEADSETHOOK,
+            android.view.KeyEvent.KEYCODE_MEDIA_STOP,
             android.view.KeyEvent.KEYCODE_MEDIA_NEXT,
             android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS,
         )
@@ -1600,8 +1600,8 @@ class StashPlaybackService : MediaLibraryService() {
             // The same lock media3 takes for WAKE_MODE_NETWORK. Since Android 14
             // the platform turns it into a LOW_LATENCY lock, which only holds
             // while the app is in the foreground with the screen on, so with the
-            // screen off Wi-Fi may enter power save: slower replies to the speaker, but
-            // the connection stays. There is no stronger lock to
+            // screen off Wi-Fi may enter power save: slower replies to the
+            // speaker, but the connection stays. There is no stronger lock to
             // ask for; the partial wake lock keeps the server itself running.
             @Suppress("DEPRECATION")
             castWifiLock = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
@@ -3513,7 +3513,8 @@ class StashPlaybackService : MediaLibraryService() {
          * without EXTRA_STREAM_ORIGIN, which routed a YouTube URL past the 403
          * refresh chain and a JioSaavn URL past its no-redirect client; and a
          * boot-time call, only populating SystemUI's resume card, spent a
-         * resolve (and lossless quota) for nothing.
+         * resolve (and lossless quota) for nothing. The placeholder resolves
+         * once, at play, through the same routing as every other queue item.
          */
         private fun buildResumeItem(track: TrackEntity): MediaItem = track.toAutoMediaItem()
 
