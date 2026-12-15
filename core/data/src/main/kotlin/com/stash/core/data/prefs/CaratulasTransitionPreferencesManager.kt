@@ -21,13 +21,14 @@ private val Context.caratulasDataStore: DataStore<Preferences> by preferencesDat
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
-/** Persists the carátulas switches and the selected transition via DataStore. */
+/** Persists the carátulas switches, the keep-without-crossfade option and the selected transition via DataStore. */
 @Singleton
 class CaratulasTransitionPreferencesManager @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : CaratulasTransitionPreference {
     private val inAppKey = booleanPreferencesKey("caratulas_in_app_enabled")
     private val widgetsSystemKey = booleanPreferencesKey("caratulas_widgets_system_enabled")
+    private val keepWithoutKey = booleanPreferencesKey("caratulas_keep_without_crossfade")
     private val selectedKey = stringPreferencesKey("caratulas_selected_transition")
 
     /** Emits whether in-app cover transitions are on, defaulting to `true`. */
@@ -43,6 +44,18 @@ class CaratulasTransitionPreferencesManager @Inject constructor(
     /** Emits the selected transition id, defaulting to [CaratulasTransitions.DEFAULT_ID]. */
     override val selectedTransitionId: Flow<String> = context.caratulasDataStore.data.map { prefs ->
         prefs[selectedKey] ?: CaratulasTransitions.DEFAULT_ID
+    }
+
+    /** Emits whether the transitions keep running (at 2 s) while crossfade is off, defaulting to `false`. */
+    override val keepWithoutCrossfade: Flow<Boolean> = context.caratulasDataStore.data.map { prefs ->
+        prefs[keepWithoutKey] ?: false
+    }
+
+    /** Persists the keep-without-crossfade option. Free to flip: the crossfade governs timing, not this. */
+    override suspend fun setKeepWithoutCrossfade(value: Boolean) {
+        context.caratulasDataStore.edit { prefs ->
+            prefs[keepWithoutKey] = value
+        }
     }
 
     override suspend fun setEnabledInApp(value: Boolean) {

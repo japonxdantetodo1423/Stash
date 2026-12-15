@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Settings > Appearance > Album covers: the cover hand-over's two master switches and its
-         crossfade sync. The transition's duration is the crossfade's own; there is no second knob.
-         English only: every other language is translated externally (Weblate) from this base. -->
+    <!-- Settings > Appearance > Album covers: the cover hand-over's two master switches, its
+         keep-running-without-crossfade option and its crossfade sync. With crossfade on the
+         animation runs at 2/3 of the crossfade's own time; without it, at the fixed 2 s default
+         while the keep option is on. English only: every other language is translated externally
+         (Weblate) from this base. -->
     <string name="settings_caratulas_section">Album covers</string>
     <string name="settings_caratulas_in_app_title">Cover transitions in the app</string>
     <string name="settings_caratulas_in_app_desc">The mini player and Now Playing hand the cover over with the crossfade\'s own animation and timing</string>
     <string name="settings_caratulas_widgets_title">Cover transitions on widgets and system</string>
     <string name="settings_caratulas_widgets_desc">The home-screen widget, the floating island, the control centre and the notification follow the cover hand-over</string>
-    <string name="settings_caratulas_sync_active">Duration: the crossfade\'s own — %d s. Changing the crossfade re-times every surface.</string>
+    <string name="settings_caratulas_keep_title">Keep transitions without crossfade</string>
+    <string name="settings_caratulas_sync_active">Animation: %1$d s — 2/3 of the crossfade\'s %2$d s. Changing the crossfade re-times every surface.</string>
+    <string name="settings_caratulas_sync_no_crossfade">Animation: %d s while crossfade is off.</string>
     <string name="settings_caratulas_sync_paused">Paused while crossfade is off: turn Crossfade on and the cover transitions resume.</string>
     <string name="settings_caratulas_guard_notice">At least one of the two must stay on.</string>
 </resources>
