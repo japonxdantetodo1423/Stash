@@ -832,10 +832,7 @@ fun NowPlayingScreen(
             title = { Text("Leave the session?") },
             text = { Text("$nextHost will host, and the music keeps playing for everyone else.") },
             confirmButton = {
-                androidx.compose.material3.TextButton(
-                    onClick = { together.leave(); confirmLeaveTogether = false },
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Leave") }
+                androidx.compose.material3.TextButton(onClick = { together.leave(); confirmLeaveTogether = false }) { Text("Leave") }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = { confirmLeaveTogether = false }) { Text("Cancel") }
