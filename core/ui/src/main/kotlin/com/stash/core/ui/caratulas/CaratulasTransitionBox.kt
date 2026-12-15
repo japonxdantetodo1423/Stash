@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -194,7 +195,9 @@ private fun Caratulas3dSwap(
         Box(
             Modifier.graphicsLayer {
                 val angle = -swing * progress.value
-                if (type == CaratulasTransition.CUBO) pivotX = size.width
+                // Cubo: la cara saliente hinge en su borde derecho. El pivot se fija con
+                // TransformOrigin (fracciones del tamaño) — GraphicsLayerScope no expone pivotX.
+                if (type == CaratulasTransition.CUBO) transformOrigin = TransformOrigin(1f, 0.5f)
                 if (type == CaratulasTransition.VOLTEO_VERTICAL) rotationX = angle else rotationY = angle
                 cameraDistance = 64f * density
                 // A face gone past its edge would show its mirrored back: off with it (the 360
@@ -208,7 +211,8 @@ private fun Caratulas3dSwap(
             Box(
                 Modifier.graphicsLayer {
                     val angle = swing * (1f - progress.value)
-                    if (type == CaratulasTransition.CUBO) pivotX = 0f
+                    // Cubo: la cara entrante hinge en su borde izquierdo — la misma arista del cubo.
+                    if (type == CaratulasTransition.CUBO) transformOrigin = TransformOrigin(0f, 0.5f)
                     if (type == CaratulasTransition.VOLTEO_VERTICAL) rotationX = angle else rotationY = angle
                     cameraDistance = 64f * density
                     alpha = if (abs(angle) > 90f) 0f else 1f
