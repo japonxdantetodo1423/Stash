@@ -5,8 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.stash.core.data.prefs.CaratulasTransitionPreference
 import com.stash.core.data.prefs.CrossfadePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -14,22 +12,32 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * The Carátulas section's own ViewModel (the screen's other sections each carry one too),
- * so the monolithic [SettingsViewModel] stays untouched: the two master switches, the guard
- * for the at-least-one-on rule, the keep-transitions-without-crossfade option, and the
- * crossfade state the transitions follow.
+ * The Carátulas section's own ViewModel (the screen's other sections each carry one too), so
+ * the monolithic [SettingsViewModel] stays untouched: the master switch, the two where-switches,
+ * the keep-transitions-without-crossfade option, and the crossfade state the transitions follow.
  *
- * The guard lives here as well as in the preference store: the store refuses the write, and
- * the row shows why the switch bounced back instead of silently doing nothing. The
- * keep-without-crossfade option has no guard — it is free to flip, and the screen grays it
- * out while crossfade is on (it would have nothing to keep: the crossfade already runs the
- * hand-over), so the two settings can never contradict each other.
+ * Nothing is refused here: animations are never mandatory, so every switch is free to flip. The
+ * master off turns them ALL off — inside the app, on widgets and on the system surfaces — even
+ * while the crossfade stays on, and the section grays out everything that depends on it instead
+ * of bouncing a switch back. The keep-without-crossfade option grays out while crossfade is on
+ * (it would have nothing to keep: the crossfade already runs the hand-over), so the settings can
+ * never contradict each other.
  */
 @HiltViewModel
 class CaratulasSettingsViewModel @Inject constructor(
     private val caratulas: CaratulasTransitionPreference,
     crossfade: CrossfadePreference,
 ) : ViewModel() {
+
+    /**
+     * The master switch — cover animations everywhere, fully independent of the audio crossfade.
+     * On by default. Off, no surface animates its cover, whatever the crossfade does.
+     */
+    val master: StateFlow<Boolean> = caratulas.masterEnabled.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        true,
+    )
 
     /** The in-app cover transitions switch (mini player, Now Playing). On by default. */
     val inApp: StateFlow<Boolean> = caratulas.enabledInApp.stateIn(
@@ -66,37 +74,23 @@ class CaratulasSettingsViewModel @Inject constructor(
         6_000L,
     )
 
-    /** True for a few seconds after the last lit switch was asked to go off. */
-    val guardNotice = MutableStateFlow(false)
+    /** Persists the master flip — always: off is a real state, not a refused one. */
+    fun onMasterToggle(enabled: Boolean) {
+        viewModelScope.launch { caratulas.setMasterEnabled(enabled) }
+    }
 
-    /** Persists the in-app switch flip, refusing the one that would leave both off. */
+    /** Persists the in-app switch flip — freely. */
     fun onInAppToggle(enabled: Boolean) {
-        if (!enabled && !widgetsSystem.value) {
-            showGuard()
-            return
-        }
         viewModelScope.launch { caratulas.setEnabledInApp(enabled) }
     }
 
-    /** Persists the widgets-and-system switch flip under the same rule. */
+    /** Persists the widgets-and-system switch flip — freely. */
     fun onWidgetsSystemToggle(enabled: Boolean) {
-        if (!enabled && !inApp.value) {
-            showGuard()
-            return
-        }
         viewModelScope.launch { caratulas.setEnabledWidgetsSystem(enabled) }
     }
 
-    /** Persists the keep-transitions-without-crossfade flip. No guard: it never leaves the feature dead. */
+    /** Persists the keep-without-crossfade flip. No guard: it never leaves the feature dead. */
     fun onKeepWithoutToggle(enabled: Boolean) {
         viewModelScope.launch { caratulas.setKeepWithoutCrossfade(enabled) }
-    }
-
-    private fun showGuard() {
-        guardNotice.value = true
-        viewModelScope.launch {
-            delay(4_000)
-            guardNotice.value = false
-        }
     }
 }

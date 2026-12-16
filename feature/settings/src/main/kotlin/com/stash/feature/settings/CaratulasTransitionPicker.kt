@@ -74,8 +74,8 @@ class CaratulasTransitionPickerViewModel @Inject constructor(
 /**
  * The "Cover transition" row (rama `transiciones`): the one global transition every surface
  * plays, picked from the twenty-entry catalog grouped by its four families. Its duration is
- * never a setting here — the sync resolves it (two thirds of the crossfade's, or the 2 s
- * default without it). Fundido is the initial default. With [enabled] false the row grays out
+ * never a setting here — the sync resolves it (two thirds of the crossfade's, or the
+ * 2 s default without it). Fundido is the initial default. With [enabled] false the row grays out
  * and stops answering: nothing reproduces the transition right now, so picking one would
  * invite a contradictory state. The sheet stays open on a pick so the choice can be auditioned
  * against the others before dismissing.
@@ -195,6 +195,9 @@ private fun CaratulasTransitionPreview(transition: CaratulasTransition, modifier
         target = coverA,
         transition = transition,
         durationMs = 2_000,
+        // Alternating step, so the preview plays the entry's forward variant one swap and its
+        // mirrored one (the backward pair) the next — both directions of every choice, live.
+        queueIndex = if (coverA) 0 else 1,
         modifier = modifier
             .padding(top = 8.dp)
             .size(96.dp)

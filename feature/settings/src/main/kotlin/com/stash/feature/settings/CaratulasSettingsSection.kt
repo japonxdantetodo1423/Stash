@@ -12,6 +12,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stash.core.data.prefs.CaratulasTransitions
 import com.stash.core.data.prefs.caratulasAnimationMs
+import com.stash.core.data.prefs.caratulasMasterActive
 import com.stash.feature.settings.components.SettingsGroupCard
 import com.stash.feature.settings.components.SettingsKey
 import com.stash.feature.settings.components.SettingsRowPadH
@@ -23,16 +24,19 @@ import com.stash.feature.settings.components.settingsTarget
 /**
  * Settings > Appearance > Album covers: the cover hand-over between songs.
  *
- * Two master switches — where the transitions play (inside the app, or on the widgets and
- * system surfaces) — with at least one of them always on: turning off the last lit one is
- * refused and the section says why. The keep-transitions-without-crossfade toggle (no filler
- * text under it) lets the hand-over keep running at its 2 s default while crossfade is off;
- * while crossfade is on it grays out, because there is nothing left for it to keep — the
- * dependencies can never contradict each other. The transition's duration is not a knob here:
- * with crossfade on the animation runs at two thirds of the crossfade's own time, and the
- * note under the rows says so, live. With crossfade off and the keep option off as well, the
- * transition-dependent controls gray out — the picker stops answering — and the note explains
- * the pause.
+ * The master switch first — cover animations everywhere, fully independent of the audio
+ * crossfade. Off, and every transition option below sits grayed out and inert: no surface
+ * (the app, the widgets, the system elements) animates its cover, even while the crossfade
+ * stays on; the listener can silence the animations without touching the blend the ear hears.
+ *
+ * Under it, the two where-switches — where the transitions play (inside the app, or on the
+ * widgets and system surfaces) — and the keep-transitions-without-crossfade toggle (no filler
+ * text under it): the hand-over keeps running at its 2 s default while crossfade is off; while
+ * crossfade is on it grays out, because there is nothing left for it to keep. The
+ * transition's duration is not a knob here: with crossfade on the animation runs at two
+ * thirds of the crossfade's own time, and the note under the rows says so, live. With the
+ * master on but crossfade off and the keep option off as well, the transition-dependent
+ * controls gray out — the picker stops answering — and the note explains the pause.
  *
  * La fila del selector (rama `transiciones`) vive en esta misma tarjeta: la única transición
  * global que reproduce cada superficie, elegida del catálogo de veinte entradas agrupado por
@@ -40,16 +44,17 @@ import com.stash.feature.settings.components.settingsTarget
  */
 @Composable
 internal fun CaratulasSettingsSection(viewModel: CaratulasSettingsViewModel = hiltViewModel()) {
+    val master by viewModel.master.collectAsStateWithLifecycle()
     val inApp by viewModel.inApp.collectAsStateWithLifecycle()
     val widgetsSystem by viewModel.widgetsSystem.collectAsStateWithLifecycle()
     val crossfadeOn by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
     val keepWithout by viewModel.keepWithout.collectAsStateWithLifecycle()
     val crossfadeMs by viewModel.durationMs.collectAsStateWithLifecycle()
-    val guardNotice by viewModel.guardNotice.collectAsStateWithLifecycle()
 
-    // The hand-over runs while the crossfade does, or while the keep option carries it at its
-    // 2 s default; otherwise every transition-dependent control is dead weight and grays out.
-    val transitionsPlay = crossfadeOn || keepWithout
+    // The hand-over runs while the master says so AND there is a timing source — the
+    // crossfade's own blend, or the keep option at its 2 s default; otherwise every
+    // transition-dependent control is dead weight and grays out.
+    val transitionsPlay = caratulasMasterActive(master, crossfadeOn, keepWithout)
     val crossfadeSeconds = ((crossfadeMs + 500L) / 1000L).toInt().coerceIn(1, 12)
     val animationMs = caratulasAnimationMs(crossfadeOn, crossfadeMs)
     val animationSeconds = ((animationMs + 500L) / 1000L).toInt().coerceIn(1, 8)
@@ -59,10 +64,21 @@ internal fun CaratulasSettingsSection(viewModel: CaratulasSettingsViewModel = hi
         rows = buildList {
             add {
                 SettingsToggleRow(
-                    title = stringResource(R.string.settings_caratulas_in_app_title),
+                    title = stringResource(R.string.settings_caratulas_master_title),
                     modifier = Modifier.settingsTarget(SettingsKey.CARATULAS),
+                    subtitle = stringResource(R.string.settings_caratulas_master_desc),
+                    checked = master,
+                    onCheckedChange = viewModel::onMasterToggle,
+                )
+            }
+            // Off goes the master, off goes everything under it: grayed and inert, never a
+            // half-alive row — but the rows stay visible, so what the master governs stays legible.
+            add {
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_caratulas_in_app_title),
                     subtitle = stringResource(R.string.settings_caratulas_in_app_desc),
                     checked = inApp,
+                    enabled = master,
                     onCheckedChange = viewModel::onInAppToggle,
                 )
             }
@@ -71,6 +87,7 @@ internal fun CaratulasSettingsSection(viewModel: CaratulasSettingsViewModel = hi
                     title = stringResource(R.string.settings_caratulas_widgets_title),
                     subtitle = stringResource(R.string.settings_caratulas_widgets_desc),
                     checked = widgetsSystem,
+                    enabled = master,
                     onCheckedChange = viewModel::onWidgetsSystemToggle,
                 )
             }
@@ -81,7 +98,7 @@ internal fun CaratulasSettingsSection(viewModel: CaratulasSettingsViewModel = hi
                 SettingsToggleRow(
                     title = stringResource(R.string.settings_caratulas_keep_title),
                     checked = keepWithout,
-                    enabled = !crossfadeOn,
+                    enabled = master && !crossfadeOn,
                     onCheckedChange = viewModel::onKeepWithoutToggle,
                 )
             }
@@ -93,28 +110,28 @@ internal fun CaratulasSettingsSection(viewModel: CaratulasSettingsViewModel = hi
             }
             add {
                 CaratulasSyncNote(
+                    master = master,
                     crossfadeOn = crossfadeOn,
                     keepWithout = keepWithout,
                     crossfadeSeconds = crossfadeSeconds,
                     animationSeconds = animationSeconds,
                 )
             }
-            if (guardNotice) {
-                add { CaratulasGuardNotice() }
-            }
         },
     )
 }
 
-/** The live sync note: the animation's own time — 2/3 of the crossfade's, or the 2 s default. */
+/** The live sync note: off with the master off; otherwise the animation's own time — 2/3 of the crossfade's, or the 2 s default. */
 @Composable
 private fun CaratulasSyncNote(
+    master: Boolean,
     crossfadeOn: Boolean,
     keepWithout: Boolean,
     crossfadeSeconds: Int,
     animationSeconds: Int,
 ) {
     val text = when {
+        !master -> stringResource(R.string.settings_caratulas_sync_master_off)
         crossfadeOn -> stringResource(
             R.string.settings_caratulas_sync_active,
             animationSeconds,
@@ -130,17 +147,6 @@ private fun CaratulasSyncNote(
         text = text,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = SettingsRowPadH, vertical = SettingsRowPadV),
-    )
-}
-
-/** Why the last lit switch bounced back on. */
-@Composable
-private fun CaratulasGuardNotice() {
-    Text(
-        text = stringResource(R.string.settings_caratulas_guard_notice),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
         modifier = Modifier.padding(horizontal = SettingsRowPadH, vertical = SettingsRowPadV),
     )
 }
