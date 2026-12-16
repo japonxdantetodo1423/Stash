@@ -314,7 +314,11 @@ class LibraryViewModelTest {
             vm.playAlbum(VIEWS)
             runCurrent()
 
-            verify(playerRepo).setQueue(expected, 0, source = com.stash.core.model.PlaybackSource.Album("Views", "Drake"))
+            verify(playerRepo).setQueue(
+                expected,
+                0,
+                source = com.stash.core.model.PlaybackSource.Album("Views", "Drake", com.stash.core.model.PlaybackSource.savedAlbumId(7L)),
+            )
         }
     }
 
@@ -506,7 +510,7 @@ class LibraryViewModelTest {
         on { getAllPlaylists() } doReturn flowOf(emptyList())
         on { getAllArtists() } doReturn flowOf(emptyList())
         on { getLibraryAlbums() } doReturn flowOf(emptyList())
-        on { getUserCreatedPlaylists() } doReturn flowOf(emptyList())
+        on { getPickablePlaylists() } doReturn flowOf(emptyList())
         onBlocking { queueDownload(any()) } doReturn true
         onBlocking { deleteTrack(any()) } doReturn true
     }
@@ -554,7 +558,6 @@ class LibraryViewModelTest {
         localImportCoordinator = localImportCoordinator,
         streamingPreference = streamingPreference,
         flacUpgradeEnqueuer = org.mockito.kotlin.mock(),
-        ytMusicApiClient = org.mockito.kotlin.mock(),
         libraryPreferencesStore = libraryPreferencesStore,
         libraryDeepLinkController = com.stash.core.data.navigation.LibraryDeepLinkController(),
         artistImageDao = artistImageDao,

@@ -33,6 +33,14 @@ data class StreamUrl(
      */
     val coverArtUrl: String? = null,
     /**
+     * What the catalog that answered this stream says the recording is (title with its version
+     * words, artist, album when known, cover): from Tidal, the user's own Qobuz, or an official
+     * add-on. Null from YouTube, JioSaavn, SoundCloud, a cloud file and an unofficial add-on.
+     * While this stream is what is heard, these are what the song shows
+     * ([com.stash.core.model.CatalogDisplay], applied by the playback service).
+     */
+    val catalog: com.stash.core.model.CatalogDetails? = null,
+    /**
      * Which resolver served this URL — used by the UI to label tracks
      * that are streaming from a non-lossless fallback (e.g. YouTube)
      * so the user knows quality has degraded from the Qobuz baseline.
@@ -82,3 +90,11 @@ data class StreamUrl(
  * played this time, never picked up from [StreamUrlCache] by a later play.
  */
 val StreamUrl.forThisPlayOnly: Boolean get() = losslessBusyUntilMs != null
+
+/**
+ * A busy fallback ([forThisPlayOnly]) whose busy time is over at [nowMs] (the wall clock
+ * [StreamUrl.losslessBusyUntilMs] is in): the lossless source may be asked again, past the relay's
+ * own time by [BusyLookAhead.GRACE_MS], as the look-ahead asks it. False for every other stream.
+ */
+fun StreamUrl.busyTimeOverAt(nowMs: Long): Boolean =
+    losslessBusyUntilMs?.let { nowMs >= it + BusyLookAhead.GRACE_MS } ?: false

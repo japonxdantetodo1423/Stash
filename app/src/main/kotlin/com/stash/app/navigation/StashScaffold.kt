@@ -37,7 +37,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import com.stash.core.ui.components.LocalChromeBlurEnabled
-import com.stash.data.ytmusic.model.AlbumSource
+import com.stash.core.ui.components.LocalChromeBlurHolds
 import com.stash.feature.community.CommunityPostingHost
 import com.stash.feature.settings.cloud.CloudSaveHost
 import com.stash.feature.community.rememberCommunityPosting
@@ -54,6 +54,7 @@ import com.stash.feature.nowplaying.sheet.rememberPlayerSheetState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -83,6 +84,7 @@ import com.stash.core.ui.components.LocalBottomChromeInset
 import com.stash.core.ui.components.LocalAppSnackbar
 import com.stash.core.ui.components.rememberAppSnackbar
 import com.stash.core.ui.components.LocalChromeHazeState
+import com.stash.core.ui.components.LocalMusicPages
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -138,8 +140,13 @@ fun StashScaffold(
     // Playing destination) and resumes as the player closes.
     val pageLifecycleOwner = rememberCoveredPageLifecycleOwner(covered = playerCovering)
 
-    // The glass blurs only while the player is still (a page moving under it costs a blur a frame).
-    val chromeBlurEnabled: () -> Boolean = remember(playerSheet) { { PlayerSheetMath.blurEnabled(playerSheet.progress) } }
+    // The glass blurs only while the player is still (a page moving under it costs a blur a frame), and
+    // never while a screen with a WebView holds it off (HoldChromeBlurOff: the blur's second draw of the
+    // page crashed WebView on Vulkan).
+    val chromeBlurHolds = remember { mutableIntStateOf(0) }
+    val chromeBlurEnabled: () -> Boolean = remember(playerSheet) {
+        { chromeBlurHolds.intValue == 0 && PlayerSheetMath.blurEnabled(playerSheet.progress) }
+    }
 
     // Anywhere the app navigates while the player is open (an artist from Now Playing, a link,
     // a tab switch from the snackbar), the player steps aside (owner decision 1); see
@@ -281,7 +288,7 @@ fun StashScaffold(
                     // (its ViewModel read the id when it was made), and Tune in there would join the wrong one.
                     navController.navigate(StationRoute(id)) { popUpTo<StationRoute> { inclusive = true } }
                 } else if (pendingDeepLink.startsWith(com.stash.app.MainActivity.DEEP_LINK_MUSIC_LINK_PREFIX)) {
-                    navController.navigate(LinkImportRoute(pendingDeepLink.removePrefix(com.stash.app.MainActivity.DEEP_LINK_MUSIC_LINK_PREFIX)))
+                    navController.openMusicLink(pendingDeepLink.removePrefix(com.stash.app.MainActivity.DEEP_LINK_MUSIC_LINK_PREFIX))
                 } else if (pendingDeepLink.startsWith(com.stash.app.MainActivity.DEEP_LINK_ADDON_LINK_PREFIX)) {
                     // An add-on's link shared to Stash: Add from a link, at its preview. Nothing is added by this.
                     val link = pendingDeepLink.removePrefix(com.stash.app.MainActivity.DEEP_LINK_ADDON_LINK_PREFIX)
@@ -319,6 +326,12 @@ fun StashScaffold(
 
     // Inside the album colours, so Update now wears the song's colour as the Support card's Donate does.
     com.stash.feature.settings.update.UpdateSheetHost(updateViewModel)
+
+    // The Start a radio sheet (recommendations v2): one for the whole app, opened by any radio button.
+    com.stash.feature.nowplaying.radio.StartRadioHost()
+
+    // Every menu's View Artist / View Album, the player's and the queue's included: provided below as LocalMusicPages.
+    val musicPages = rememberMusicPages(navController, playerSheet)
 
     // The one-time duplicate cleanup merged songs that were in the library twice: say so once, on
     // any screen. Marked shown after the snackbar goes, so a closed app shows it at the next open.
@@ -374,6 +387,8 @@ fun StashScaffold(
         LocalChromeHazeState provides hazeState,
         LocalPlayerSheet provides playerSheet,
         LocalChromeBlurEnabled provides chromeBlurEnabled,
+        LocalChromeBlurHolds provides chromeBlurHolds,
+        LocalMusicPages provides musicPages,
     ) {
     // The bottom chrome's height (Scaffold's bottom padding), for the snackbar's place.
     var bottomChromeHeight by remember { mutableStateOf(0.dp) }
@@ -532,24 +547,12 @@ fun StashScaffold(
     // The player sheet over everything: scrim, the card growing into Now Playing, the travelling cover.
     PlayerSheetOverlay(
         state = playerSheet,
-        // From the player to an artist or album: the player collapses and the page opens behind
-        // it; Back from there returns to where you were before the player.
+        // From the player's artist line to the artist: the player collapses and the page opens behind
+        // it; Back from there returns to where you were before the player. (View Album and View Artist
+        // go through LocalMusicPages, which does the same.)
         onNavigateToArtist = { id, name, avatar, focusAlbum ->
             playerSheet.collapse()
             navController.navigate(SearchArtistRoute(id, name, avatar, focusAlbum))
-        },
-        onNavigateToAlbum = { albumId, name, artUrl, artistName ->
-            playerSheet.collapse()
-            navController.navigate(
-                SearchAlbumRoute(
-                    browseId = albumId,
-                    title = name,
-                    artist = artistName,
-                    thumbnailUrl = artUrl,
-                    year = null,
-                    source = AlbumSource.YOUTUBE,
-                ),
-            )
         },
         // "Find a better match": the song is flagged; the player collapses and Failed Matches
         // opens on it, its finder searching. Back returns to where you were before the player.

@@ -84,7 +84,7 @@ class LibraryViewModelLikedSearchTest {
             on { getAllPlaylists() } doReturn flowOf(emptyList())
             on { getAllArtists() } doReturn flowOf(emptyList())
             on { getLibraryAlbums() } doReturn flowOf(emptyList())
-            on { getUserCreatedPlaylists() } doReturn flowOf(emptyList())
+            on { getPickablePlaylists() } doReturn flowOf(emptyList())
             on { getRecentlyAdded(any()) } doReturn flowOf(emptyList())
             on { getPlaylistsByType(eq(PlaylistType.STASH_LIKED)) } doReturn flowOf(emptyList())
             on { getPlaylistsByType(eq(PlaylistType.LIKED_SONGS)) } doReturn flowOf(listOf(likedPlaylist))
@@ -103,7 +103,6 @@ class LibraryViewModelLikedSearchTest {
             localImportCoordinator = mock { on { state } doReturn MutableStateFlow<LocalImportState>(LocalImportState.Idle) },
             streamingPreference = mock { on { enabled } doReturn flowOf(false) },
             flacUpgradeEnqueuer = mock(),
-            ytMusicApiClient = mock(),
             libraryPreferencesStore = mock {
                 onBlocking { getSortOrder() } doReturn SortOrder.RECENT
                 onBlocking { getSourceFilter() } doReturn SourceFilter.ALL

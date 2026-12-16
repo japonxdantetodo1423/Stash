@@ -75,6 +75,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -97,6 +98,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,6 +115,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -120,6 +124,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.stash.core.ui.icons.StashBot
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -127,6 +133,13 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import com.stash.core.model.Playlist
 import com.stash.core.model.PlaylistType
+import com.stash.core.ui.components.MadePlaylistCover
+import com.stash.core.ui.components.LocalMusicPages
+import com.stash.core.ui.components.MusicPageLinks
+import com.stash.core.ui.components.viewAlbumOf
+import com.stash.core.ui.components.viewArtistOf
+import com.stash.core.model.MusicPageQuery
+import com.stash.core.ui.components.isMadeForYou
 import com.stash.core.model.Track
 import com.stash.core.ui.ambient.LocalAlbumChrome
 import com.stash.core.ui.components.GlassCard
@@ -165,8 +178,9 @@ import com.stash.feature.library.allsongs.OnThisDeviceTab
 fun LibraryScreen(
     modifier: Modifier = Modifier,
     onNavigateToPlaylist: (Long) -> Unit = {},
+    /** A playlist made for the listener opens on its own page, where it can be changed. */
+    onOpenMadeForYou: (Long) -> Unit = onNavigateToPlaylist,
     onNavigateToArtist: (String) -> Unit = {},
-    onNavigateToRemoteAlbum: (albumId: String, name: String, artUrl: String?, artistName: String) -> Unit = { _, _, _, _ -> },
     onSelectionModeChanged: (Boolean) -> Unit = {},
     // An empty library's ways in (see LibraryEmptyState): the Sync tab, the Search tab, and
     // Settings › Accounts to connect a service.
@@ -194,7 +208,14 @@ fun LibraryScreen(
     // "On this device" (the folder scan): its own ViewModel, steered by this screen's search and sort.
     val deviceViewModel: AllSongsViewModel = hiltViewModel()
     LaunchedEffect(searchQuery) { deviceViewModel.setQuery(searchQuery) }
-    LaunchedEffect(state.sortOrder) { deviceViewModel.setSortOrder(state.sortOrder) }
+    // Its sort is kept with the Library's others (SortList.DEVICE), and only ever one it offers.
+    LaunchedEffect(state.sorts.device) { deviceViewModel.setSortOrder(state.sorts.device) }
+    // Library shown (or the app back on screen): with the Genre sort saved, take the genres found
+    // since and ask for the rest to be fetched.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onLibraryShown()
+        onPauseOrDispose {}
+    }
 
     // Home's Liked card queued a focus before the tab switch: land on Liked.
     // The tab is ALSO handed to the content pager — on a cold restore the
@@ -251,12 +272,6 @@ fun LibraryScreen(
         onDispose { viewModel.commitPendingDownloadRemoval() }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.albumNavEvents.collect { a ->
-            onNavigateToRemoteAlbum(a.albumId, a.name, a.artUrl, a.artistName)
-        }
-    }
-    
 
     val followedPlaylistIds by viewModel.followedPlaylistIds.collectAsStateWithLifecycle()
     // Derived lists are remembered: this screen recomposes on every keystroke of the search.
@@ -278,12 +293,13 @@ fun LibraryScreen(
             onSortOrderChanged = viewModel::setSortOrder,
             onSourceFilterChanged = viewModel::setSourceFilter,
             onLibraryOnlyChanged = viewModel::setLibraryOnly,
+            onListScrolling = viewModel::setListScrolling,
             onTrackClick = { track -> viewModel.playTrack(track, state.tracks) },
             onPlayNext = viewModel::playNext,
             onAddToQueue = viewModel::addToQueue,
             onStartRadio = viewModel::startRadio,
             onDeleteTrack = viewModel::deleteTrack,
-            onPlayPlaylist = { playlist -> onNavigateToPlaylist(playlist.id) },
+            onPlayPlaylist = { playlist -> if (isMadeForYou(playlist.sourceId)) onOpenMadeForYou(playlist.id) else onNavigateToPlaylist(playlist.id) },
             onAddPlaylistToQueue = viewModel::addPlaylistToQueue,
             onRemovePlaylist = viewModel::removePlaylist,
             onDeletePlaylist = viewModel::deletePlaylist,
@@ -297,7 +313,6 @@ fun LibraryScreen(
             onTogglePlaylistPinned = viewModel::togglePlaylistPinned,
             onTogglePlaylistOnHome = viewModel::togglePlaylistOnHome,
             onPlayArtist = onNavigateToArtist,
-            onViewAlbum = viewModel::onViewAlbumTapped,
             onAddArtistToQueue = viewModel::addArtistToQueue,
             onDeleteArtist = viewModel::deleteArtist,
             onPlayAlbum = viewModel::playAlbum,
@@ -332,7 +347,7 @@ fun LibraryScreen(
                 OnThisDeviceTab(
                     viewModel = deviceViewModel,
                     selection = selection,
-                    alphabetical = state.sortOrder == SortOrder.ALPHABETICAL,
+                    alphabetical = state.sorts.device == SortOrder.ALPHABETICAL,
                     onClearSearch = { viewModel.setSearchQuery("") },
                 )
             },
@@ -594,10 +609,12 @@ private fun LibraryContent(
     onShuffleDevice: () -> Unit,
     onTabSelected: (LibraryTab) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
-    onSortOrderChanged: (SortOrder) -> Unit,
+    onSortOrderChanged: (LibraryTab, SortOrder) -> Unit,
     onSourceFilterChanged: (SourceFilter) -> Unit,
     /** Artists' "In your library" choice (Stream only). */
     onLibraryOnlyChanged: (Boolean) -> Unit = {},
+    /** The Songs list started or stopped scrolling (the Genre grouping waits for it to rest). */
+    onListScrolling: (Boolean) -> Unit = {},
     onTrackClick: (Track) -> Unit,
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
@@ -617,7 +634,6 @@ private fun LibraryContent(
     onRemovePlaylistImage: (Long) -> Unit,
     onTogglePlaylistPinned: (Playlist) -> Unit,
     onTogglePlaylistOnHome: (Playlist) -> Unit,
-    onViewAlbum: (Track) -> Unit,
     onPlayArtist: (String) -> Unit,
     onAddArtistToQueue: (String) -> Unit,
     onDeleteArtist: (String) -> Unit,
@@ -861,11 +877,11 @@ private fun LibraryContent(
         // -- Category chips (pinned): Songs / Playlists / Artists / Albums. None is lit while On
         // this device (the header's disk icon) is open; a chip tap goes back to the library.
         val chipTabs = listOf(
-            "Songs" to LibraryTab.TRACKS,
-            "Liked" to LibraryTab.LIKED,
-            "Playlists" to LibraryTab.PLAYLISTS,
-            "Artists" to LibraryTab.ARTISTS,
-            "Albums" to LibraryTab.ALBUMS,
+            stringResource(R.string.library_tab_songs) to LibraryTab.TRACKS,
+            stringResource(R.string.library_tab_liked) to LibraryTab.LIKED,
+            stringResource(R.string.library_tab_playlists) to LibraryTab.PLAYLISTS,
+            stringResource(R.string.library_tab_artists) to LibraryTab.ARTISTS,
+            stringResource(R.string.library_tab_albums) to LibraryTab.ALBUMS,
         )
         com.stash.core.ui.components.CrispChipRow(
             chips = chipTabs.map { it.first },
@@ -880,10 +896,12 @@ private fun LibraryContent(
 
         // -- Sort & filter sheet (toggled by the header ⇅) --
         if (sortFilterOpen) {
+            // Each tab has its own sort, and offers only the orders its rows have.
+            val sortTab = state.activeTab
             LibrarySortFilterSheet(
-                sortOrder = state.sortOrder,
+                sortOrder = state.sorts[sortTab],
+                sortList = sortTab.sortList,
                 sourceFilter = state.sourceFilter,
-                showDuration = state.activeTab == LibraryTab.TRACKS || state.activeTab == LibraryTab.DEVICE,
                 // The source filter narrows Songs only; offered elsewhere it looked broken.
                 showSourceFilter = state.activeTab == LibraryTab.TRACKS,
                 showAvailabilityFilter = state.streamingMode,
@@ -893,9 +911,7 @@ private fun LibraryContent(
                 showLibraryOnly = state.streamingMode && artistsTab,
                 libraryOnly = state.libraryOnly,
                 onLibraryOnlySelected = onLibraryOnlyChanged,
-                // Scanned songs have no play counts.
-                showMostPlayed = state.activeTab != LibraryTab.DEVICE,
-                onSortSelected = onSortOrderChanged,
+                onSortSelected = { order -> onSortOrderChanged(sortTab, order) },
                 onFilterSelected = onSourceFilterChanged,
                 onDismiss = { sortFilterOpen = false },
             )
@@ -941,8 +957,9 @@ private fun LibraryContent(
                 val idx = chipTabs.indexOfFirst { it.second == deepLinkFocusTab }
                 if (idx >= 0) pagerState.scrollToPage(idx)
             }
-            // A–Z order: every page's scrollbar shows a letter bubble while it's dragged.
-            val alphabetical = state.sortOrder == SortOrder.ALPHABETICAL
+            // In an order by name (each page's own sort), its scrollbar shows that name's letter
+            // in a bubble while it's dragged.
+            val sorts = state.sorts
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
@@ -967,17 +984,18 @@ private fun LibraryContent(
                         header = {},
                         noMatch = noMatchMessage("playlists", state.searchQuery),
                         onClearFilters = clearSearch,
-                        alphabetical = alphabetical,
+                        alphabetical = sorts.playlists == SortOrder.ALPHABETICAL,
                     )
                     LibraryTab.TRACKS -> TracksTab(
                         tracks = state.tracks,
+                        genreSections = state.genreSections,
+                        onListScrolling = onListScrolling,
                         currentlyPlayingTrackId = state.currentlyPlayingTrackId,
                         onTrackClick = onTrackClick,
                         onPlayNext = onPlayNext,
                         onAddToQueue = onAddToQueue,
                         onStartRadio = onStartRadio,
                         onDeleteTrack = onDeleteTrack,
-                        onViewAlbum = onViewAlbum,
                         anyServiceConnected = anyServiceConnected,
                         selection = selection,
                         userPlaylists = userPlaylists,
@@ -988,7 +1006,7 @@ private fun LibraryContent(
                         header = libraryHeader,
                         noMatch = noMatchMessage("songs", state.searchQuery, state.sourceFilter),
                         onClearFilters = clearSearchAndFilter,
-                        alphabetical = alphabetical,
+                        sectionName = songSectionName(sorts.songs),
                         onImport = { importPicker.launch(arrayOf("audio/*")) },
                         onOpenSync = onOpenSync,
                         onOpenSearch = onOpenSearch,
@@ -1013,7 +1031,7 @@ private fun LibraryContent(
                         onRemoveDownloadTrack = onRemoveDownloadTrack,
                         noMatch = noMatchMessage("liked songs", state.searchQuery),
                         onClearFilters = clearSearch,
-                        alphabetical = alphabetical,
+                        sectionName = songSectionName(sorts.liked),
                     )
                     LibraryTab.ARTISTS -> ArtistsGrid(
                         artists = state.artists,
@@ -1025,7 +1043,7 @@ private fun LibraryContent(
                         header = {},
                         noMatch = noMatchMessage("artists", state.searchQuery),
                         onClearFilters = clearSearchAndLibraryOnly,
-                        alphabetical = alphabetical,
+                        alphabetical = sorts.artists == SortOrder.ALPHABETICAL,
                     )
                     LibraryTab.ALBUMS -> AlbumsGrid(
                         albums = state.albums,
@@ -1037,7 +1055,7 @@ private fun LibraryContent(
                         header = {},
                         noMatch = noMatchMessage("albums", state.searchQuery),
                         onClearFilters = clearSearch,
-                        alphabetical = alphabetical,
+                        sectionName = albumSectionName(sorts.albums),
                     )
                     LibraryTab.DEVICE -> Unit // shown above, outside the pager
                 }
@@ -1087,7 +1105,8 @@ private fun RecentlyDownloadedRail(
                 com.stash.core.ui.components.AlbumSquareCard(
                     title = track.title,
                     artist = track.artist,
-                    thumbnailUrl = track.albumArtUrl,
+                    // The cover kept on the phone first, as every song row draws it: offline the URL may show nothing (#928).
+                    thumbnailUrl = track.albumArtPath ?: track.albumArtUrl,
                     year = null,
                     isLossless = track.fileFormat.equals("flac", ignoreCase = true),
                     onClick = { onTrackClick(track) },
@@ -1121,8 +1140,8 @@ private fun LikedTab(
     /** Empty-state line when the search emptied the list (see [noMatchMessage]). */
     noMatch: String? = null,
     onClearFilters: () -> Unit = {},
-    /** Sorted A–Z: the scrollbar shows a letter bubble while dragged. */
-    alphabetical: Boolean = false,
+    /** Sorted by this name: the scrollbar shows its letter in a bubble while dragged ([songSectionName]). */
+    sectionName: ((Track) -> String)? = null,
 ) {
     // Sift chips: "All" plus only the origins that actually have likes.
     val sift = buildList {
@@ -1199,10 +1218,8 @@ private fun LikedTab(
         VerticalScrollbar(
             state = listState,
             // The sift row (when shown) is the one item above the likes.
-            sectionLabel = if (alphabetical) {
-                alphabeticalSectionLabel(tracks, leadingItems = if (sift.size > 2) 1 else 0) { it.title }
-            } else {
-                null
+            sectionLabel = sectionName?.let { name ->
+                alphabeticalSectionLabel(tracks, leadingItems = if (sift.size > 2) 1 else 0, name = name)
             },
         )
         // "Now playing ↑/↓" while the playing like is scrolled out of sight.
@@ -1217,6 +1234,7 @@ private fun LikedTab(
     }
 
     // ── Context-menu bottom sheet (shared component) ────────────────────
+    val musicPages = LocalMusicPages.current
     selectedTrack?.let { track ->
         val sheetState = rememberModalBottomSheetState()
         ModalBottomSheet(
@@ -1232,6 +1250,8 @@ private fun LikedTab(
                 onSaveToPlaylist = { trackToSave = it; selectedTrack = null },
                 onDismiss = { selectedTrack = null },
                 onShare = { trackToShare = it; selectedTrack = null },
+                onViewAlbum = musicPages.viewAlbumOf { selectedTrack = null },
+                onViewArtist = musicPages.viewArtistOf { selectedTrack = null },
                 onDownload = { onDownloadTrack(it.id); selectedTrack = null },
                 onRemoveDownload = { onRemoveDownloadTrack(it); selectedTrack = null },
                 onDelete = { trackToDelete = it; selectedTrack = null },
@@ -1546,7 +1566,9 @@ private fun PlaylistsGrid(
                 }
             }
             items(playlists, key = { it.id }) { playlist ->
-                if (playlist.artUrl != null) {
+                if (isMadeForYou(playlist.sourceId)) {
+                    MadePlaylistCard(playlist, onClick = { onPlayPlaylist(playlist) }, onLongClick = { selectedPlaylist = playlist })
+                } else if (playlist.artUrl != null) {
                     // Playlist with artwork: image background + dark overlay
                     Box(
                         modifier = Modifier
@@ -1982,17 +2004,19 @@ private fun PlaylistsGrid(
 
 // ── Tracks tab (lazy column of TrackListItems) ──────────────────────────────
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun TracksTab(
     tracks: List<Track>,
+    /** Under the Genre sort: [tracks] cut into genre sections (sticky headers); empty = a flat list. */
+    genreSections: List<GenreSection> = emptyList(),
+    onListScrolling: (Boolean) -> Unit = {},
     currentlyPlayingTrackId: Long?,
     onTrackClick: (Track) -> Unit,
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
     onStartRadio: (Track) -> Unit,
     onDeleteTrack: (Track, Boolean) -> Unit,
-    onViewAlbum: (Track) -> Unit,
     anyServiceConnected: Boolean,
     selection: SelectionState,
     userPlaylists: List<com.stash.core.ui.components.PlaylistInfo>,
@@ -2004,8 +2028,8 @@ private fun TracksTab(
     /** Empty-state line when the search or source filter emptied the list (see [noMatchMessage]). */
     noMatch: String? = null,
     onClearFilters: () -> Unit = {},
-    /** Sorted A–Z: the scrollbar shows a letter bubble while dragged. */
-    alphabetical: Boolean = false,
+    /** Sorted by this name: the scrollbar shows its letter in a bubble while dragged ([songSectionName]). */
+    sectionName: ((Track) -> String)? = null,
     // The empty library's ways in (see LibraryEmptyState).
     onImport: () -> Unit = {},
     onOpenSync: () -> Unit = {},
@@ -2054,6 +2078,22 @@ private fun TracksTab(
     var trackToDelete by remember { mutableStateOf<Track?>(null) }
 
     val listState = rememberLazyListState()
+    val grouped = genreSections.isNotEmpty()
+    // Genre order: the list item at each index, for the scrollbar's genre label and the Now
+    // playing jump (a header, the "No genre yet" note and the songs are all lazy items).
+    val noGenreLabel = stringResource(R.string.library_genre_none)
+    val genreLayout = remember(genreSections, noGenreLabel) {
+        if (genreSections.isEmpty()) null else GenreListLayout.of(genreSections, noGenreLabel)
+    }
+    // The Genre grouping waits for the list to rest before taking newly found genres.
+    val currentOnListScrolling by rememberUpdatedState(onListScrolling)
+    LaunchedEffect(listState, grouped) {
+        if (grouped) {
+            snapshotFlow { listState.isScrollInProgress }.collect { currentOnListScrolling(it) }
+        } else {
+            currentOnListScrolling(false)
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         // The rows share one width reading and text measurer (TrackListItem's fit).
         com.stash.core.ui.components.TrackRowFitScope {
@@ -2065,7 +2105,7 @@ private fun TracksTab(
                 contentPadding = PaddingValues(bottom = bottomChromePadding(if (selection.isActive) 140.dp else 0.dp)),
             ) {
                 item { header() }
-                items(tracks, key = { it.id }) { track ->
+                val trackRow: @Composable (Track) -> Unit = { track ->
                     TrackListItem(
                         track = track,
                         onClick = {
@@ -2080,30 +2120,64 @@ private fun TracksTab(
                         onMoreClick = { selectedTrack = track },
                     )
                 }
+                if (grouped) {
+                    for (section in genreSections) {
+                        stickyHeader(key = "genre:${section.key}", contentType = "genreHeader") {
+                            GenreHeader(name = section.name ?: noGenreLabel, count = section.tracks.size)
+                        }
+                        if (section.artistsLookingUp > 0) {
+                            item(key = "genre-looking-up", contentType = "genreLookingUp") {
+                                LookingUpGenresLine(section.artistsLookingUp)
+                            }
+                        }
+                        if (section.isNoGenre && section.hasCheckedWithoutGenre) {
+                            item(key = "genre-none-note", contentType = "genreNote") { NoGenreNote() }
+                        }
+                        items(section.tracks, key = { it.id }, contentType = { "track" }) { track -> trackRow(track) }
+                    }
+                } else {
+                    items(tracks, key = { it.id }) { track -> trackRow(track) }
+                }
             }
         }
         VerticalScrollbar(
             state = listState,
-            // Item 0 is the recently-downloaded header.
-            sectionLabel = if (alphabetical) {
-                alphabeticalSectionLabel(tracks, leadingItems = 1) { it.title }
-            } else {
-                null
+            // Item 0 is the recently-downloaded header. By a name: its letter; Genre: the genre.
+            sectionLabel = when {
+                genreLayout != null -> genreLayout::labelAt
+                sectionName != null -> alphabeticalSectionLabel(tracks, leadingItems = 1, name = sectionName)
+                else -> null
             },
         )
         // "Now playing ↑/↓" while the playing song is scrolled out of sight: one tap back
         // to it from anywhere in a long library.
-        NowPlayingJumpChip(
-            listState = listState,
-            trackIndex = remember(tracks, currentlyPlayingTrackId) {
-                tracks.indexOfFirst { it.id == currentlyPlayingTrackId }
-            },
-            trackCount = tracks.size,
-            enabled = !selection.isActive,
-        )
+        if (genreLayout != null) {
+            // Headers sit between the songs, so the chip is given the playing row's own item
+            // index: one "track" with everything after it counted as trailing items.
+            val playingItem = remember(genreLayout, currentlyPlayingTrackId) {
+                genreLayout.itemIndexOfTrack(currentlyPlayingTrackId)
+            }
+            NowPlayingJumpChip(
+                listState = listState,
+                trackIndex = if (playingItem >= 0) 0 else -1,
+                trackCount = 1,
+                enabled = !selection.isActive,
+                trailingItemCount = if (playingItem >= 0) genreLayout.itemCount - 1 - playingItem else 0,
+            )
+        } else {
+            NowPlayingJumpChip(
+                listState = listState,
+                trackIndex = remember(tracks, currentlyPlayingTrackId) {
+                    tracks.indexOfFirst { it.id == currentlyPlayingTrackId }
+                },
+                trackCount = tracks.size,
+                enabled = !selection.isActive,
+            )
+        }
     }
 
     // ── Context-menu bottom sheet (shared component) ────────────────────
+    val musicPages = LocalMusicPages.current
     selectedTrack?.let { track ->
         val sheetState = rememberModalBottomSheetState()
         ModalBottomSheet(
@@ -2119,7 +2193,8 @@ private fun TracksTab(
                 onSaveToPlaylist = { trackToSave = it; selectedTrack = null },
                 onDismiss = { selectedTrack = null },
                 onShare = { trackToShare = it; selectedTrack = null },
-                onViewAlbum = { onViewAlbum(it); selectedTrack = null },
+                onViewAlbum = musicPages.viewAlbumOf { selectedTrack = null },
+                onViewArtist = musicPages.viewArtistOf { selectedTrack = null },
                 onDownload = { onDownloadTrack(it.id); selectedTrack = null },
                 onRemoveDownload = { onRemoveDownloadTrack(it); selectedTrack = null },
                 onDelete = { trackToDelete = it; selectedTrack = null },
@@ -2492,8 +2567,8 @@ private fun AlbumsGrid(
     /** Empty-state line when the search emptied the grid (see [noMatchMessage]). */
     noMatch: String? = null,
     onClearFilters: () -> Unit = {},
-    /** Sorted A–Z: the scrollbar shows a letter bubble while dragged. */
-    alphabetical: Boolean = false,
+    /** Sorted by this name: the scrollbar shows its letter in a bubble while dragged ([albumSectionName]). */
+    sectionName: ((AlbumInfo) -> String)? = null,
 ) {
     if (albums.isEmpty()) {
         Column {
@@ -2585,15 +2660,12 @@ private fun AlbumsGrid(
         VerticalScrollbar(
             state = gridState,
             // Item 0 is the header.
-            sectionLabel = if (alphabetical) {
-                alphabeticalSectionLabel(albums, leadingItems = 1) { it.name }
-            } else {
-                null
-            },
+            sectionLabel = sectionName?.let { name -> alphabeticalSectionLabel(albums, leadingItems = 1, name = name) },
         )
     }
 
     // ── Context-menu bottom sheet ───────────────────────────────────────
+    val musicPages = LocalMusicPages.current
     selectedAlbum?.let { album ->
         val sheetState = rememberModalBottomSheetState()
         ModalBottomSheet(
@@ -2642,6 +2714,18 @@ private fun AlbumsGrid(
                     selectedAlbum = null
                 },
             )
+            // The album's artist page, as a song's View Artist opens it (online, else this library's own).
+            val albumArtistPage = MusicPageQuery(title = "", artist = album.artist, album = album.name)
+            if (musicPages != null && MusicPageLinks.showArtist(albumArtistPage)) {
+                BottomSheetActionRow(
+                    icon = Icons.Default.Person,
+                    label = stringResource(R.string.library_album_view_artist),
+                    onClick = {
+                        musicPages.viewArtist(albumArtistPage)
+                        selectedAlbum = null
+                    },
+                )
+            }
             // Save to Google Drive: only while Drive is connected; the album's downloads go.
             com.stash.core.ui.components.LocalSaveToCloud.current?.let { save ->
                 BottomSheetActionRow(
@@ -2835,6 +2919,120 @@ private fun ArtistInitialFallback(name: String, size: Dp) {
     }
 }
 
+// ── Genre order: sticky headers ──────────────────────────────────────────────
+
+/** A genre section's sticky header: the name in small tracked capitals, the song count beside it. */
+@Composable
+private fun GenreHeader(name: String, count: Int) {
+    val description = androidx.compose.ui.res.pluralStringResource(R.plurals.library_genre_header_description, count, name, count)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp)
+            .semantics(mergeDescendants = true) {
+                heading()
+                contentDescription = description
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = name.uppercase(),
+            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Under "No genre yet" while some of its artists have not been looked up yet: plain text, no card. */
+@Composable
+private fun LookingUpGenresLine(artists: Int) {
+    Text(
+        text = androidx.compose.ui.res.pluralStringResource(R.plurals.library_genre_looking_up, artists, artists),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+    )
+}
+
+/** Under "No genre yet", for the artists Last.fm was asked about and has no genre for: why. */
+@Composable
+private fun NoGenreNote() {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+        color = StashTheme.extendedColors.glassBackground,
+        shape = RoundedCornerShape(12.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, StashTheme.extendedColors.glassBorder),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = stringResource(R.string.library_genre_none_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * The lazy list's item numbering under the Genre sort: item 0 is the screen's header, then per
+ * section its sticky header, the "No genre yet" note (that section only) and its songs. Built once
+ * per grouping, so the scrollbar bubble and the Now playing jump can answer per index while a
+ * finger drags.
+ */
+internal class GenreListLayout private constructor(
+    private val labels: List<String>,
+    private val itemOfTrack: Map<Long, Int>,
+) {
+    /** The lazy item count, the screen's header included. */
+    val itemCount: Int get() = labels.size
+
+    /** The genre the item at [index] is under (the screen's header borrows the first section's). */
+    fun labelAt(index: Int): String? = labels.getOrNull(index)
+
+    /** The lazy item index of the song [trackId], or -1. */
+    fun itemIndexOfTrack(trackId: Long?): Int = trackId?.let { itemOfTrack[it] } ?: -1
+
+    companion object {
+        fun of(sections: List<GenreSection>, noGenreLabel: String): GenreListLayout {
+            val labels = ArrayList<String>()
+            val itemOfTrack = HashMap<Long, Int>()
+            labels += sections.first().name ?: noGenreLabel // item 0, the screen's header
+            for (section in sections) {
+                val label = section.name ?: noGenreLabel
+                labels += label // the sticky header
+                repeat(section.noteCount) { labels += label } // the notes under the no-genre header
+                for (track in section.tracks) {
+                    itemOfTrack[track.id] = labels.size
+                    labels += label
+                }
+            }
+            return GenreListLayout(labels, itemOfTrack)
+        }
+    }
+}
+
 // ── A–Z scrollbar bubble ─────────────────────────────────────────────────────
 
 /**
@@ -2918,7 +3116,7 @@ private fun LibraryEmptyState(
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "No songs yet",
+            text = stringResource(R.string.library_empty_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
@@ -2927,7 +3125,7 @@ private fun LibraryEmptyState(
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = prompt.body,
+            text = stringResource(prompt.body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -2940,7 +3138,7 @@ private fun LibraryEmptyState(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(prompt.primaryLabel)
+            Text(stringResource(prompt.primaryLabel))
         }
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedButton(onClick = onOpenSearch) {
@@ -2950,11 +3148,11 @@ private fun LibraryEmptyState(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Find songs in Search")
+            Text(stringResource(R.string.library_empty_search))
         }
         Spacer(modifier = Modifier.height(4.dp))
         TextButton(onClick = onImport) {
-            Text("Import from this phone")
+            Text(stringResource(R.string.library_empty_import))
         }
     }
 }
@@ -2963,4 +3161,33 @@ private fun LibraryEmptyState(
 @Composable
 private fun EmptyTabMessage(noMatch: String?, fallback: String, onClear: () -> Unit) {
     if (noMatch != null) EmptyTabMessage(noMatch, onClear) else EmptyTabMessage(fallback)
+}
+
+/**
+ * A playlist made for the listener, in the Playlists grid: its records in a pile, as on Home and on its own page,
+ * and a small mark by its count, so it does not pass for a playlist they built or synced.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MadePlaylistCard(playlist: Playlist, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(140.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
+        MadePlaylistCover(playlist.artTileUrls, Modifier.fillMaxSize(), record = 72.dp, lift = 20.dp)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)), startY = 120f)))
+        Column(modifier = Modifier.align(Alignment.BottomStart).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(text = playlist.name, style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(imageVector = StashBot.Glyph, contentDescription = "Stash Bot", tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
+                Text(text = pluralize(playlist.trackCount, "track"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+            }
+        }
+        if (playlist.pinned) {
+            Icon(imageVector = Icons.Default.PushPin, contentDescription = "Pinned", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(16.dp))
+        }
+    }
 }

@@ -6,6 +6,7 @@ import com.stash.core.data.weblink.SyncCrypto
 import com.stash.core.data.weblink.SyncResult
 import com.stash.core.data.weblink.handoff.WireSong
 import com.stash.core.data.weblink.merge.Follow
+import com.stash.core.data.weblink.merge.LikeOrigins
 import com.stash.core.data.weblink.merge.LikedSong
 import com.stash.core.data.weblink.merge.PlayRec
 import com.stash.core.data.weblink.merge.PlaysMerge
@@ -29,10 +30,19 @@ class FakeMirrorLibrary : MirrorLibrary {
         val createdAt: Long = 0,
         var held: Int = 0,
         var overCap: Boolean = false,
+        /** This phone's own cover (a JPEG the mirror carries), or null; [otherArt]: a picture the mirror doesn't carry (a service's). */
+        var cover: ByteArray? = null,
+        var otherArt: Boolean = false,
     )
 
-    /** Liked songs, newest first; [LikedSong.external]: only through Spotify / YouTube Music. */
+    /**
+     * Liked songs, newest first, each with where it is liked ([LikedSong.likedOn]); [LikedSong.external]: only through a
+     * service's Liked Songs list.
+     */
     val liked = mutableListOf<LikedSong<WireSong>>()
+
+    /** The services whose Liked Songs list this phone syncs ([likeServices]): all three unless a test says otherwise. */
+    val services = mutableSetOf(LikeOrigins.SPOTIFY, LikeOrigins.YOUTUBE, LikeOrigins.SOUNDCLOUD)
     val plays = mutableListOf<PlayRec<WireSong>>()
     val playlists = linkedMapOf<Long, Pl>()
     private var nextId = 100L
@@ -53,9 +63,20 @@ class FakeMirrorLibrary : MirrorLibrary {
     /** Titles of the plays the engine marked live (a browser's, read from the log). */
     val livePlays = mutableListOf<String>()
 
-    fun like(s: WireSong, external: Boolean = false) {
-        liked.add(0, LikedSong(s, external))
+    /** A Stash like (the heart), or with [external] a like only on [service]'s Liked Songs list. */
+    fun like(s: WireSong, external: Boolean = false, service: String = LikeOrigins.SPOTIFY) {
+        liked.add(0, LikedSong(s, external, if (external) listOf(service) else listOf(LikeOrigins.STASH)))
     }
+
+    /** A like with these origins (`stash` for a heart, and the services whose lists hold it). */
+    fun likeOn(s: WireSong, vararg origins: String) {
+        val o = LikeOrigins.originsIn(origins.toList())
+        liked.removeAll { SongKey.sameSong(it.s, s) }
+        liked.add(0, LikedSong(s, external = LikeOrigins.STASH !in o, likedOn = o))
+    }
+
+    /** Where [title] is liked here, or null when it isn't. */
+    fun originsOf(title: String) = liked.firstOrNull { it.s.title == title }?.likedOn
 
     fun unlike(s: WireSong) {
         liked.removeAll { SongKey.sameSong(it.s, s) }
@@ -69,7 +90,12 @@ class FakeMirrorLibrary : MirrorLibrary {
         return id
     }
 
-    override suspend fun likes() = liked.toList()
+    /** Reads likes as an app from before origins did (sync-v1 §7.1): no `likedOn` (unknown). */
+    var unknownOrigins = false
+
+    override suspend fun likes() = if (unknownOrigins) liked.map { it.copy(likedOn = null) } else liked.toList()
+
+    override suspend fun likeServices(): Set<String> = services.toSet()
 
     /** That many more like writes throw before writing anything, as a library write that failed (a full disk, a lock). */
     var failLikes = 0
@@ -84,13 +110,30 @@ class FakeMirrorLibrary : MirrorLibrary {
         }
         val idx = SongIndex.of(liked.map { it.s to true })
         val newLikes = mutableListOf<Pair<WireSong, Long>>()
-        for (s in on) if (!idx.has(s) && s.title !in unholdable) {
-            liked.add(0, LikedSong(s))
-            idx.add(s, true)
-            newLikes += s to idOf(s.title)
+        // As the real library: a song liked only through a service's list becomes a Stash like (a heart) when it is taken, and
+        // stays on its list.
+        val ext = liked.filter { it.external }
+        for (s in on) if (s.title !in unholdable) {
+            val was = ext.firstOrNull { SongKey.sameSong(it.s, s) }
+            if (was != null) {
+                liked.removeAll { it.external && SongKey.sameSong(it.s, s) }
+                liked.add(0, LikedSong(s, likedOn = LikeOrigins.originsIn(was.likedOn.orEmpty() + LikeOrigins.STASH)))
+                newLikes += s to idOf(s.title)
+            } else if (!idx.has(s)) {
+                liked.add(0, LikedSong(s, likedOn = listOf(LikeOrigins.STASH)))
+                idx.add(s, true)
+                newLikes += s to idOf(s.title)
+            }
         }
+        // Only the Stash like is cleared: a song still on a service's list stays liked there.
         val cleared = mutableListOf<Pair<WireSong, Long>>()
-        for (s in off) if (liked.removeAll { !it.external && SongKey.sameSong(it.s, s) }) cleared += s to idOf(s.title)
+        for (s in off) {
+            val i = liked.indexOfFirst { !it.external && SongKey.sameSong(it.s, s) }
+            if (i < 0) continue
+            val rest = liked[i].likedOn.orEmpty().filter { it != LikeOrigins.STASH }
+            if (rest.isEmpty()) liked.removeAt(i) else liked[i] = liked[i].copy(external = true, likedOn = rest)
+            cleared += s to idOf(s.title)
+        }
         return LikeWrite(newLikes, cleared)
     }
 
@@ -154,6 +197,48 @@ class FakeMirrorLibrary : MirrorLibrary {
             return PutPlaylist(localId, held)
         }
         return PutPlaylist(addPlaylist(name, kept), held)
+    }
+
+    /** Every cover write the engine made, by playlist: the JPEG, or null for a removal. */
+    val coverWrites = mutableListOf<Pair<Long, ByteArray?>>()
+
+    /** That many more cover writes throw, as a file that wouldn't write (a full disk). */
+    var failCoverWrites = 0
+
+    override suspend fun cover(localId: Long): LocalCover? {
+        val p = playlists[localId] ?: return null
+        val bytes = p.cover
+        if (bytes != null) {
+            val size = MirrorCovers.jpegSize(bytes) ?: return LocalCover.Other
+            return LocalCover.Jpeg(com.stash.core.data.weblink.Base64Url.encode(SyncCrypto.sha256(bytes)), size.w, size.h, bytes.size)
+        }
+        return if (p.otherArt) LocalCover.Other else LocalCover.None
+    }
+
+    override suspend fun coverBytes(localId: Long): ByteArray? = playlists[localId]?.cover
+
+    /** Runs just before a cover write (a listener picking a photo while the cover downloads). */
+    var beforeCoverWrite: (() -> Unit)? = null
+
+    override suspend fun setCover(localId: Long, jpeg: ByteArray?, expect: LocalCover): Boolean {
+        beforeCoverWrite?.let {
+            beforeCoverWrite = null
+            it()
+        }
+        if (failCoverWrites > 0) {
+            failCoverWrites--
+            throw IllegalStateException("cover write failed")
+        }
+        val p = playlists[localId] ?: return false
+        if (cover(localId) != expect) return false // changed since the decision
+        coverWrites += localId to jpeg
+        if (jpeg != null) {
+            p.cover = jpeg
+            p.otherArt = false
+        } else {
+            p.cover = null
+        }
+        return true
     }
 
     override suspend fun deletePlaylist(localId: Long) {

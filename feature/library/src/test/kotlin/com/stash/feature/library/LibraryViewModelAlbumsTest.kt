@@ -145,7 +145,7 @@ class LibraryViewModelAlbumsTest {
         on { getAllPlaylists() } doReturn flowOf(playlists)
         on { getAllArtists() } doReturn flowOf(emptyList())
         on { getLibraryAlbums() } doReturn flowOf(albums)
-        on { getUserCreatedPlaylists() } doReturn flowOf(emptyList())
+        on { getPickablePlaylists() } doReturn flowOf(emptyList())
         on { getRecentlyAdded(any()) } doReturn flowOf(emptyList())
     }
 
@@ -160,7 +160,6 @@ class LibraryViewModelAlbumsTest {
         localImportCoordinator = mock { on { state } doReturn MutableStateFlow<LocalImportState>(LocalImportState.Idle) },
         streamingPreference = mock { on { enabled } doReturn flowOf(streaming) },
         flacUpgradeEnqueuer = mock(),
-        ytMusicApiClient = mock(),
         libraryPreferencesStore = mock {
             onBlocking { getSortOrder() } doReturn SortOrder.RECENT
             onBlocking { getSourceFilter() } doReturn SourceFilter.ALL

@@ -92,8 +92,8 @@
     <string name="settings_album_art_credit">Album art</string>
     <string name="settings_album_art_credit_detail">Back covers and inside pages come from the Cover Art Archive and Discogs. This app uses Discogs\' API but is not affiliated with, sponsored or endorsed by Discogs. \'Discogs\' is a trademark of Zink Media, LLC.</string>
     <string name="settings_open_source_notices">Open-source notices</string>
-    <string name="settings_open_source_notices_detail">Tuning is built on Signalsmith Stretch and Signalsmith Linear (MIT License).</string>
-    <string name="settings_open_source_notices_body" translatable="false">Signalsmith Stretch\nCopyright (c) 2022 Geraint Luff / Signalsmith Audio Ltd.\n\nSignalsmith Linear\nCopyright (c) 2025 Signalsmith Audio\n\nMIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</string>
+    <string name="settings_open_source_notices_detail">Tuning is built on Signalsmith Stretch and Signalsmith Linear (MIT License). ALAC files play through FFmpeg (GPL v3).</string>
+    <string name="settings_open_source_notices_body" translatable="false">Signalsmith Stretch\nCopyright (c) 2022 Geraint Luff / Signalsmith Audio Ltd.\n\nSignalsmith Linear\nCopyright (c) 2025 Signalsmith Audio\n\nMIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\nFFmpeg audio decoder (plays ALAC files)\nJellyfin AndroidX Media3 FFmpeg decoder: https://github.com/jellyfin/jellyfin-androidx-media\nIt includes FFmpeg, Copyright (c) the FFmpeg developers: https://ffmpeg.org\nIt is built on AndroidX Media3, Copyright (C) The Android Open Source Project (Apache License 2.0).\n\nGNU General Public License v3.0: https://www.gnu.org/licenses/gpl-3.0.txt\nStash is under the same license. Its source is at https://github.com/rawnaldclark/Stash</string>
     <string name="settings_open_source_notices_close">Close</string>
     <string name="settings_checking_updates_toast">Checking for updates…</string>
     <string name="settings_checking_updates">Checking…</string>
@@ -561,10 +561,10 @@
     <string name="settings_hires_mode_standard">Standard</string>
     <string name="settings_hires_mode_standard_desc">Android\'s mixer, usually 48 kHz. What every app gets.</string>
     <string name="settings_hires_mode_match_rate">Match USB DAC to each song</string>
-    <string name="settings_hires_mode_match_rate_desc">Your DAC follows each song\'s sample rate, so nothing is resampled.</string>
+    <string name="settings_hires_mode_match_rate_desc">Your DAC switches to each song\'s sample rate when it offers that rate. If it doesn\'t, Android resamples the song, and Signal Path says so.</string>
     <string name="settings_hires_needs_android_14">Needs Android 14 or newer.</string>
     <string name="settings_hires_mode_bit_perfect">Bit-perfect USB</string>
-    <string name="settings_hires_mode_bit_perfect_desc">Untouched audio. EQ, normalization and crossfade turn off; your DAC sets the volume.</string>
+    <string name="settings_hires_mode_bit_perfect_desc">Untouched audio when your DAC offers the song\'s rate. EQ, normalization and crossfade turn off; your DAC sets the volume.</string>
     <string name="settings_hires_footer_note">For USB DACs and USB-C dongles. Bluetooth, the speaker and the headphone jack always go through Android\'s mixer.</string>
     <string name="settings_hires_bit_perfect_dialog_title">Turn your DAC down first</string>
     <string name="settings_hires_bit_perfect_dialog_body">In bit-perfect mode Android doesn\'t touch the volume: your DAC sets it. If your DAC has no volume control of its own, the phone\'s volume keys may stop working and music can play at full level.\n\nTurn the volume down before you press play. EQ, normalization and crossfade are bypassed while bit-perfect is active.</string>
@@ -644,6 +644,21 @@
     <string name="settings_streaming_unavailable">Streaming is unavailable in this build.</string>
     <string name="settings_autoplay_radio_title">Autoplay radio</string>
     <string name="settings_autoplay_radio_desc">A radio keeps playing when the queue ends</string>
+    <string name="settings_radio_engine_title">Radio engine</string>
+    <string name="settings_radio_engine_desc">Where Start radio and autoplay find their songs</string>
+    <string name="settings_radio_engine_youtube_music">YouTube Music</string>
+    <string name="settings_radio_engine_connect_first">Connect YouTube Music in Accounts to use this</string>
+    <string name="settings_radio_engine_youtube_music_desc">YouTube Music\'s own station algorithm. Learns from your account\'s listening.</string>
+    <string name="settings_radio_engine_stash">Stash</string>
+    <string name="settings_radio_engine_stash_desc">Artists near what you started from, past the obvious ones, and nothing you heard lately. Works without a YouTube Music account.</string>
+    <string name="settings_radio_engine_classic">Stash Classic</string>
+    <string name="settings_radio_engine_classic_desc">The first Stash radio: the closest artists\' best-known songs, with the one you started from every other song.</string>
+    <!-- A switch: a radio button starts the station at once instead of opening the Start a radio sheet -->
+    <string name="settings_radio_start_at_once_title">Start radio right away</string>
+    <string name="settings_radio_start_at_once_desc">Skip the radio sheet and use your saved engine and reach. Radio options in Now Playing still opens it.</string>
+    <!-- How far a Stash station goes from what it starts from; its choices are Close, Mixed and Far out -->
+    <string name="settings_radio_reach_title">Radio reach</string>
+    <string name="settings_radio_reach_desc">How far a station goes from what it starts from</string>
     <string name="settings_crossfade_title">Crossfade</string>
     <string name="settings_crossfade_desc">Blend into the next song. Skips still cut.</string>
     <!-- Settings > Playback, last line. Stash follows Android's Battery Saver on its own; there is no Stash switch for it. -->
@@ -678,6 +693,22 @@
 
     <!-- Settings > Library & Storage -->
     <string name="settings_storage_section">Storage</string>
+    <!-- Settings > Library & Storage > Song cache (the cache of streamed songs only) -->
+    <string name="settings_cache_stash_total">Stash: %1$s</string>
+    <string name="settings_cache_phone_free">%1$s free</string>
+    <string name="settings_cache_legend_downloads">Downloads</string>
+    <string name="settings_cache_legend_song_cache">Song cache</string>
+    <string name="settings_cache_legend_other">Other apps</string>
+    <string name="settings_cache_limit_title">Song cache limit</string>
+    <string name="settings_cache_limit_desc">The most Stash keeps of songs you streamed. Recent ones replay without data.</string>
+    <string name="settings_cache_using">Using %1$s of %2$s · room for about %3$s songs</string>
+    <string name="settings_cache_empty">Empty · room for about %1$s songs</string>
+    <string name="settings_cache_clear_title">Clear cache</string>
+    <string name="settings_cache_clear_frees">Frees %1$s. Downloads stay.</string>
+    <string name="settings_cache_clear_nothing">Nothing to clear</string>
+    <string name="settings_cache_clear_button">Clear</string>
+    <string name="settings_cache_clear_dialog_title">Clear cache?</string>
+    <string name="settings_cache_clear_dialog_body">Songs you played lately will stream again next time. Downloads and your library stay as they are.</string>
     <string name="settings_downloads_section">Downloads</string>
     <string name="settings_library_section">Library</string>
 
@@ -1062,6 +1093,40 @@
     <string name="settings_duplicates_not_merged">Couldn\'t merge these two.</string>
     <string name="settings_duplicates_kept_file_missing">The copy you\'re keeping isn\'t on your phone any more. Keep the other one.</string>
     <string name="settings_duplicates_dismissed">Won\'t be shown again.</string>
+    <string name="settings_duplicates_merge_all">Merge all (%1$d)</string>
+    <string name="settings_duplicates_merge_all_title">Merge all pairs?</string>
+    <plurals name="settings_duplicates_merge_all_text">
+        <item quantity="one">This merges %1$d pair, keeping the row ticked in it. It can\'t be undone.</item>
+        <item quantity="other">This merges %1$d pairs, keeping the row ticked in each. It can\'t be undone.</item>
+    </plurals>
+    <plurals name="settings_duplicates_merge_all_files">
+        <item quantity="one">The extra file is deleted from your phone in %1$d of them.</item>
+        <item quantity="other">The extra file is deleted from your phone in %1$d of them.</item>
+    </plurals>
+    <plurals name="settings_duplicates_merge_all_left_out">
+        <item quantity="one">%1$d pair with different version words is left out: only you can tell those apart.</item>
+        <item quantity="other">%1$d pairs with different version words are left out: only you can tell those apart.</item>
+    </plurals>
+    <!-- In the Merge all question: pairs that can't be merged right now; each of their cards has a line saying why. -->
+    <plurals name="settings_duplicates_merge_all_cant_merge">
+        <item quantity="one">%1$d pair that can\'t be merged now is left out. Its card says why.</item>
+        <item quantity="other">%1$d pairs that can\'t be merged now are left out. Each card says why.</item>
+    </plurals>
+    <string name="settings_duplicates_merge_all_yes">Merge all</string>
+    <string name="settings_duplicates_merge_all_progress">Merging %1$d of %2$d</string>
+    <string name="settings_duplicates_merge_all_stop">Stop</string>
+    <plurals name="settings_duplicates_merge_all_done">
+        <item quantity="one">Merged %1$d pair.</item>
+        <item quantity="other">Merged %1$d pairs.</item>
+    </plurals>
+    <string name="settings_duplicates_merge_all_done_some_failed">Merged %1$d. %2$d couldn\'t be merged.</string>
+    <string name="settings_duplicates_merge_all_stopped">Stopped. Merged %1$d.</string>
+    <string name="settings_duplicates_merge_all_stopped_some_failed">Stopped. Merged %1$d. %2$d couldn\'t be merged.</string>
+    <!-- Why a pair is still listed: a line on its card, and after Merge all, following "Merged 40. 4 couldn't be merged." Each is a whole sentence. -->
+    <string name="settings_duplicates_why_backed_up_twice">Both are backed up to Google Drive as separate files, so they can\'t be merged.</string>
+    <string name="settings_duplicates_why_downloading">A download is still running. Try again when it\'s done.</string>
+    <string name="settings_duplicates_why_changed">A song changed since the list was read.</string>
+    <string name="settings_duplicates_why_error">Something went wrong while merging.</string>
     <string name="settings_library_health_section_lyrics">Lyrics</string>
     <string name="settings_library_health_fetch_lyrics_title">Fetch lyrics</string>
     <string name="settings_library_health_fetch_lyrics_queued_desc">Queued, waiting for a suitable connection. Tap to start now on any network.</string>
@@ -1209,6 +1274,12 @@
     <plurals name="settings_mirror_held_unlikes">
         <item quantity="one">Mirroring is holding %1$d unlike from this phone. Send it to %2$s, or keep that like?</item>
         <item quantity="other">Mirroring is holding %1$d unlikes from this phone. Send them to %2$s, or keep those likes?</item>
+    </plurals>
+    <string name="settings_account_likes_external_title">Include likes from Spotify and YouTube</string>
+    <string name="settings_account_likes_external_summary">Songs you liked there count as Stash likes on your account. Off: only songs you liked in Stash.</string>
+    <plurals name="settings_account_likes_external_held">
+        <item quantity="one">%1$d like from Spotify and YouTube will leave your Stash account. It stays liked on Spotify and YouTube.</item>
+        <item quantity="other">%1$d likes from Spotify and YouTube will leave your Stash account. They stay liked on Spotify and YouTube.</item>
     </plurals>
     <string name="settings_mirror_keep_likes">Keep the likes</string>
     <string name="settings_mirror_send_unlikes">Send the unlikes</string>

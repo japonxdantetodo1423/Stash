@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,9 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
+import com.stash.core.ui.components.HoldChromeBlurOff
 import com.stash.feature.settings.R
 
 /**
@@ -149,6 +150,8 @@ fun DiscordLoginWebView(
     onManualFallback: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Its WebView must not be drawn again by the glass's blur (see HoldChromeBlurOff).
+    HoldChromeBlurOff()
     var isLoading by remember { mutableStateOf(true) }
     var tokenFound by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -177,13 +180,6 @@ fun DiscordLoginWebView(
                 containerColor = MaterialTheme.colorScheme.surface,
             ),
         )
-
-        if (isLoading) {
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
 
         if (tokenFound) {
             Text(
@@ -289,8 +285,19 @@ fun DiscordLoginWebView(
                         )
                     }.also { webViewRef = it }
                 },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().testTag(SIGN_IN_PAGE_TAG),
+                // Leaving the sign-in ends its page, as Spotify's does: without this Discord's web
+                // client kept running in the background after the sign-in was gone, its client
+                // calling back into the app. Swapped for a plain client first, then destroyed.
+                onRelease = { webView ->
+                    webView.stopLoading()
+                    webView.webViewClient = WebViewClient()
+                    webView.destroy()
+                    if (webViewRef === webView) webViewRef = null
+                },
             )
+            // Over the page, not above it: the page never moves or resizes with it.
+            SignInLoadingBar(isLoading)
         }
 
         HorizontalDivider()

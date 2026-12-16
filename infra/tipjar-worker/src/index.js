@@ -38,9 +38,10 @@
  */
 
 import { dedupeId, KEYS, KOFI_TXN_TTL_S, recordKofiSupport, sameSecret } from "./access.js";
-import { handleClaimStart, handleClaimVerify } from "./claim.js";
+import { handleClaimPass, handleClaimStart, handleClaimVerify } from "./claim.js";
 import { purgeExpired } from "./claim-store.js";
-import { addSupporter, LIST_KEY, rebuildSupporters, storedSupporter } from "./supporters.js";
+import { announcementFields, todayUtc } from "./announcements.js";
+import { addSupporter, LIST_KEY, oneLine, rebuildSupporters, storedSupporter } from "./supporters.js";
 import { sendWelcome } from "./welcome.js";
 
 export default {
@@ -49,6 +50,7 @@ export default {
             const path = new URL(request.url).pathname;
             if (path === "/claim/email/start") return handleClaimStart(request, env, ctx);
             if (path === "/claim/email/verify") return handleClaimVerify(request, env, ctx);
+            if (path === "/claim/pass") return handleClaimPass(request, env);
             return handleKofiWebhook(request, env, ctx);
         }
         if (request.method === "GET") {
@@ -181,11 +183,16 @@ async function serveSupporters(env) {
     const data = existingRaw ? JSON.parse(existingRaw) : { supporters: [] };
     const stripped = {
         supporters: data.supporters.map((s) => ({
-            name: s.name,
+            // On one line here too: entries stored before the webhook cleaned them still hold line breaks, and
+            // this is what repairs the ticker in app versions already released.
+            name: oneLine(s.name),
             amountUsd: s.amountUsd,
-            message: s.message,
+            message: oneLine(s.message),
         })),
     };
+    // The Home ticker announcements (src/announcements.js), only when the key exists: until then the apps keep
+    // their built-in lines and this response is byte-for-byte what it was.
+    Object.assign(stripped, await announcementFields(env, todayUtc()));
     return new Response(JSON.stringify(stripped), {
         headers: {
             "Content-Type": "application/json",

@@ -242,6 +242,18 @@ class InnerTubeClient @Inject constructor(
     private val mintScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     companion object {
+        /** ytmusicapi-derived filter selector that constrains search results to the
+         *  "Songs" shelf only. With this set, the response reverts to the legacy
+         *  `musicShelfRenderer` shape that downstream parsers expect. The matcher
+         *  ([searchCanonicalLookup]) and the Search tab's Songs
+         *  ([YTMusicApiClient.searchSongs]) both send it. */
+        internal const val SONGS_FILTER_PARAMS = "EgWKAQIIAWoKEAoQAxAJEAQQBQ%3D%3D"
+
+        /** The "Albums" filter selector, as the desktop app sends it (no padding, so nothing to
+         *  encode). Checked against YouTube Music on 2026-12-10: one shelf titled "Albums", of list items. The Search tab's
+         *  extra Albums ([YTMusicApiClient.searchAlbums]) send it. */
+        internal const val ALBUMS_FILTER_PARAMS = "EgWKAQIYAWoSEAUQCRADEAQQEBAKEBUQDhAR"
+
         private const val TAG = "StashYT"
         /** A play waits this long for its PO tokens; a colder mint keeps going for the next play. */
         private const val MINT_BUDGET_MS = 6_000L
@@ -378,6 +390,39 @@ class InnerTubeClient @Inject constructor(
     }
 
     /**
+     * The `next` action with a station's extra fields, which is what turns it into a radio.
+     *
+     * [playlistId] is what makes the answer a *station*: the web player sends
+     * `RDAMVM<videoId>` for a song's own radio and an `RDEM…` id for an artist's, and the
+     * response then carries a `playlistPanelRenderer` instead of a single up-next row.
+     * [params] scopes a station (an artist's header offers one). [continuation] asks for
+     * the next page of a station already running; the body then carries only the context
+     * and the token, the same shape `browse` uses for its own continuations.
+     *
+     * A separate method rather than more defaults on [next]: that one is stubbed by
+     * `getRelatedSongs`'s tests, and widening its parameter list would have made every one
+     * of their matchers wrong for no behavioural gain.
+     *
+     * @return The parsed JSON response, or null on failure.
+     */
+    suspend fun nextQueue(
+        videoId: String? = null,
+        playlistId: String? = null,
+        params: String? = null,
+        continuation: String? = null,
+    ): JsonObject? = withContext(Dispatchers.IO) {
+        val variant = InnerTubeVariant.WEB_REMIX
+        val body = buildJsonObject {
+            put("context", buildContext(variant))
+            videoId?.takeIf { it.isNotBlank() }?.let { put("videoId", it) }
+            playlistId?.takeIf { it.isNotBlank() }?.let { put("playlistId", it) }
+            params?.takeIf { it.isNotBlank() }?.let { put("params", it) }
+            continuation?.takeIf { it.isNotBlank() }?.let { put("continuation", it) }
+        }
+        executeRequest("$BASE_URL/next", body, null, variant)
+    }
+
+    /**
      * Calls the InnerTube `browse` action with a continuation token.
      *
      * Continuation requests fetch the next page of a previously-browsed surface
@@ -459,11 +504,6 @@ class InnerTubeClient @Inject constructor(
             }
             executeRequestWithStatus(musicApi("search"), body, cookie = null, variant = variant, sendLogin = false)
         }
-
-    /** ytmusicapi-derived filter selector that constrains search results to the
-     *  "Songs" shelf only. With this set, the response reverts to the legacy
-     *  `musicShelfRenderer` shape that downstream parsers expect. */
-    private val songsFilterParams = "EgWKAQIIAWoKEAoQAxAJEAQQBQ%3D%3D"
 
     /**
      * Calls the InnerTube `player` action to get actual video metadata.
@@ -777,7 +817,7 @@ class InnerTubeClient @Inject constructor(
     ): CanonicalLookup =
         withContext(Dispatchers.IO) {
             val query = "$artist $title"
-            val response = searchWithStatus(query, params = songsFilterParams).body
+            val response = searchWithStatus(query, params = SONGS_FILTER_PARAMS).body
                 ?: return@withContext CanonicalLookup.Failed
             canonicalFromSongsSearch(response, query, explicit)
         }

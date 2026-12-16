@@ -15,6 +15,19 @@ data class LocalPlaylist(
     val songs: Int,
 )
 
+/**
+ * A playlist's cover here, as the mirror sees it (sync-v1 §12.1): [None] (no cover), a JPEG the mirror carries ([Jpeg]: the hash of
+ * its bytes and its size in pixels), or one it doesn't ([Other]: not a JPEG of this phone's own making, too big, a picture from
+ * a service). A cover the mirror doesn't carry never goes, and never counts as a change.
+ */
+sealed interface LocalCover {
+    data object None : LocalCover
+
+    data object Other : LocalCover
+
+    data class Jpeg(val sha: String, val w: Int, val h: Int, val size: Int) : LocalCover
+}
+
 /** A mirrored playlist written here: its id, and per song of the list whether this phone holds it. */
 data class PutPlaylist(val id: Long, val held: List<Boolean>)
 
@@ -52,10 +65,19 @@ data class LocalVersion(
  * from here, never fed to mixes). Only a browser's live changes go further, on this phone's own switches ([PhoneOnward]).
  */
 interface MirrorLibrary {
-    /** Liked songs, newest like first; [LikedSong.external]: liked only through a Spotify / YouTube Music Liked Songs playlist. */
+    /**
+     * Liked songs, newest like first, each with where it is liked ([LikedSong.likedOn], sync-v1 §7.1 rule 7: `stash` for a Stash
+     * like, and each service whose Liked Songs list holds it); [LikedSong.external]: liked only through a service's list.
+     */
     suspend fun likes(): List<LikedSong<WireSong>>
 
-    /** Likes [on] as Stash likes (at [at]); unlikes [off] (only a Stash like can be cleared). Says what it changed. */
+    /** The services whose Liked Songs list this phone syncs (`spotify`, `youtube`, `soundcloud`): with `stash`, the origins it decides (`owns`). */
+    suspend fun likeServices(): Set<String>
+
+    /**
+     * Likes [on] as Stash likes (at [at]); clears the Stash likes of [off] (only a Stash like can be cleared: a service's list is
+     * never touched). Says what it changed.
+     */
     suspend fun setLikes(on: List<WireSong>, off: List<WireSong>, at: Long): LikeWrite
 
     /**
@@ -105,6 +127,23 @@ interface MirrorLibrary {
     suspend fun putPlaylist(localId: Long?, mirrorId: String, name: String, items: List<WireSong>, shown: List<Long>? = null): PutPlaylist
 
     suspend fun deletePlaylist(localId: Long)
+
+    /**
+     * [localId]'s cover now (sync-v1 §12), or null when the playlist is gone. A library that doesn't say what its covers are
+     * answers [LocalCover.Other] (never "none": that, with a base, would read as a removal and be sent over everyone's cover).
+     */
+    suspend fun cover(localId: Long): LocalCover? = LocalCover.Other
+
+    /** The bytes of [localId]'s cover when it is a [LocalCover.Jpeg], else null. */
+    suspend fun coverBytes(localId: Long): ByteArray? = null
+
+    /**
+     * Writes [jpeg] as [localId]'s cover, or removes the cover ([jpeg] null) when it is one of this phone's own making: what the
+     * space says, not an edit made here. Nothing but the cover changes: not the songs, the name or the playlist's place.
+     * Only while the playlist's cover is still [expect], what the run decided on (a picture picked meanwhile is not overwritten):
+     * false, and nothing written, when it changed or the cover can't be written.
+     */
+    suspend fun setCover(localId: Long, jpeg: ByteArray?, expect: LocalCover): Boolean = false
 
     /** Unlinked: forget what only the mirror needed (the identities loosely matched rows stand for). */
     suspend fun forget() {}

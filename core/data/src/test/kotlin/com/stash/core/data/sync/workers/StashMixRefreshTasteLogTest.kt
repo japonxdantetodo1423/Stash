@@ -18,6 +18,7 @@ import com.stash.core.data.lastfm.LastFmCredentials
 import com.stash.core.data.lastfm.LastFmSessionPreference
 import com.stash.core.data.mix.MixGenerator
 import com.stash.core.data.mix.MixSeedGenerator
+import com.stash.core.data.mix.stubLibrary
 import com.stash.core.data.mix.MixSeedStrategy
 import com.stash.core.data.mix.TagPoolBuilder
 import com.stash.core.data.record.MixTaste
@@ -49,11 +50,11 @@ class StashMixRefreshTasteLogTest {
     private val seedGenerator: MixSeedGenerator = mockk()
     private val playlistDao: PlaylistDao = mockk(relaxed = true)
     private val recipe = StashMixRecipeEntity(id = 1L, name = "Daily Discover", discoveryRatio = 0.85f, targetLength = 40, seedStrategy = "ARTIST_SIMILAR", isBuiltin = true)
-    private val generator = MixGenerator(trackDao, trackTagDao, listeningEventDao, mockk<DiscoveryQueueDao>(relaxed = true), mockk<BlocklistGuard>(relaxed = true), mockk<TrackSkipEventDao>(relaxed = true))
+    private val generator = MixGenerator(trackDao, trackTagDao, listeningEventDao, mockk<DiscoveryQueueDao>(relaxed = true), mockk<BlocklistGuard>(relaxed = true), mockk<TrackSkipEventDao>(relaxed = true), com.stash.core.data.mix.streamSwitch())
 
     @Before fun setUp() {
         ShadowLog.clear()
-        coEvery { trackDao.getAllDownloaded() } returns (1L..5L).map { TrackEntity(id = it, title = "Track $it", artist = "Artist $it", canonicalTitle = "t$it", canonicalArtist = "a$it", isDownloaded = true) }
+        trackDao.stubLibrary((1L..5L).map { TrackEntity(id = it, title = "Track $it", artist = "Artist $it", canonicalTitle = "t$it", canonicalArtist = "a$it", isDownloaded = true) })
         coEvery { listeningEventDao.getTopArtistsSince(any(), any()) } returns listOf(ListeningEventDao.ArtistPlayCount("Played Here Artist", 3))
         coEvery { recipeDao.getById(1L) } returns recipe
         coEvery { recipeDao.getActive() } returns listOf(recipe)
@@ -72,7 +73,7 @@ class StashMixRefreshTasteLogTest {
             trackDao, generator, seedGenerator, lastFm, mockk<LastFmCredentials> { coEvery { isConfigured } returns true },
             mockk<LastFmSessionPreference> { coEvery { session } returns flowOf(null) }, mockk(relaxed = true), mockk(relaxed = true),
             TagPoolBuilder(lastFm), mockk(relaxed = true) { coEvery { canonicalArtist(any()) } answers { firstArg() }; coEvery { canonicalTitle(any()) } answers { firstArg() } },
-            mockk(relaxed = true),
+            mockk(relaxed = true), mockk<com.stash.core.data.mix.v2.MixPool>(relaxed = true),
             object : RecordMixTaste {
                 override suspend fun current() = taste
             },

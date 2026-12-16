@@ -2,7 +2,7 @@ package com.stash.core.media
 
 import android.content.Context
 import androidx.annotation.StringRes
-import com.stash.core.data.radio.RadioSeed
+import com.stash.core.media.radio.RadioPick
 import com.stash.core.model.RadioStartResult
 import com.stash.core.model.Track
 import dagger.Binds
@@ -10,9 +10,7 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,13 +21,14 @@ import javax.inject.Singleton
  * page starts an artist radio (RadioSeed.Artist, as Search's artist page does; without its browse
  * id, which Library doesn't have, the generator looks the artist up by name).
  *
- * Each call returns the line to show when the station didn't start, or null when it did (the music
- * starting is the feedback). One start at a time: while a station is being built ([tuning]) another
- * start is ignored, so a double tap can't build two stations.
+ * Since recommendations v2 each call opens the Start a radio sheet on the song or the artist, and the
+ * station starts from there: the calls return null (the sheet says itself why a station didn't start).
+ * With "Start radio right away" on, the station starts at once instead ([PlayerRepository.requestRadio]):
+ * [tuning] is true while it is built, and the player's toast says why one didn't start.
  */
 interface RadioStarter {
 
-    /** A Library start is in flight: the station is being built. Drives the tuning indicator. */
+    /** A station a radio button started at once is being built ([PlayerRepository.radioStarting]). Drives the tuning indicator. */
     val tuning: StateFlow<Boolean>
 
     /** A song radio seeded from [track]; nothing (null) while another start is [tuning]. */
@@ -57,30 +56,23 @@ class PlayerRadioStarter @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : RadioStarter {
 
-    private val _tuning = MutableStateFlow(false)
-    override val tuning: StateFlow<Boolean> = _tuning.asStateFlow()
+    override val tuning: StateFlow<Boolean> get() = playerRepository.radioStarting
 
-    override suspend fun fromSong(track: Track): String? =
-        start(RadioSeed.Song(title = track.title, artist = track.artist, ytVideoId = track.youtubeId))
+    // Recommendations v2: a radio button opens the Start a radio sheet on what it was tapped on. The station starts
+    // from the sheet, which shows its own busy state and says itself why a station didn't start; with "Start radio
+    // right away" on, the player starts it and toasts a failure itself. Either way there is no line to return.
+    override suspend fun fromSong(track: Track): String? {
+        playerRepository.requestRadio(
+            RadioPick.Song(track.title, track.artist, track.youtubeId, track.albumArtPath ?: track.albumArtUrl),
+        )
+        return null
+    }
 
     override suspend fun fromArtist(artistName: String): String? {
         val name = artistName.trim()
-        if (name.isEmpty()) return null
-        return start(RadioSeed.Artist(name))
+        if (name.isNotEmpty()) playerRepository.requestRadio(RadioPick.Artist(name))
+        return null
     }
-
-    /** Builds the station unless one is already being built (the double-tap guard: that tap is dropped). */
-    private suspend fun start(seed: RadioSeed): String? {
-        if (!_tuning.compareAndSet(expect = false, update = true)) return null
-        return try {
-            messageFor(playerRepository.startRadio(seed))
-        } finally {
-            _tuning.value = false
-        }
-    }
-
-    private fun messageFor(result: RadioStartResult): String? =
-        RadioStarter.failureMessage(result)?.let(context::getString)
 }
 
 @Module

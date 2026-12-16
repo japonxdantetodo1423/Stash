@@ -7,6 +7,7 @@ import android.util.AtomicFile
 import com.stash.core.data.weblink.handoff.HandoffWire
 import com.stash.core.data.weblink.handoff.WireSong
 import com.stash.core.data.weblink.merge.Follow
+import com.stash.core.data.weblink.merge.LikeState
 import com.stash.core.model.weblink.Hlc
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -65,9 +66,18 @@ data class FollowRec(val id: String, val version: Int) {
 
 // ---------------------------------------------------------------------------------------------- the view of the space
 
-/** One like in the view: last writer wins by [at]; [seq] is the log position that last set it (snapshot records: its `uptoSeq`). */
+/**
+ * One like in the view: last writer wins by [at]; [seq] is the log position that last set it (snapshot records: its `uptoSeq`).
+ * [likedOn]: where it was made (sync-v1 §7.1), only on a like; null unknown (also every record saved before the field).
+ */
 @Serializable
-data class ViewLike(val s: WireSong, val on: Boolean, val at: Hlc, val seq: Long)
+data class ViewLike(
+    val s: WireSong,
+    override val on: Boolean,
+    override val at: Hlc,
+    val seq: Long,
+    override val likedOn: List<String>? = null,
+) : LikeState
 
 /** One play in the view, with the device that played it. */
 @Serializable
@@ -103,8 +113,9 @@ data class SpaceView(
 
 // ---------------------------------------------------------------------------------------------- what this phone keeps
 
+/** A like this phone last agreed on with the space; [likedOn] as in [ViewLike]. */
 @Serializable
-data class BaseLike(val s: WireSong, val on: Boolean, val at: Hlc)
+data class BaseLike(val s: WireSong, override val on: Boolean, override val at: Hlc, override val likedOn: List<String>? = null) : LikeState
 
 /**
  * The plays base: this phone's own plays the space has. A play that started before [floor] counts as in the base (the newest
@@ -250,6 +261,31 @@ data class MirrorRecord(
     /** Unlikes held back because one run would remove too many (N7); the listener sends or keeps them. */
     var heldRemovals: Int = 0,
     var allowRemovals: Boolean = false,
+    /** Of [heldRemovals], how many take back an imported (Spotify / YouTube-only) like: the screen words that case on its own. */
+    var heldExternal: Int = 0,
+    /**
+     * Imported likes this phone unliked in the account because "Include likes from Spotify and YouTube" went off: when it goes
+     * on again exactly these are sent as likes (the "account says not liked" guard would otherwise block them for good).
+     */
+    var externalWithdrawn: List<WireSong> = emptyList(),
+    /** Imported likes the listener chose to keep when their unlikes were held: they stay in the account while the switch is off. */
+    var externalKept: List<WireSong> = emptyList(),
+    /**
+     * Playlist covers (sync-v1 §12): the space's records, what this phone last agreed on per playlist, the uploads and deletes
+     * waiting. A record saved before covers has the defaults, which makes the next run read the log's covers from position 0.
+     */
+    var covers: CoverState = CoverState(),
+    /**
+     * The last log position whose likes' origins (sync-v1 §7.1 rule 10, `likedOn`) this phone has kept: 0 in a record saved before
+     * it, which makes the next run read the log's likes again from there and fill the origins it dropped.
+     */
+    var likesUpto: Long = 0,
+    /**
+     * Songs the listener chose to keep in the space when their unlikes were held ("Keep the likes") though nothing here holds them
+     * as a Stash like: liked there only on a service (their base record has no `stash`). Carried as liked with the base's origins,
+     * so nothing is sent for them and no Stash like is made of them; dropped once liked here again or no longer liked there.
+     */
+    var keptLikes: List<WireSong> = emptyList(),
 )
 
 /** Where [MirrorRecord] lives. */

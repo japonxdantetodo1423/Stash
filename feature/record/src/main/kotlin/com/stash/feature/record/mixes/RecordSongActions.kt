@@ -112,11 +112,15 @@ class RecordSongActions internal constructor(
         unlike = { likes.setLiked(it, liked = false) },
         addNext = player::addNext,
         addToQueue = player::addToQueue,
-        startRadio = { seed -> player.startRadio(seed) },
+        // The Start a radio sheet opens on the song; the station starts from there, and the sheet explains a failure.
+        startRadio = { seed ->
+            player.requestRadio(com.stash.core.media.radio.RadioPick.Song(seed.title, seed.artist, seed.ytVideoId))
+            RadioStartResult.Started
+        },
         addToPlaylist = music::addTrackToPlaylist,
         createPlaylist = music::createPlaylist,
         deletePlaylist = playlistDao::deleteById,
-        playlists = music.getUserCreatedPlaylists(),
+        playlists = music.getPickablePlaylists(),
         isBlocked = { title, artist, uri -> blocklist.isBlocked(artist = artist, title = title, spotifyUri = uri, youtubeId = null) },
         inListenTogether = { listenTogether.active.value },
         toast = { line -> Toast.makeText(context, line.text(context.resources), Toast.LENGTH_SHORT).show() },

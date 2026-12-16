@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,9 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
+import com.stash.core.ui.components.HoldChromeBlurOff
 import com.stash.feature.settings.R
 
 /**
@@ -106,6 +107,8 @@ fun SpotifyLoginWebView(
      */
     hint: String? = null,
 ) {
+    // Its WebView must not be drawn again by the glass's blur (see HoldChromeBlurOff).
+    HoldChromeBlurOff()
     var isLoading by remember { mutableStateOf(true) }
     var cookieFound by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -150,13 +153,6 @@ fun SpotifyLoginWebView(
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                 )
             }
-        }
-
-        if (isLoading) {
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primary,
-            )
         }
 
         if (cookieFound) {
@@ -250,7 +246,7 @@ fun SpotifyLoginWebView(
                         loadUrl(LOGIN_URL)
                     }.also { webViewRef = it }
                 },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().testTag(SIGN_IN_PAGE_TAG),
                 // Leaving the sign-in (Cancel, Back, a captured cookie handed over, the screen
                 // closed) ends its page: a load still running could otherwise call back after the
                 // sign-in is gone. Its client is swapped for a plain one first, so nothing reaches
@@ -264,6 +260,8 @@ fun SpotifyLoginWebView(
                     if (webViewRef === webView) webViewRef = null
                 },
             )
+            // Over the page, not above it: the page never moves or resizes with it.
+            SignInLoadingBar(isLoading)
         }
 
         // Persistent escape hatch. Spotify's login runs invisible reCAPTCHA v3

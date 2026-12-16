@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -41,10 +42,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.stash.core.ui.theme.StashTheme
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.ui.res.stringResource
+import com.stash.core.model.MusicPageQuery
+import com.stash.core.ui.components.LocalMusicPages
+import com.stash.core.ui.components.MusicPageLinks
+
+/** What a row says (and a screen reader announces) when it is the song a Tidal link named. */
+internal const val FROM_YOUR_LINK = "From your link"
 
 /**
  * A row is the now-playing row iff it has a non-blank videoId equal to the player's
@@ -100,12 +113,20 @@ fun SongRow(
     onAddToQueue: () -> Unit = {},
     onAddToPlaylist: () -> Unit = {},
     onStartRadio: () -> Unit = {},
+    /** The row is on its album's page: its menu offers no View Album (see [SearchTrackMenu]). */
+    onAlbumPage: Boolean = false,
+    /** The row is on this artist's page: its menu offers View Artist only for another act's song. */
+    onArtistPage: String? = null,
     /** True when this row's track is the one currently playing — renders the
      *  accent tint + equalizer glyph. See [isRowPlaying]. */
     isPlaying: Boolean = false,
     /** Whether the one-tap download control shows. False for Qobuz-native album
      *  tracks (no videoId → no download-by-id in Phase 1). */
     downloadSupported: Boolean = true,
+    /** The song's place on its album ("3"), shown before the art; null on every other list. */
+    trackNumber: Int? = null,
+    /** The song a pasted or shared Tidal link named: tinted, labelled "From your link" and announced so. */
+    fromLink: Boolean = false,
 ) {
     val extendedColors = StashTheme.extendedColors
     // Dim the art behind the loading spinner / stop glyph so it reads clearly.
@@ -113,6 +134,8 @@ fun SongRow(
     // Now-playing rows get a subtle primary wash so the active track stands out.
     val rowBackground = if (isPlaying) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+    } else if (fromLink) {
+        MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
     } else {
         extendedColors.glassBackground
     }
@@ -121,6 +144,13 @@ fun SongRow(
         modifier = modifier
             .fillMaxWidth()
             .testTag("SongRow")
+            .then(
+                if (fromLink) {
+                    Modifier.semantics { stateDescription = FROM_YOUR_LINK }
+                } else {
+                    Modifier
+                },
+            )
             .clip(RoundedCornerShape(12.dp))
             .background(rowBackground)
             // Whole row = play affordance. Tapping while a 30s preview plays stops it
@@ -130,6 +160,17 @@ fun SongRow(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (trackNumber != null) {
+            androidx.compose.material3.Text(
+                text = trackNumber.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.widthIn(min = 26.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
         // Album art or fallback music note, with a spinner (resolving/loading) or a
         // stop hint (preview playing) overlaid so the row-tap state is visible now
         // that the standalone ▶ button is gone.
@@ -215,6 +256,16 @@ fun SongRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (fromLink) {
+                // A cue that is not colour alone: the words, in the secondary text style.
+                Text(
+                    text = FROM_YOUR_LINK,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    // The row already announces it as its state: said once, not twice.
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(8.dp))
@@ -285,6 +336,9 @@ fun SongRow(
             onAddToQueue = onAddToQueue,
             onAddToPlaylist = onAddToPlaylist,
             onStartRadio = onStartRadio,
+            page = item.toPageQuery(),
+            onAlbumPage = onAlbumPage,
+            onArtistPage = onArtistPage,
         )
     }
 }
@@ -293,6 +347,9 @@ fun SongRow(
  * The per-track ⋮ overflow menu shared by [SongRow] and the Top-result card, so
  * every search track surface offers the same actions (the promise was broken
  * when the Top-result card had no menu at all).
+ *
+ * [page]: the song as View Album and View Artist look it up (the app's [LocalMusicPages]); null offers neither. Each
+ * shows only for a song that names one, and not on that album's page ([onAlbumPage]) or that artist's ([onArtistPage]).
  */
 @Composable
 fun SearchTrackMenu(
@@ -301,9 +358,13 @@ fun SearchTrackMenu(
     onAddToPlaylist: () -> Unit,
     onStartRadio: () -> Unit,
     modifier: Modifier = Modifier,
+    page: MusicPageQuery? = null,
+    onAlbumPage: Boolean = false,
+    onArtistPage: String? = null,
 ) {
     Box(modifier) {
         val role = com.stash.core.ui.components.LocalListenTogetherRole.current
+        val musicPages = LocalMusicPages.current
         var menuOpen by remember { mutableStateOf(false) }
         IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(40.dp)) {
             Icon(
@@ -335,6 +396,20 @@ fun SearchTrackMenu(
                     text = { Text("Start radio") },
                     leadingIcon = { Icon(com.stash.core.ui.icons.RadioSignal.Icon, contentDescription = null) },
                     onClick = { menuOpen = false; onStartRadio() },
+                )
+            }
+            if (musicPages != null && page != null && MusicPageLinks.showAlbum(page, onAlbumPage)) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.search_track_view_album)) },
+                    leadingIcon = { Icon(Icons.Default.Album, contentDescription = null) },
+                    onClick = { menuOpen = false; musicPages.viewAlbum(page) },
+                )
+            }
+            if (musicPages != null && page != null && MusicPageLinks.showArtist(page, onArtistPage)) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.search_track_view_artist)) },
+                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                    onClick = { menuOpen = false; musicPages.viewArtist(page) },
                 )
             }
         }

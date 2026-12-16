@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -34,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -73,6 +76,47 @@ fun PossibleDuplicatesScreen(
         snackbarHostState.showSnackbar(context.getString(text))
     }
 
+    LaunchedEffect(state.bulkResult) {
+        val result = state.bulkResult ?: return@LaunchedEffect
+        viewModel.bulkResultShown()
+        val counts = when {
+            result.stopped && result.failed > 0 ->
+                context.getString(R.string.settings_duplicates_merge_all_stopped_some_failed, result.merged, result.failed)
+            result.stopped -> context.getString(R.string.settings_duplicates_merge_all_stopped, result.merged)
+            result.failed > 0 -> context.getString(R.string.settings_duplicates_merge_all_done_some_failed, result.merged, result.failed)
+            else -> context.resources.getQuantityString(R.plurals.settings_duplicates_merge_all_done, result.merged, result.merged)
+        }
+        // Then why the others didn't merge, in the words their cards use.
+        val text = (listOf(counts) + result.reasons.map { context.getString(notMergedText(it)) }).joinToString(SENTENCE_BREAK)
+        snackbarHostState.showSnackbar(text)
+    }
+
+    if (state.confirmingAll) {
+        val covered = state.mergeAllPairs
+        val filesGo = covered.count { it.removesAFile }
+        val versionWords = state.pairs.count { it.kind == DuplicateKind.VERSION_WORDS }
+        val cantMerge = state.pairs.size - versionWords - covered.size
+        AlertDialog(
+            onDismissRequest = viewModel::cancelMergeAll,
+            title = { Text(stringResource(R.string.settings_duplicates_merge_all_title)) },
+            text = {
+                val lines = buildList {
+                    add(pluralStringResource(R.plurals.settings_duplicates_merge_all_text, covered.size, covered.size))
+                    if (filesGo > 0) add(pluralStringResource(R.plurals.settings_duplicates_merge_all_files, filesGo, filesGo))
+                    if (versionWords > 0) add(pluralStringResource(R.plurals.settings_duplicates_merge_all_left_out, versionWords, versionWords))
+                    if (cantMerge > 0) add(pluralStringResource(R.plurals.settings_duplicates_merge_all_cant_merge, cantMerge, cantMerge))
+                }
+                Text(lines.joinToString(DIALOG_PARAGRAPH_BREAK))
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmMergeAll) { Text(stringResource(R.string.settings_duplicates_merge_all_yes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelMergeAll) { Text(stringResource(R.string.settings_duplicates_cancel)) }
+            },
+        )
+    }
+
     state.confirming?.let { pair ->
         val going = pair.going
         val size = if (going.fileSizeBytes > 0) Formatter.formatShortFileSize(context, going.fileSizeBytes) else null
@@ -93,6 +137,16 @@ fun PossibleDuplicatesScreen(
     // Transparent: the NavHost already paints the app's background.
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        // Pinned, so the bulk action is on screen however long the list is.
+        bottomBar = {
+            val bulk = state.bulk
+            val count = state.mergeAllPairs.size
+            if (bulk != null) {
+                MergeAllProgress(bulk = bulk, onStop = viewModel::stopMergeAll)
+            } else if (!state.loading && count > 0) {
+                MergeAllBar(count = count, onClick = viewModel::mergeAll)
+            }
+        },
         containerColor = Color.Transparent,
     ) { innerPadding ->
         LazyColumn(
@@ -142,7 +196,8 @@ fun PossibleDuplicatesScreen(
                 else -> items(state.pairs, key = { it.key }) { pair ->
                     PairCard(
                         pair = pair,
-                        working = pair.key in state.working,
+                        whyNotMerged = state.whyNotMerged(pair),
+                        working = state.bulk != null || pair.key in state.working,
                         onKeep = { viewModel.chooseKeeper(pair.key, it) },
                         onMerge = { viewModel.merge(pair.key) },
                         onNotDuplicate = { viewModel.notADuplicate(pair.key) },
@@ -154,9 +209,40 @@ fun PossibleDuplicatesScreen(
     }
 }
 
+/** The pinned "Merge all (N)" button. */
+@Composable
+private fun MergeAllBar(count: Int, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_duplicates_merge_all, count))
+        }
+    }
+}
+
+/** "Merging 12 of 640" with a bar and Stop, in place of the button while Merge all runs. */
+@Composable
+private fun MergeAllProgress(bulk: BulkProgress, onStop: () -> Unit) {
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.settings_duplicates_merge_all_progress, minOf(bulk.done + 1, bulk.total), bulk.total),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onStop) { Text(stringResource(R.string.settings_duplicates_merge_all_stop)) }
+        }
+        LinearProgressIndicator(
+            progress = { if (bulk.total == 0) 0f else bulk.done.toFloat() / bulk.total },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** One pair; [whyNotMerged], when set, is a line under the two rows saying why it is still here. */
 @Composable
 private fun PairCard(
     pair: PairUi,
+    whyNotMerged: NotMerged?,
     working: Boolean,
     onKeep: (Long) -> Unit,
     onMerge: () -> Unit,
@@ -172,6 +258,14 @@ private fun PairCard(
             )
             KeepRow(track = pair.first, keep = pair.keepId == pair.first.id, mayKeep = pair.mayKeep(pair.first.id), onKeep = onKeep)
             KeepRow(track = pair.second, keep = pair.keepId == pair.second.id, mayKeep = pair.mayKeep(pair.second.id), onKeep = onKeep)
+            whyNotMerged?.let { why ->
+                Text(
+                    text = stringResource(notMergedText(why)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.End,
@@ -236,3 +330,15 @@ private fun kindText(kind: DuplicateKind): Int = when (kind) {
     DuplicateKind.TWO_FILES -> R.string.settings_duplicates_kind_two_files
     DuplicateKind.VERSION_WORDS -> R.string.settings_duplicates_kind_version_words
 }
+
+/** Why a pair isn't merging, in plain words: on its card, and after Merge all. */
+private fun notMergedText(why: NotMerged): Int = when (why) {
+    NotMerged.BACKED_UP_TWICE -> R.string.settings_duplicates_why_backed_up_twice
+    NotMerged.KEPT_FILE_MISSING -> R.string.settings_duplicates_kept_file_missing
+    NotMerged.DOWNLOADING -> R.string.settings_duplicates_why_downloading
+    NotMerged.CHANGED -> R.string.settings_duplicates_why_changed
+    NotMerged.ERROR -> R.string.settings_duplicates_why_error
+}
+
+private const val DIALOG_PARAGRAPH_BREAK = "\n\n"
+private const val SENTENCE_BREAK = " "

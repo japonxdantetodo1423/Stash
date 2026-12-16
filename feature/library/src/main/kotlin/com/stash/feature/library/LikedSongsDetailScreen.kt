@@ -26,7 +26,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.PlaylistAddCheck
@@ -70,11 +69,15 @@ import com.stash.core.ui.components.NowPlayingJumpChip
 import com.stash.core.ui.components.SearchFilterBar
 import com.stash.core.ui.components.SourceIndicator
 import com.stash.core.ui.components.TrackOptionsSheet
+import com.stash.core.ui.components.LocalMusicPages
+import com.stash.core.ui.components.viewAlbumOf
+import com.stash.core.ui.components.viewArtistOf
 import com.stash.core.ui.selection.RemoveDownloadsConfirmDialog
 import com.stash.core.ui.selection.SelectionAction
 import com.stash.core.ui.selection.removeDownloadsNeedsConfirm
 import com.stash.core.ui.selection.SelectionScaffoldOverlay
 import com.stash.core.ui.selection.rememberSelectionState
+import com.stash.core.ui.components.LikeIcons
 import com.stash.core.ui.theme.StashTheme
 import com.stash.core.ui.util.formatTotalDuration
 import com.stash.core.ui.components.bottomChromePadding
@@ -83,7 +86,7 @@ import com.stash.core.ui.components.sheetBarsFollow
 /**
  * Liked Songs Detail screen entry point.
  *
- * Displays a gradient header with a heart icon, the merged liked-songs
+ * Displays a gradient header with a check icon, the merged liked-songs
  * track list, and action buttons for playback. Tapping a track starts
  * playback; long-pressing opens a bottom sheet with queue actions.
  *
@@ -305,6 +308,7 @@ fun LikedSongsDetailScreen(
     }
 
     // ── Track options bottom sheet ───────────────────────────────────────
+    val musicPages = LocalMusicPages.current
     if (selectedTrack != null) {
         ModalBottomSheet(
             onDismissRequest = { selectedTrack = null },
@@ -344,6 +348,8 @@ fun LikedSongsDetailScreen(
                     selectedTrack = null
                 },
                 onShare = { trackToShare = it; selectedTrack = null },
+                onViewAlbum = musicPages.viewAlbumOf { selectedTrack = null },
+                onViewArtist = musicPages.viewArtistOf { selectedTrack = null },
             )
         }
     }
@@ -479,7 +485,7 @@ private fun LikedSongsEmptyState(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
-                imageVector = Icons.Default.Favorite,
+                imageVector = LikeIcons.Check,
                 contentDescription = null,
                 modifier = Modifier.size(72.dp),
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
@@ -508,7 +514,7 @@ private fun LikedSongsEmptyState(
 // ── Header composable ───────────────────────────────────────────────────────
 
 /**
- * Displays a gradient box with a large heart icon, title, metadata subtitle,
+ * Displays a gradient box with a large check icon, title, metadata subtitle,
  * and action buttons (Play All + Shuffle).
  */
 @Composable
@@ -523,7 +529,7 @@ private fun LikedSongsHeader(
     val extendedColors = StashTheme.extendedColors
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // -- Gradient header with heart icon and back button --
+        // -- Gradient header with check icon and back button --
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -532,16 +538,16 @@ private fun LikedSongsHeader(
                     Brush.linearGradient(
                         colors = listOf(
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-                            extendedColors.purpleDark.copy(alpha = 0.4f),
+                            androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.primary, androidx.compose.ui.graphics.Color.Black, 0.35f).copy(alpha = 0.4f),
                             MaterialTheme.colorScheme.background,
                         ),
                     ),
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            // Large heart icon
+            // Large check icon
             Icon(
-                imageVector = Icons.Default.Favorite,
+                imageVector = LikeIcons.Check,
                 contentDescription = null,
                 modifier = Modifier.size(96.dp),
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
