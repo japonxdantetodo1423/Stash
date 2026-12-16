@@ -37,11 +37,12 @@ class MixGeneratorEraTest {
             mockk<DiscoveryQueueDao>(relaxed = true),
             mockk<BlocklistGuard>(relaxed = true),
             mockk<TrackSkipEventDao>(relaxed = true),
+            com.stash.core.data.mix.streamSwitch(),
         )
         coEvery { listeningEventDao.getPlayCountsSinceWithLatest(any()) } returns emptyList()
         coEvery { listeningEventDao.getTrackIdsPlayedSince(any()) } returns emptyList()
         // Every track was added this year, as in any library built recently.
-        coEvery { trackDao.getAllDownloaded() } returns (1L..10L).map { stubTrack(it) }
+        trackDao.stubLibrary((1L..10L).map { stubTrack(it) })
     }
 
     @Test fun `an era keeps the library tracks tagged with that decade`() = runTest {

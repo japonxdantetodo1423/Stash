@@ -90,12 +90,26 @@ class TidalStreamResolver @Inject constructor(
             sampleRateHz = s.sampleRateHz.takeIf { it > 0 },
             bitrateKbps = s.bitrateKbps.takeIf { it > 0 },
             coverArtUrl = s.coverArtUrl,
+            catalog = s.catalog,
             origin = ORIGIN,
             isDash = s.isDash,
         )
     }
 
-    private fun TrackEntity.toQuery() = TrackQuery(
+    /**
+     * What Tidal said [track] is the last time it was matched, read from the match cache alone: no
+     * request, no allowance spent ([TidalClient.cachedMatch]). Null when no server is configured,
+     * nothing usable is cached, or the cached answer says Tidal has no stream of it in the mode a
+     * play would ask ([resolve]'s own AAC rule).
+     *
+     * For showing the Tidal title and cover as the song starts, before its stream is found.
+     */
+    suspend fun cachedCatalog(track: TrackEntity): com.stash.core.model.CatalogDetails? {
+        if (!client.isConfigured()) return null
+        return client.cachedMatch(track.toQuery(), allowAac = losslessPrefs.tidalAacFallbackNow())
+    }
+
+    internal fun TrackEntity.toQuery() = TrackQuery(
         artist = artist,
         title = title,
         album = album.takeIf { it.isNotBlank() },
@@ -139,6 +153,7 @@ class TidalStreamResolver @Inject constructor(
             sampleRateHz = s.sampleRateHz.takeIf { it > 0 },
             bitrateKbps = s.bitrateKbps.takeIf { it > 0 },
             coverArtUrl = s.coverArtUrl,
+            catalog = s.catalog,
             origin = ORIGIN,
             isDash = s.isDash,
         )

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,11 +35,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.stash.core.ui.components.HoldChromeBlurOff
 import com.stash.data.download.lossless.tidal.CheckFailure
 import com.stash.data.download.lossless.tidal.TidalInstallPass
 import com.stash.feature.settings.R
 import com.stash.feature.settings.components.SettingsGroupCard
 import com.stash.feature.settings.components.SettingsRowPadH
+import com.stash.feature.settings.components.SIGN_IN_PAGE_TAG
+import com.stash.feature.settings.components.SignInLoadingBar
 
 /**
  * The card above the play order when this phone should pass Stash's Tidal's quick check: what it is, Check, and why
@@ -116,6 +118,8 @@ internal fun TidalCheckScreen(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Its WebView must not be drawn again by the glass's blur (see HoldChromeBlurOff).
+    HoldChromeBlurOff()
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var solved by remember { mutableStateOf(false) }
@@ -139,9 +143,6 @@ internal fun TidalCheckScreen(
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
         )
-        if (loading && !failed) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary)
-        }
         if (failed) {
             Text(
                 text = stringResource(R.string.settings_addons_tidal_check_screen_unreachable),
@@ -207,8 +208,10 @@ internal fun TidalCheckScreen(
                         loadUrl(page)
                     }.also { webView = it }
                 },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().testTag(SIGN_IN_PAGE_TAG),
             )
+            // Over the page, not above it: the page never moves or resizes with it.
+            SignInLoadingBar(loading && !failed)
         }
     }
 }

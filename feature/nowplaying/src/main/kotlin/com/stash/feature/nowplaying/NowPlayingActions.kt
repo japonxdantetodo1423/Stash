@@ -45,6 +45,10 @@ internal data class ActionContext(
      * change nothing and isn't offered.
      */
     val streams: Boolean = false,
+    /** The song names an album: View Album opens it (a song with none offers no View Album). */
+    val hasAlbum: Boolean = true,
+    /** The song names an artist: View Artist opens it (a file with no artist tag offers no View Artist). */
+    val hasArtist: Boolean = true,
 )
 
 /** What an All Songs file can't do: each needs a library row, an online identity, or both. */
@@ -75,6 +79,8 @@ internal val CLOUD_HIDDEN: Set<NowPlayingAction> = setOf(NowPlayingAction.FLAG_W
 internal fun isActionAvailable(action: NowPlayingAction, ctx: ActionContext): Boolean = when {
     ctx.isPreview && action == NowPlayingAction.DOWNLOAD -> false
     ctx.isSoundCloudSong && action == NowPlayingAction.FLAG_WRONG_MATCH -> false
+    !ctx.hasAlbum && action == NowPlayingAction.VIEW_ALBUM -> false
+    !ctx.hasArtist && action == NowPlayingAction.VIEW_ARTIST -> false
     ctx.isScannedSong && action in SCANNED_HIDDEN -> false
     ctx.isCloudSong && action in CLOUD_HIDDEN -> false
     else -> isActionAvailableForAnySong(action, ctx)
@@ -205,6 +211,8 @@ internal fun hiddenReason(action: NowPlayingAction, ctx: ActionContext): Int? = 
     action == NowPlayingAction.STREAM_QUALITY -> R.string.np_hidden_download_mode
     ctx.isPreview && action == NowPlayingAction.DOWNLOAD -> R.string.np_hidden_preview
     ctx.isSoundCloudSong && action == NowPlayingAction.FLAG_WRONG_MATCH -> R.string.np_hidden_soundcloud
+    !ctx.hasAlbum && action == NowPlayingAction.VIEW_ALBUM -> R.string.np_hidden_no_album
+    !ctx.hasArtist && action == NowPlayingAction.VIEW_ARTIST -> R.string.np_hidden_no_artist
     ctx.inRoom && action != NowPlayingAction.POST_TO_COMMUNITY -> R.string.np_hidden_together
     ctx.isScannedSong && action in SCANNED_HIDDEN -> R.string.np_hidden_scanned
     ctx.isCloudSong && action in CLOUD_HIDDEN -> R.string.np_hidden_cloud
@@ -213,6 +221,19 @@ internal fun hiddenReason(action: NowPlayingAction, ctx: ActionContext): Int? = 
     else -> R.string.np_hidden_other
 }
 
+
+/**
+ * Whether ⋮ offers "Find a better match" (the menu's first row, never pinned): the song streams on this phone's own
+ * queue. Not for a downloaded song (its file is what plays; Flag as Wrong Match fixes the library's match), nor in
+ * Download mode (nothing streams). Not in a Listen Together room (it owns the queue), on a Cast speaker or a linked
+ * browser ([ActionContext.casting]: a speaker reloads a song only when its id changes, and a swap keeps the id, so
+ * the swap would go unheard), nor while this phone is the remote for a computer ([onComputer], which plays its own
+ * copy). Not for a song from your folders or your cloud storage (the file is the song), nor a SoundCloud upload or
+ * preview (the exact upload plays).
+ */
+internal fun canFindBetterMatch(ctx: ActionContext, onComputer: Boolean): Boolean =
+    ctx.streams && !ctx.isDownloaded && !ctx.inRoom && !ctx.casting && !ctx.onBrowser && !onComputer &&
+        !ctx.isScannedSong && !ctx.isCloudSong && !ctx.isSoundCloudSong && !ctx.isPreview
 
 /**
  * True when the row can take no more pins (the editor dims the empty pins and says why). The

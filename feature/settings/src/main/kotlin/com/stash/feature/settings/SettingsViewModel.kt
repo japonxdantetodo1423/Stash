@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -97,6 +98,18 @@ private const val SPOTIFY_COOKIE_INVALID = "Invalid or expired sp_dc cookie. Ple
  * Equalizer state is managed by [EqualizerViewModel] on the dedicated EQ screen;
  * this ViewModel no longer owns any EQ methods.
  */
+
+/**
+ * One row of the Radio engine picker: an engine this build has, and whether it can serve
+ * right now. `available` false means the row is shown but not selectable, with a hint to
+ * connect the service first — which is better than hiding it, because a listener who expects
+ * the option needs to know why it isn't there yet.
+ */
+data class RadioEngineOption(
+    val id: com.stash.core.data.radio.RadioEngineId,
+    val available: Boolean,
+)
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
@@ -138,6 +151,10 @@ class SettingsViewModel @Inject constructor(
     private val streamingPreference: com.stash.core.data.prefs.StreamingPreference,
     private val crossfadePreference: com.stash.core.data.prefs.CrossfadePreference,
     private val autoplayRadioPreference: com.stash.core.data.prefs.AutoplayRadioPreference,
+    private val radioEnginePreference: com.stash.core.data.prefs.RadioEnginePreference,
+    private val radioEngines: com.stash.core.data.radio.RadioEngines,
+    private val radioStartPreference: com.stash.core.data.prefs.RadioStartPreference,
+    private val radioDepthPreference: com.stash.core.data.prefs.RadioDepthPreference,
     private val headphonePreference: com.stash.core.data.prefs.HeadphonePreference,
     private val databaseBackupManager: DatabaseBackupManager,
     private val listenBrainzPreference: com.stash.core.data.listenbrainz.ListenBrainzPreference,
@@ -443,6 +460,43 @@ class SettingsViewModel @Inject constructor(
             true,
         )
 
+    /** Which engine builds stations: Stash's Last.fm graph, or YouTube Music. Stash by default. */
+    val radioEngine: kotlinx.coroutines.flow.StateFlow<com.stash.core.data.radio.RadioEngineId> =
+        radioEnginePreference.engine.stateIn(
+            viewModelScope,
+            kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+            com.stash.core.data.prefs.RadioEnginePreferencesManager.DEFAULT,
+        )
+
+    /**
+     * The engines this build actually has, and whether each can serve right now — the picker
+     * shows only these, so a build without the YouTube Music module can't offer it, and an
+     * install with no account is told to connect one rather than being handed a choice that
+     * silently does nothing.
+     *
+     * Re-read whenever the choice changes, since that is when a listener has just come back
+     * from connecting (or disconnecting) an account, and it is the only signal this screen
+     * gets.
+     */
+    val radioEngineOptions: kotlinx.coroutines.flow.StateFlow<List<RadioEngineOption>> =
+        radioEnginePreference.engine
+            .map { chosen ->
+                radioEngines.all().map { engine ->
+                    // The engine in use is always selectable: a choice that became unavailable
+                    // must still be switchable away from.
+                    RadioEngineOption(
+                        id = engine.id,
+                        available = engine.id == chosen || engine.available(),
+                    )
+                }
+            }
+            .catch { emit(emptyList()) }
+            .stateIn(
+                viewModelScope,
+                kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+                radioEngines.all().map { RadioEngineOption(it.id, available = true) },
+            )
+
     val headphoneResumeOnReconnect: kotlinx.coroutines.flow.StateFlow<Boolean> =
         headphonePreference.resumeOnReconnect.stateIn(
             viewModelScope,
@@ -456,6 +510,34 @@ class SettingsViewModel @Inject constructor(
 
     fun onAutoplayRadioToggle(enabled: Boolean) {
         viewModelScope.launch { autoplayRadioPreference.setEnabled(enabled) }
+    }
+
+    fun onRadioEngineChange(engine: com.stash.core.data.radio.RadioEngineId) {
+        viewModelScope.launch { radioEnginePreference.setEngine(engine) }
+    }
+
+    /** "Start radio right away": a radio button starts the station from the saved engine and reach, no sheet. Off by default. */
+    val radioStartAtOnce: kotlinx.coroutines.flow.StateFlow<Boolean> =
+        radioStartPreference.atOnce.stateIn(
+            viewModelScope,
+            kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+            false,
+        )
+
+    fun onRadioStartAtOnceToggle(enabled: Boolean) {
+        viewModelScope.launch { radioStartPreference.setAtOnce(enabled) }
+    }
+
+    /** How far a Stash station reaches: the same saved choice as the Start a radio sheet's Close / Mixed / Far out. */
+    val radioReach: kotlinx.coroutines.flow.StateFlow<com.stash.core.data.radio.v2.RadioDepth> =
+        radioDepthPreference.depths.stateIn(
+            viewModelScope,
+            kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+            com.stash.core.data.radio.v2.RadioDepth.DEFAULT,
+        )
+
+    fun onRadioReachChange(reach: com.stash.core.data.radio.v2.RadioDepth) {
+        viewModelScope.launch { radioDepthPreference.setDepth(reach) }
     }
 
     val crossfadeEnabled: kotlinx.coroutines.flow.StateFlow<Boolean> =

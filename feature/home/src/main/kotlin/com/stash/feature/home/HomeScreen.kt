@@ -111,6 +111,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.layout.aspectRatio
 import com.stash.core.ui.ambient.LocalAlbumChrome
 import com.stash.core.ui.ambient.LocalThemeAccent
+import com.stash.core.ui.ambient.PaletteKind
 import com.stash.core.ui.ambient.albumGlow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -181,6 +182,8 @@ fun HomeScreen(
     onNavigateToArtist: (id: String, name: String) -> Unit = { _, _ -> },
     onSeeAllPlaylists: (String) -> Unit = {},
     onNavigateToMixBuilder: (Long?) -> Unit = {},
+    /** Opens playlists from Opus: a saved one by its playlist id, or null for a new one. */
+    onOpenOpus: (Long?) -> Unit = {},
     // Task 7 wires the actual mix-browse destination; today a no-op from the host.
     onSeeAllMixes: (MixRail) -> Unit = {},
     onReportIssue: () -> Unit = {},
@@ -213,6 +216,9 @@ fun HomeScreen(
         onNavigateToPlaylist(id)
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Home's content is in once its first state arrives: that is what the launch reports as fully drawn (TTFD, read by
+    // Android's startup stats and the startup benchmark). Only a launch's first report counts.
+    androidx.activity.compose.ReportDrawnWhen { !uiState.isLoading }
     val heroMinimized by viewModel.heroMinimized.collectAsStateWithLifecycle()
     // Home's own streaming shelves (New from your artists, Because you like): built once a day, empty in Offline mode.
     val shelves by shelvesViewModel.state.collectAsStateWithLifecycle()
@@ -294,6 +300,8 @@ fun HomeScreen(
             // chrome — maximum runway for the scrolling messages.
             SupporterTicker(
                 supporters = pillSupporters,
+                remoteAnnouncements = tipJar.announcements,
+                remoteEvery = tipJar.every,
                 // Above the wordmark (owner, 2026-10-22): the title row's own padding spaces it.
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -327,7 +335,7 @@ fun HomeScreen(
                 )
                 Spacer(modifier = Modifier.weight(1f))
 
-                // Streaming-mode quick-access chip. Tap → opens the
+                // Streaming-mode control (a quiet globe online, a disc and "Offline" offline). Tap → opens the
                 // StreamingModeSheet for the picker. Gated on
                 // STREAMING_ENGINE_ENABLED inside the composable so it
                 // renders nothing when the flag is off.
@@ -335,8 +343,6 @@ fun HomeScreen(
                     streamingEnabled = streamingEnabled,
                     onClick = { showStreamingSheet = true },
                 )
-
-                Spacer(modifier = Modifier.width(8.dp))
 
                 val socialUriHandler = LocalUriHandler.current
                 androidx.compose.material3.IconButton(
@@ -531,6 +537,8 @@ fun HomeScreen(
                     )
                 }
             }
+            // Playlists saved from Opus sit with the listener's own playlists, just above them (under Daily Discover by default).
+            if (section == HomeSection.YOUR_PLAYLISTS) item(key = "section_opus") { OpusRail(onNew = { onOpenOpus(null) }, onOpen = { onOpenOpus(it) }) }
             when (section) {
                 // ── Discover hero pager (Daily Discover + your Stash mixes) ──
                 // A mix created from the hero's ＋ ring lands right here as an
@@ -1273,6 +1281,8 @@ private val TickerSpeedPerSec = 31.dp * 1.15f * 1.1f
 @Composable
 private fun SupporterTicker(
     supporters: List<Supporter>,
+    remoteAnnouncements: List<com.stash.core.data.tipjar.TickerAnnouncement>?,
+    remoteEvery: Int?,
     modifier: Modifier = Modifier,
 ) {
     if (supporters.isEmpty()) return
@@ -1281,20 +1291,39 @@ private fun SupporterTicker(
 
     val ink = MaterialTheme.colorScheme.onSurface
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    // The station's lines wear the song's mood colour (owner, 2026-12-14): the theme's primary, the
+    // song's text ink already held at 4.5:1 on the theme's surfaces, which changes once per album. Not
+    // the crossfading chrome ink: the tape is one styled string and would be rebuilt every frame of
+    // the fade. Nothing playing, Album colours on Neutral (both give the brand palette) or a cover
+    // with no colour (a near-white grey there, louder than today): the muted colour, as before.
+    val accent = LocalThemeAccent.current
+    val announcementInk = if (accent.followsSong && accent.palette.kind == PaletteKind.COVER) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        dim
+    }
 
-    // Supporters woven with station announcements (mission line, dev and
-    // contributor calls) so the wire carries variety, not just gratitude.
+    // Supporters woven with station announcements (mission line, a nudge
+    // to buy music from artists) so the wire carries variety, not just gratitude.
     // Separator: a dimmed interpunct — no color pop, so the
     // strip stays quiet inside the app's palette.
-    val announcements = listOf(
+    // Announcements come from the tip jar Worker (changed without an update); the built-in lines
+    // are the fallback while it has sent none (old Worker, nothing fetched yet).
+    val builtIn = listOf(
         stringResource(R.string.home_ticker_announcement_1),
         stringResource(R.string.home_ticker_announcement_2),
-        stringResource(R.string.home_ticker_announcement_3),
     )
-    val line = remember(supporters, ink, dim, announcements) {
+    val line = remember(supporters, ink, dim, announcementInk, builtIn, remoteAnnouncements, remoteEvery) {
+        val lines = resolveTickerLines(
+            remote = remoteAnnouncements,
+            remoteEvery = remoteEvery,
+            builtIn = builtIn,
+            today = java.time.LocalDate.now().toString(),
+        )
         val segments = buildTickerSegments(
             shoutouts = supporters.map { TickerSegment.Shoutout(it.name, it.amount, it.message) },
-            announcements = announcements,
+            announcements = lines.texts,
+            every = lines.every,
         )
         buildAnnotatedString {
             segments.forEach { seg ->
@@ -1310,9 +1339,9 @@ private fun SupporterTicker(
                         }
                     }
                     is TickerSegment.Announcement -> {
-                        // Station voice: quiet by design — muted ink, regular
-                        // weight (names are bold, quotes italic; this murmurs).
-                        withStyle(SpanStyle(color = dim)) {
+                        // Station voice: regular weight (names are bold, quotes
+                        // italic), in the song's mood colour (see announcementInk).
+                        withStyle(SpanStyle(color = announcementInk)) {
                             append(seg.text)
                         }
                     }
@@ -1340,7 +1369,10 @@ private fun SupporterTicker(
     LaunchedEffect(tapeActive) {
         if (!tapeActive) return@LaunchedEffect
         while (true) {
+            // A step on a frame, then the loop sleeps until just before the next one is due
+            // (TAPE_STEP_WAIT_MS): about 30 steps a second, not one every frame.
             withFrameMillis { nowMs = System.currentTimeMillis() }
+            kotlinx.coroutines.delay(TAPE_STEP_WAIT_MS)
         }
     }
     val velocityPxPerSec = with(LocalDensity.current) { TickerSpeedPerSec.toPx() }

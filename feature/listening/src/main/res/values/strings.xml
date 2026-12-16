@@ -4,6 +4,24 @@
     <string name="listening_title">Your listening</string>
     <string name="listening_open">Open Your listening</string>
 
+    <!-- The rail under the title: the albums, playlists and songs heard last, in one row. The line under an album's name: "Album · Billie Eilish". -->
+    <string name="listening_recent_album">Album · %1$s</string>
+    <!-- The line under a playlist's name (a mix's, Liked Songs' too): "Playlist · 111 songs". -->
+    <plurals name="listening_recent_playlist">
+        <item quantity="one">Playlist · %d song</item>
+        <item quantity="other">Playlist · %d songs</item>
+    </plurals>
+    <!-- The line under a playlist only streamed from its page (not in the library), with its maker: "Playlist · YouTube Music". -->
+    <string name="listening_recent_stream_playlist">Playlist · %1$s</string>
+    <!-- The same, when its page names no maker. -->
+    <string name="listening_recent_stream_playlist_plain">Playlist</string>
+    <!-- The line under a song's title: "Song · Billie Eilish". -->
+    <string name="listening_recent_song">Song · %1$s</string>
+    <!-- The card of the Liked list (every service's likes together), as Home and Library name it. -->
+    <string name="listening_recent_liked">Liked Songs</string>
+    <!-- On the cover of the card that plays now. -->
+    <string name="listening_recent_playing">Playing</string>
+
     <!-- The week card: "Last 7 days", the time, then plays / songs / streak as a number over its word. -->
     <string name="listening_week_eyebrow">Last 7 days</string>
     <!-- Before an estimated time: "about 4 h 12 min". -->
@@ -57,4 +75,15 @@
     <string name="listening_history_last_played">Last played %1$s</string>
     <!-- TalkBack: "History, 22 plays today." -->
     <string name="listening_door_history_spoken">History, %1$s.</string>
+
+    <!-- The Recap card (Home's Your listening, the Stats page): the story of a month or a year. %1$s is the month ("October") or the year ("2026"). -->
+    <string name="recap_door_title">Your %1$s</string>
+    <!-- The same while the month or the year is still running. -->
+    <string name="recap_door_title_so_far">Your %1$s so far</string>
+    <!-- Small word above the card's title. -->
+    <string name="recap_door_eyebrow">Recap</string>
+    <!-- Small line above the card's title on the Stats page. -->
+    <string name="recap_door_eyebrow_watch">Watch your recap</string>
+    <!-- What a screen reader says for the Recap card. %1$s is its title ("Your October"), %2$s its line ("11 h · #1 Garden"). -->
+    <string name="recap_door_cd">%1$s, %2$s. Opens your recap.</string>
 </resources>

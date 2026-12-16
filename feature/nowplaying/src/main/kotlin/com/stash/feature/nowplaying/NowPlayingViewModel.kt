@@ -14,7 +14,6 @@ import com.stash.core.data.repository.DownloadRequestResult
 import com.stash.core.data.repository.MusicRepository
 import com.stash.core.media.PlayerRepository
 import com.stash.core.media.SleepTimerController
-import com.stash.core.model.AlbumNavTarget
 import com.stash.core.model.RadioStartResult
 import com.stash.core.model.UpgradeResult
 import com.stash.core.model.isFlac
@@ -30,6 +29,7 @@ import com.stash.data.lyrics.LyricsRepository
 import com.stash.data.lyrics.sidecar.LyricsSidecarWriter
 import com.stash.data.lyrics.source.LyricsQuery
 import com.stash.data.lyrics.source.SpotifyTrackId
+import com.stash.data.lyrics.source.SpicyLyricsSource
 import com.stash.feature.nowplaying.ui.LyricsOutputOffset
 import com.stash.feature.nowplaying.ui.LyricsViewState
 import com.stash.feature.nowplaying.ui.backCoverRequest
@@ -127,6 +127,9 @@ class NowPlayingViewModel @Inject constructor(
     // While this phone is the remote for Stash on a linked computer, Now Playing shows what the computer plays. Tests
     // leave it null (never a computer).
     private val computer: com.stash.core.media.computer.ComputerRemote? = null,
+    // "Start radio right away" (Settings > Playback): the ⋮ menu then offers Radio options. Tests leave it off.
+    private val radioStartPreference: com.stash.core.data.prefs.RadioStartPreference =
+        com.stash.core.data.prefs.RadioStartPreference.Off,
 ) : ViewModel() {
 
     /** What Now Playing shows: the attached computer's state while there is one, else this phone's player's. */
@@ -261,6 +264,11 @@ class NowPlayingViewModel @Inject constructor(
         viewModelScope.launch { nowPlayingPreference.togglePin(action) }
     }
 
+    /** The button beside the title, chosen in the ⋮ menu's editor; the same pref as Settings > Appearance. */
+    fun onTitleButtonChanged(button: com.stash.core.data.prefs.TitleButton) {
+        viewModelScope.launch { nowPlayingPreference.setTitleButton(button) }
+    }
+
     /** Back to Radio · ⋮ · Queue. */
     fun onResetPins() {
         viewModelScope.launch { nowPlayingPreference.resetPinnedActions() }
@@ -285,71 +293,6 @@ class NowPlayingViewModel @Inject constructor(
      * v0.9.27: holds optimistic heart-toggle states to prevent flickering.
      */
     private val optimisticLikeState = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
-
-    // ------------------------------------------------------------------
-    // Tap-to-album — resolve the playing track's album and navigate to it
-    // ------------------------------------------------------------------
-
-    /**
-     * One-shot navigation targets emitted when the user taps "View Album".
-     * Mirrors [_artistNavEvents]/[artistNavEvents] exactly — same buffer
-     * reasoning (a config-change re-subscribe landing right after emit
-     * shouldn't drop the event).
-     */
-    private val _albumNavEvents = MutableSharedFlow<AlbumNavTarget>(extraBufferCapacity = 1)
-    val albumNavEvents: SharedFlow<AlbumNavTarget> = _albumNavEvents.asSharedFlow()
-
-    /**
-     * True while an album resolve is in flight. Mirrors [_resolvingArtist] —
-     * the screen can swap the "View Album" row's icon for a spinner and/or
-     * use this as a double-tap guard.
-     */
-    private val _resolvingAlbum = MutableStateFlow(false)
-    val resolvingAlbum: StateFlow<Boolean> = _resolvingAlbum.asStateFlow()
-
-    /**
-     * "View Album" tap. Resolves the playing track's album NAME (scoped to
-     * its artist, to disambiguate same-named albums) to a YT browseId and
-     * emits an [AlbumNavTarget]. No-op when nothing is playing, the track
-     * has no album tag, or a resolve is already in flight. Resolve
-     * miss/failure -> snackbar, no nav. This intentionally does NOT route
-     * through the local Albums library tab — it opens the real remote
-     * album page, same as [onTrackInfoTapped] opens the real artist page.
-     */
-    fun onViewAlbumTapped() {
-        val track = _uiState.value.currentTrack ?: return
-        if (_resolvingAlbum.value) return
-        val albumName = track.album
-        if (albumName.isBlank()) {
-            _userMessages.tryEmit("This track has no album info")
-            return
-        }
-        val artistName = track.albumArtist.ifBlank { track.artist }
-        _resolvingAlbum.value = true
-        viewModelScope.launch {
-            try {
-                val album = ytMusicApiClient.resolveAlbum(albumName, artistName)
-                if (album != null) {
-                    _albumNavEvents.emit(
-                        AlbumNavTarget(
-                            albumId = album.id,
-                            name = album.title,
-                            artUrl = album.thumbnailUrl,
-                            artistName = artistName,
-                        ),
-                    )
-                } else {
-                    _userMessages.emit("Couldn't find this album")
-                }
-            } catch (t: CancellationException) {
-                throw t
-            } catch (t: Throwable) {
-                _userMessages.emit("Couldn't find this album")
-            } finally {
-                _resolvingAlbum.value = false
-            }
-        }
-    }
 
     // ------------------------------------------------------------------
     // Tap-to-artist — resolve the playing artist and navigate to profile
@@ -412,6 +355,42 @@ class NowPlayingViewModel @Inject constructor(
     /** True from radio tap until the station build returns (success or not). */
     private val _radioTuning = MutableStateFlow(false)
     val radioTuning: StateFlow<Boolean> = _radioTuning.asStateFlow()
+
+    /**
+     * A station a radio button started at once is being built ("Start radio right away",
+     * [PlayerRepository.radioStarting]): the radar sweep turns for it as for [radioTuning].
+     */
+    val radioStarting: StateFlow<Boolean> get() = playerRepository.radioStarting
+
+    /** "Start radio right away" is on: the radio button skips the sheet, so the ⋮ menu offers Radio options. */
+    val radioStartsAtOnce: StateFlow<Boolean> = radioStartPreference.atOnce
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), false)
+
+    /**
+     * The radio button: opens the Start a radio sheet on the playing song, or with "Start radio right away" on starts
+     * the station at once ([PlayerRepository.requestRadio]). Because the seed is the song that is playing, the station
+     * carries on from where the song is.
+     */
+    fun openRadioSheet() {
+        val pick = playingRadioPick() ?: return
+        playerRepository.requestRadio(pick, keepCurrent = true)
+    }
+
+    /** Radio options (the radio button's long press, the ⋮ menu's row): the Start a radio sheet on the playing song, always. */
+    fun openRadioOptions() {
+        val pick = playingRadioPick() ?: return
+        playerRepository.openRadioSheet(pick, keepCurrent = true)
+    }
+
+    private fun playingRadioPick(): com.stash.core.media.radio.RadioPick.Song? {
+        val track = _uiState.value.currentTrack ?: return null
+        return com.stash.core.media.radio.RadioPick.Song(
+            title = track.title,
+            artist = track.artist,
+            ytVideoId = track.youtubeId,
+            artUrl = track.albumArtPath ?: track.albumArtUrl,
+        )
+    }
 
     /** Start a song radio seeded from the currently-playing track. Streaming-only;
      *  each [RadioStartResult] failure surfaces its own hint, not a dead tap. */
@@ -491,7 +470,19 @@ class NowPlayingViewModel @Inject constructor(
         _resolvingArtist.value = true
         viewModelScope.launch {
             try {
-                val artist = ytMusicApiClient.resolveArtist(name)
+                // The song's own artist first (two artists can share a name), then a search by the name.
+                // A streamed song found for a mix has no video id kept: it is looked up the way playback does.
+                val ofSong = run {
+                    try {
+                        val id = track.youtubeId ?: ytMusicApiClient.searchCanonicalVideoId(name, track.title)
+                        id?.let { ytMusicApiClient.resolveArtistOfSong(it, name) }
+                    } catch (c: CancellationException) {
+                        throw c
+                    } catch (t: Throwable) {
+                        null
+                    }
+                }
+                val artist = ofSong ?: ytMusicApiClient.resolveArtist(name)
                 if (artist != null) {
                     _artistNavEvents.emit(
                         ArtistNavTarget(
@@ -1305,13 +1296,11 @@ class NowPlayingViewModel @Inject constructor(
 
     /** Start a song radio seeded from [track] (a queue row, not the current track). */
     fun startRadioForTrack(track: Track) {
-        viewModelScope.launch {
-            val result = playerRepository.startRadio(
-                com.stash.core.data.radio.RadioSeed.Song(
-                    title = track.title, artist = track.artist, ytVideoId = track.youtubeId,
-                ),
+        run {
+            // The Start a radio sheet opens on the row's song; the station starts from there.
+            playerRepository.requestRadio(
+                com.stash.core.media.radio.RadioPick.Song(track.title, track.artist, track.youtubeId, track.albumArtPath ?: track.albumArtUrl),
             )
-            radioFailureMessage(result)?.let { _userMessages.tryEmit(it) }
         }
     }
 
@@ -1560,6 +1549,11 @@ class NowPlayingViewModel @Inject constructor(
                 val message = try {
                     val lyrics = lyricsRepository.get(track.id)
                     when {
+                        lyrics?.source == SpicyLyricsSource.SOURCE_ID -> {
+                            val from = lyricsRepository.writeSidecarFromOtherSources(track.id, interactive = true)
+                            if (from != null) "Saved $from lyrics with the song file"
+                            else "No other lyrics source has this song, so there's nothing to save as a file"
+                        }
                         lyrics != null && !(lyrics.syncedLrc.isNullOrBlank() && lyrics.plainText.isNullOrBlank()) -> {
                             // Explicit save always writes .lrc. The writer hops to Dispatchers.IO itself.
                             lyricsSidecarWriter.writeLrcSidecar(track.id, lyrics)
@@ -1822,8 +1816,11 @@ internal fun overlayDisplayTrack(
     // non-default codec.
     val hasRealFormat = streamFormat.streamOrigin != null ||
         (streamFormat.fileFormat.isNotBlank() && streamFormat.fileFormat != "opus")
+    // What the song shows while it plays (the catalog's own title and cover for the audio being heard) is known
+    // to the player alone, never to Room: carried over for the same song, streamed or a downloaded file.
+    val shown = if (idMatches) baseTrack.copy(playingAs = streamFormat.playingAs) else baseTrack
     return if (cameFromStreamResolver && idMatches && hasRealFormat) {
-        baseTrack.copy(
+        shown.copy(
             fileFormat = streamFormat.fileFormat,
             bitsPerSample = streamFormat.bitsPerSample ?: baseTrack.bitsPerSample,
             sampleRateHz = streamFormat.sampleRateHz ?: baseTrack.sampleRateHz,
@@ -1832,7 +1829,7 @@ internal fun overlayDisplayTrack(
             // Room), so always overlay from the active item when streaming.
             streamOrigin = streamFormat.streamOrigin,
         )
-    } else baseTrack
+    } else shown
 }
 
 /**

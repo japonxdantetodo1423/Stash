@@ -87,7 +87,7 @@ class LibraryViewModelLikedOrderTest {
         val vm = buildVm()
         vm.likedTracks.first { it.size == 4 }
 
-        vm.setSortOrder(SortOrder.ALPHABETICAL)
+        vm.setSortOrder(LibraryTab.LIKED, SortOrder.ALPHABETICAL)
 
         val titles = vm.likedTracks.first { it.first().title == "Apple" }.map { it.title }
         assertThat(titles).containsExactly("Apple", "Mango", "Plum", "Zebra").inOrder()
@@ -100,7 +100,7 @@ class LibraryViewModelLikedOrderTest {
             on { getAllPlaylists() } doReturn flowOf(emptyList())
             on { getAllArtists() } doReturn flowOf(emptyList())
             on { getLibraryAlbums() } doReturn flowOf(emptyList())
-            on { getUserCreatedPlaylists() } doReturn flowOf(emptyList())
+            on { getPickablePlaylists() } doReturn flowOf(emptyList())
             on { getRecentlyAdded(any()) } doReturn flowOf(emptyList())
             on { getPlaylistsByType(eq(PlaylistType.STASH_LIKED)) } doReturn flowOf(listOf(stashLiked))
             on { getPlaylistsByType(eq(PlaylistType.LIKED_SONGS)) } doReturn flowOf(listOf(spotifyLiked))
@@ -121,7 +121,6 @@ class LibraryViewModelLikedOrderTest {
             localImportCoordinator = mock { on { state } doReturn MutableStateFlow<LocalImportState>(LocalImportState.Idle) },
             streamingPreference = mock { on { enabled } doReturn flowOf(false) },
             flacUpgradeEnqueuer = mock(),
-            ytMusicApiClient = mock(),
             libraryPreferencesStore = mock {
                 onBlocking { getSortOrder() } doReturn SortOrder.RECENT
                 onBlocking { getSourceFilter() } doReturn SourceFilter.ALL

@@ -4,6 +4,8 @@ import com.stash.core.data.weblink.handoff.HandoffWire
 import com.stash.core.data.weblink.handoff.WireSong
 import com.stash.core.data.weblink.merge.FirstMerge
 import com.stash.core.data.weblink.merge.Follow
+import com.stash.core.data.weblink.merge.LikeOrigins
+import com.stash.core.data.weblink.merge.LikeState
 import com.stash.core.model.weblink.Hlc
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -89,7 +91,8 @@ data class MirrorConfig(
 
 /** One op of a `stash-mirror-ops` batch (sync-v1 §5.3). */
 sealed interface MirrorOp {
-    data class Like(val s: WireSong, val on: Boolean, val at: Hlc) : MirrorOp
+    /** [likedOn]: where the like was made (sync-v1 §7.1), only on `on = true`; null unknown. */
+    data class Like(val s: WireSong, override val on: Boolean, override val at: Hlc, override val likedOn: List<String>? = null) : MirrorOp, LikeState
     data class Play(val s: WireSong, val playedAt: Long) : MirrorOp
     data class ClearPlays(val before: Long, val at: Hlc, val all: Boolean = false) : MirrorOp
 
@@ -107,12 +110,16 @@ sealed interface MirrorOp {
     /** The writer joined [kind] (turned on at [since]) and everything it holds of it is in this batch or an earlier one. */
     data class Joined(val kind: Kind, val since: Long) : MirrorOp
 
+    /** The cover of mirrored playlist [id] set ([cover]) or removed (null), last writer wins on [at] (sync-v1 §12.2). */
+    data class PlCover(val id: String, val at: Hlc, val cover: CoverRef?) : MirrorOp
+
     /** The op's stamp, for the ops that carry one. */
     val stamp: Hlc?
         get() = when (this) {
             is Like -> at
             is ClearPlays -> at
             is Pl -> at
+            is PlCover -> at
             else -> null
         }
 }
@@ -127,8 +134,13 @@ data class MirrorState(
     val playsClearedBefore: Long = 0,
     val playlists: List<StatePl> = emptyList(),
     val joined: List<JoinMark> = emptyList(),
+    /**
+     * Every playlist's cover record (sync-v1 §12.3), removals too. Null: a snapshot written by a device that predates covers,
+     * which says nothing about them (never "no covers"); a writer that knows covers always writes the list, empty or not.
+     */
+    val covers: List<CoverIn>? = null,
 ) {
-    data class StateLike(val s: WireSong, val on: Boolean, val at: Hlc)
+    data class StateLike(val s: WireSong, override val on: Boolean, override val at: Hlc, override val likedOn: List<String>? = null) : LikeState
     data class StatePlay(val s: WireSong, val playedAt: Long, val device: String)
     data class StatePl(val id: String, val name: String, val items: List<WireSong>?, val follow: Follow?, val ro: Boolean, val at: Hlc, val hash: String)
 }
@@ -154,6 +166,12 @@ object MirrorWire {
     private val PL_HASH = Regex("^h_[A-Za-z0-9_-]{22}$")
     private val DEVICE_ID = Regex("^[A-Za-z0-9_-]{8,64}$")
     private val FOLLOW_ID = Regex("^[A-Za-z0-9_-]{4,64}$")
+
+    /** A cover id (sync-v1 §12.1), exactly: `c_` + 16 bytes in strict base64url (22 characters, the last one's unused bits zero). */
+    val COVER_ID = Regex("^c_[A-Za-z0-9_-]{21}[AQgw]$")
+
+    /** 32 bytes in strict base64url: 43 characters, the last one's unused bits zero. */
+    private val B32 = Regex("^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$")
 
     /** JavaScript's `\s+` (it matches U+FEFF and not U+0085), for the names' `replace(/\s+/g, ' ')`. */
     private val JS_SPACES = Regex("[\\t\\n\\u000B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]+")
@@ -202,6 +220,29 @@ object MirrorWire {
         val s = (e as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
         return FirstMerge.cutUnits(s.replace(JS_SPACES, " ").trim(), FirstMerge.MAX_PLAYLIST_NAME).ifEmpty { null }
     }
+
+    /** A cover as the wire has it (sync-v1 §12.2): every field there and well formed, else null (the op or record is skipped). */
+    private fun coverOf(e: JsonElement?): CoverRef? {
+        val o = e as? JsonObject ?: return null
+        val cid = o.str("cid")?.takeIf(COVER_ID::matches) ?: return null
+        val k = o.str("k")?.takeIf(B32::matches) ?: return null
+        val sha = o.str("sha")?.takeIf(B32::matches) ?: return null
+        val w = o.nat("w")?.takeIf { it in 1..65_535 } ?: return null
+        val h = o.nat("h")?.takeIf { it in 1..65_535 } ?: return null
+        return CoverRef(cid, k, sha, w.toInt(), h.toInt())
+    }
+
+    /** A `plCover` op or a snapshot's record: `cover` must be there, null or a well-formed cover. */
+    private fun coverRecOf(o: JsonObject): CoverIn? {
+        val id = o.str("id")?.takeIf(MIRROR_ID::matches) ?: return null
+        val at = readHlc(o["at"]) ?: return null
+        val c = o["cover"] ?: return null
+        if (c is JsonNull) return CoverIn(id, at, null)
+        return coverOf(c)?.let { CoverIn(id, at, it) }
+    }
+
+    private fun coverJson(c: CoverRef?): JsonElement =
+        if (c == null) JsonNull else buildJsonObject { put("cid", c.cid); put("k", c.k); put("sha", c.sha); put("w", c.w); put("h", c.h) }
 
     private fun followOf(e: JsonElement?): Follow? {
         val o = e as? JsonObject ?: return null
@@ -274,6 +315,10 @@ object MirrorWire {
 
     // ---------------------------------------------------------------------------------------- ops
 
+    /** `likedOn` as written (sync-v1 §7.1 rule 3): only on a like, only when known (an empty list included), in order. */
+    private fun likedOnJson(on: Boolean, likedOn: List<String>?): JsonArray? =
+        likedOn?.takeIf { on }?.let { o -> buildJsonArray { LikeOrigins.originsIn(o).forEach { add(it) } } }
+
     private fun readOp(e: JsonElement): MirrorOp? {
         val o = e as? JsonObject ?: return null
         return when (o.str("t")) {
@@ -281,7 +326,7 @@ object MirrorWire {
                 val s = HandoffWire.readSong(o["s"]) ?: return null
                 val at = readHlc(o["at"]) ?: return null
                 val on = o.bool("on") ?: return null
-                MirrorOp.Like(s, on, at)
+                MirrorOp.Like(s, on, at, if (on) LikeOrigins.read(o["likedOn"]) else null)
             }
             "play" -> {
                 val s = HandoffWire.readSong(o["s"]) ?: return null
@@ -316,6 +361,7 @@ object MirrorWire {
                 val since = o.nat("since") ?: return null
                 MirrorOp.Joined(kind, since)
             }
+            "plCover" -> coverRecOf(o)?.let { MirrorOp.PlCover(it.id, it.at, it.cover) }
             else -> null // an op this app doesn't know: skipped (sync-v1 §5.3)
         }
     }
@@ -335,6 +381,7 @@ object MirrorWire {
                 put("s", HandoffWire.songJson(o.s))
                 put("on", o.on)
                 put("at", hlcJson(o.at))
+                likedOnJson(o.on, o.likedOn)?.let { put("likedOn", it) }
             }
             is MirrorOp.Play -> {
                 put("t", "play")
@@ -361,6 +408,12 @@ object MirrorWire {
                 put("t", "joined")
                 put("kind", o.kind.wire)
                 put("since", o.since)
+            }
+            is MirrorOp.PlCover -> {
+                put("t", "plCover")
+                put("id", o.id)
+                put("at", hlcJson(o.at))
+                put("cover", coverJson(o.cover))
             }
         }
     }
@@ -389,7 +442,7 @@ object MirrorWire {
             val s = HandoffWire.readSong(o["s"]) ?: return@mapNotNull null
             val at = readHlc(o["at"]) ?: return@mapNotNull null
             val on = o.bool("on") ?: return@mapNotNull null
-            MirrorState.StateLike(s, on, at)
+            MirrorState.StateLike(s, on, at, if (on) LikeOrigins.read(o["likedOn"]) else null)
         }
         val plays = (d["plays"] as? JsonArray).orEmpty().mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null
@@ -412,7 +465,18 @@ object MirrorWire {
             @Suppress("UNCHECKED_CAST")
             MirrorState.StatePl(id, name ?: "", items as List<WireSong>?, followOf(o["follow"]), o.isTrue("ro"), at, hash)
         }
-        return MirrorState(upto, likes, plays, d.nat("playsClearedBefore") ?: 0, playlists, joined)
+        // Covers (sync-v1 §12.3): one record per id; should a writer repeat one, the greater by §12.4's order stands. A list that
+        // isn't an array reads as no key.
+        val covers = (d["covers"] as? JsonArray)?.let { list ->
+            val by = LinkedHashMap<String, CoverIn>()
+            for (e in list) {
+                val r = (e as? JsonObject)?.let(::coverRecOf) ?: continue
+                val cur = by[r.id]
+                if (cur == null || MirrorCovers.compareCover(r.at, r.cover, cur.at, cur.cover) > 0) by[r.id] = r
+            }
+            by.values.toList()
+        }
+        return MirrorState(upto, likes, plays, d.nat("playsClearedBefore") ?: 0, playlists, joined, covers)
     }
 
     fun stateJson(st: MirrorState): String = buildJsonObject {
@@ -420,7 +484,14 @@ object MirrorWire {
         put("v", VERSION)
         put("uptoSeq", st.uptoSeq)
         putJsonArray("likes") {
-            st.likes.forEach { l -> addJsonObject { put("s", HandoffWire.songJson(l.s)); put("on", l.on); put("at", hlcJson(l.at)) } }
+            st.likes.forEach { l ->
+                addJsonObject {
+                    put("s", HandoffWire.songJson(l.s))
+                    put("on", l.on)
+                    put("at", hlcJson(l.at))
+                    likedOnJson(l.on, l.likedOn)?.let { put("likedOn", it) }
+                }
+            }
         }
         putJsonArray("plays") {
             st.plays.forEach { p -> addJsonObject { put("s", HandoffWire.songJson(p.s)); put("playedAt", p.playedAt); put("device", p.device) } }
@@ -441,6 +512,11 @@ object MirrorWire {
         }
         putJsonArray("joined") {
             st.joined.forEach { j -> addJsonObject { put("kind", j.kind.wire); put("since", j.since); put("device", j.device) } }
+        }
+        st.covers?.let { list ->
+            putJsonArray("covers") {
+                list.forEach { x -> addJsonObject { put("id", x.id); put("at", hlcJson(x.at)); put("cover", coverJson(x.cover)) } }
+            }
         }
     }.toString()
 }

@@ -40,12 +40,13 @@ class MixGeneratorExcludeIdsTest {
             discoveryQueueDao,
             blocklistGuard,
             trackSkipEventDao,
+            com.stash.core.data.mix.streamSwitch(),
         )
     }
 
     @Test fun `excludeIds removes matching tracks from the pool before scoring`() = runTest {
         val tracks = (1L..5L).map { stubTrack(it) }
-        coEvery { trackDao.getAllDownloaded() } returns tracks
+        trackDao.stubLibrary(tracks)
         coEvery { listeningEventDao.getPlayCountsSinceWithLatest(any()) } returns emptyList()
         coEvery { listeningEventDao.getTrackIdsPlayedSince(any()) } returns emptyList()
         coEvery { trackTagDao.getByTracks(any()) } returns emptyList()
@@ -63,7 +64,7 @@ class MixGeneratorExcludeIdsTest {
 
     @Test fun `empty excludeIds preserves the full library pool`() = runTest {
         val tracks = (1L..5L).map { stubTrack(it) }
-        coEvery { trackDao.getAllDownloaded() } returns tracks
+        trackDao.stubLibrary(tracks)
         coEvery { listeningEventDao.getPlayCountsSinceWithLatest(any()) } returns emptyList()
         coEvery { listeningEventDao.getTrackIdsPlayedSince(any()) } returns emptyList()
         coEvery { trackTagDao.getByTracks(any()) } returns emptyList()

@@ -47,6 +47,7 @@ class MixGeneratorDeterminismTest {
             discoveryQueueDao,
             blocklistGuard,
             trackSkipEventDao,
+            com.stash.core.data.mix.streamSwitch(),
         )
         coEvery { listeningEventDao.getPlayCountsSinceWithLatest(any()) } returns emptyList()
         coEvery { listeningEventDao.getTrackIdsPlayedSince(any()) } returns emptyList()
@@ -57,7 +58,7 @@ class MixGeneratorDeterminismTest {
         // 50 candidates, all equal affinity, so the only thing that decides
         // the ordering is the score jitter. With an unseeded Random the two
         // calls disagree (the bug); with a per-recipe+day seed they match.
-        coEvery { trackDao.getAllDownloaded() } returns (1L..50L).map { stubTrack(it) }
+        trackDao.stubLibrary((1L..50L).map { stubTrack(it) })
         val recipe = stubRecipe(discoveryRatio = 0.5f, targetLength = 50)
 
         val first = generator.generate(recipe).map { it.id }
