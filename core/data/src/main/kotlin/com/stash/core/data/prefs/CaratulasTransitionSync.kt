@@ -15,6 +15,15 @@ private data class CaratulasTiming(
     val crossfadeMs: Long,
 )
 
+/** The where-switches and the crossfade's timing, bundled so the master rides on top of them. */
+private data class CaratulasWhere(
+    val inApp: Boolean,
+    val widgetsSystem: Boolean,
+    val keepWithout: Boolean,
+    val crossfadeOn: Boolean,
+    val crossfadeMs: Long,
+)
+
 /**
  * Binds the carátulas transitions to the audio crossfade — the single source of truth every
  * surface reads:
@@ -41,15 +50,23 @@ class CaratulasTransitionSync @Inject constructor(
     private val caratulas: CaratulasTransitionPreference,
     private val crossfade: CrossfadePreference,
 ) {
-    private val timing: Flow<CaratulasTiming> = combine(
-        caratulas.masterEnabled,
+    // combine() only has typed overloads up to FIVE flows: the master rides on top of the bundle
+    // the where-switches and the crossfade already form, instead of the vararg array version.
+    private val where: Flow<CaratulasWhere> = combine(
         caratulas.enabledInApp,
         caratulas.enabledWidgetsSystem,
         caratulas.keepWithoutCrossfade,
         crossfade.enabled,
         crossfade.durationMs,
-    ) { master, inApp, widgetsSystem, keepWithout, crossfadeOn, crossfadeMs ->
-        CaratulasTiming(master, inApp, widgetsSystem, keepWithout, crossfadeOn, crossfadeMs)
+    ) { inApp, widgetsSystem, keepWithout, crossfadeOn, crossfadeMs ->
+        CaratulasWhere(inApp, widgetsSystem, keepWithout, crossfadeOn, crossfadeMs)
+    }
+
+    private val timing: Flow<CaratulasTiming> = combine(
+        caratulas.masterEnabled,
+        where,
+    ) { master, w ->
+        CaratulasTiming(master, w.inApp, w.widgetsSystem, w.keepWithout, w.crossfadeOn, w.crossfadeMs)
     }
 
     /** Emits the combined state; the first emission lands as soon as the flows do. */
