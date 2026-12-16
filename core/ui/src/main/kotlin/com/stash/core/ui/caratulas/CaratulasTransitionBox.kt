@@ -1,32 +1,22 @@
 package com.stash.core.ui.caratulas
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
@@ -34,27 +24,47 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.IntOffset
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 /**
- * The one reusable cover-transition component (rama `transiciones`): when [target] changes — the
- * next song's cover — the new content replaces the old over [durationMs] with the selected
- * [transition]'s effect. One global transition for every surface that calls this; there is no
- * per-surface choice.
+ * The one reusable cover-transition component: when [target] changes — the next song's cover —
+ * the new content replaces the old over [durationMs] with the selected [transition]'s effect,
+ * played forward or mirrored by the direction the song change went ([CaratulasDirection]). One
+ * global transition for every surface that calls this; there is no per-surface choice.
  *
- * The duration is always passed in by the caller (already resolved to the animation's own time
- * — two thirds of the crossfade's, or the 2 s default without it — by
- * `com.stash.core.data.prefs.CaratulasTransitionSync`); nothing here stores or fetches it.
- * With [active] false the content swaps at once, without animation — crossfade off with no
- * keep-running option, or the surface's switch off. Everything is Compose animation on the
- * device: no network, nothing remote, no bitmaps leave this box.
+ * The whole hand-over runs on ONE explicit progress `Animatable` — no `AnimatedContent` and its
+ * per-child transition state anywhere — so a rapid burst of skips never
+ * leaves a face half-guessed at its start value: on interruption the current hand-over lands
+ * first, and the next restarts from a clean, flat state.
  *
- * The families route to their renderers: fundidos and desplazamientos ride Compose's
- * [AnimatedContent] enter/exit specs; the 3D rotations drive both faces from one explicit
- * progress; the compuestos draw the arriving cover through animated shapes (tiles, strips,
- * blinds, circles) clipped at the draw level — one content instance, drawn through up to nine
- * windows, never nine composables.
+ * The duration is always passed in by the caller (already resolved to the animation's own time —
+ * two thirds of the crossfade's, or the 2 s default without it — by
+ * `com.stash.core.data.prefs.CaratulasTransitionSync`); nothing here stores or fetches it. With
+ * [active] false the content swaps at once, without animation. Everything is Compose animation on
+ * the device: no network, nothing remote, no bitmaps leave this box.
+ *
+ * Rapid skips are handled before the swap even starts:
+ *  - a *debounce* ([CARATULAS_DEBOUNCE_MS]) holds a burst of song changes for a quiet window,
+ *    so the hand-over plays ONCE — from the cover on screen to the last-chosen song — instead of
+ *    restarting mid-flight on every tap;
+ *  - [CaratulasSwapMemory] keeps a fixed-size, in-memory-only history of the recent covers (and
+ *    the direction their hand-overs ran): nothing accumulates without bound, and nothing touches
+ *    the permanent storage with these frequent changes.
+ *
+ * Direction: [queueIndex] is the caller's queue position of the arriving song when it knows one
+ * (the picker's preview drives its own); every surface inside the app reads
+ * [LocalCaratulasQueueIndex] instead — provided once at the app's root, no threading per caller —
+ * and the box compares it with the last seen one. Without it, the memory infers it — a cover
+ * that returns to a recent place in the history is a backward skip. Neither says anything, and
+ * the forward variant plays.
+ *
+ * The families route to their geometry: fundidos and desplazamientos drive per-face alpha,
+ * scale, translation and blur from the single progress; the 3D rotations swing both faces of one
+ * slab around a shared hinge so the hand-off lands edge-on with no blank frame; the compuestos
+ * draw the arriving cover through animated shapes (tiles, strips, blinds, circles) clipped at
+ * the draw level — one content instance, drawn through up to nine windows, never nine
+ * composables. Every family mirrors its geometry when the song change went backward.
  */
 @Composable
 fun CaratulasTransitionBox(
@@ -63,204 +73,309 @@ fun CaratulasTransitionBox(
     durationMs: Long,
     modifier: Modifier = Modifier,
     active: Boolean = true,
+    queueIndex: Int? = null,
     content: @Composable (Any?) -> Unit,
 ) {
     if (!active || durationMs <= 0L) {
         Box(modifier) { content(target) }
         return
     }
-    when (transition.family) {
-        CaratulasFamily.ROTACION_3D -> Caratulas3dSwap(target, transition, durationMs, modifier, content)
-        CaratulasFamily.COMPUESTOS -> CaratulasCompoundSwap(target, transition, durationMs, modifier, content)
-        else -> CaratulasSimpleSwap(target, transition, durationMs, modifier, content)
-    }
-}
 
-/** Fundidos and desplazamientos: [AnimatedContent] with the family's enter/exit specs. */
-@Composable
-private fun CaratulasSimpleSwap(
-    target: Any?,
-    type: CaratulasTransition,
-    durationMs: Long,
-    modifier: Modifier,
-    content: @Composable (Any?) -> Unit,
-) {
-    val spec = tween<Float>(durationMillis = durationMs.toInt().coerceIn(1, 12_000), easing = FastOutSlowInEasing)
-    val slide = tween<IntOffset>(durationMillis = durationMs.toInt().coerceIn(1, 12_000), easing = FastOutSlowInEasing)
-    AnimatedContent(
-        targetState = target,
-        modifier = modifier,
-        label = "caratulasSwap",
-        transitionSpec = {
-            when (type) {
-                CaratulasTransition.FUNDIDO -> fadeIn(spec) togetherWith fadeOut(spec)
-                CaratulasTransition.FUNDIDO_ZOOM ->
-                    (fadeIn(spec) + scaleIn(animationSpec = spec, initialScale = 1.12f)) togetherWith
-                        (fadeOut(spec) + scaleOut(animationSpec = spec, targetScale = 0.90f))
-                CaratulasTransition.FUNDIDO_DESENFOQUE -> fadeIn(spec) togetherWith fadeOut(spec)
-                CaratulasTransition.EMPUJE_ARRIBA ->
-                    slideInVertically(slide) { it } togetherWith slideOutVertically(slide) { -it }
-                CaratulasTransition.EMPUJE_ABAJO ->
-                    slideInVertically(slide) { -it } togetherWith slideOutVertically(slide) { it }
-                CaratulasTransition.EMPUJE_IZQUIERDA ->
-                    slideInHorizontally(slide) { it } togetherWith slideOutHorizontally(slide) { -it }
-                CaratulasTransition.EMPUJE_DERECHA ->
-                    slideInHorizontally(slide) { -it } togetherWith slideOutHorizontally(slide) { it }
-                CaratulasTransition.DIAPOSITIVA ->
-                    (fadeIn(spec) + slideInHorizontally(slide) { it / 3 }) togetherWith
-                        (fadeOut(spec) + slideOutHorizontally(slide) { -it / 6 })
-                CaratulasTransition.DIAPOSITIVA_PARALAJE ->
-                    (fadeIn(spec) + slideInHorizontally(slide) { it }) togetherWith
-                        (fadeOut(spec) + slideOutHorizontally(slide) { it / 4 })
-                CaratulasTransition.DIAPOSITIVA_DIAGONAL ->
-                    (fadeIn(spec) + slideInHorizontally(slide) { it / 3 } + slideInVertically(slide) { it / 4 }) togetherWith
-                        (fadeOut(spec) + slideOutHorizontally(slide) { it / 8 } + slideOutVertically(slide) { it / 8 })
-                else -> fadeIn(spec) togetherWith fadeOut(spec)
-            }
-        },
-    ) { state ->
-        if (type == CaratulasTransition.FUNDIDO_DESENFOQUE) {
-            // Each face blurs as it fades (the old out, the new in), on a tween matched to the
-            // fade itself: the default spring here would keep wobbling after the fade lands and
-            // leave the settled cover hazy. On devices without RenderEffect the blur is skipped
-            // and the plain fade carries it.
-            val blurMs = durationMs.toInt().coerceIn(1, 12_000)
-            val blur by transition.animateFloat(
-                transitionSpec = { tween(blurMs, easing = LinearEasing) },
-                label = "caratulasBlur",
-            ) { s ->
-                if (s == state) 0f else 20f
-            }
-            Box(
-                Modifier.graphicsLayer {
-                    // The effect must clear as the blur lands on zero: leaving the last radius
-                    // set keeps the settled cover blurred forever (the stuck-blur bug).
-                    renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
-                },
-            ) { content(state) }
-        } else {
-            content(state)
+    // The debounce: a quiet window of CARATULAS_DEBOUNCE_MS after the last song change. Each new
+    // key restarts the wait (the LaunchedEffect relaunches), so a burst of skips collapses into
+    // ONE hand-over — no mid-flight restarts, no flicker between half-landed faces.
+    var debounced by remember { mutableStateOf(target) }
+    LaunchedEffect(target) {
+        if (target != debounced) {
+            delay(CARATULAS_DEBOUNCE_MS)
+            debounced = target
         }
     }
-}
 
-/**
- * Cubo, rotación 360 and the volteos: ONE explicit progress (0..1) drives both faces, so the
- * hand-over is deterministic — no per-face transition children left to guess their start value,
- * which is what made these stalls, pops and half-rotations before. The outgoing face swings to
- * its edge and the incoming face takes over exactly there, in the same direction, so a face is
- * never seen past ±90° where a flat plane would show its mirrored back; the swap lands at the
- * edge-on moment, with no blank frame between the two covers.
- *
- * Geometry per type, camera pulled back to 64 dp so the perspective never tears the faces:
- *  - Cubo: the outgoing hinges on its right edge and sinks into the screen while the incoming
- *    rises from that same depth hinged on its left edge — two faces of one turning cube.
- *  - Volteos (horizontal and vertical): both faces pivot at the centre and swing to the edge,
- *    the plain mirror-free card flip.
- *  - 360° spin: the outgoing runs a full half-turn (front, then hidden past its edge) and the
- *    incoming finishes the circle from the far side, so the pair sweeps the full 360° cleanly.
- */
-@Composable
-private fun Caratulas3dSwap(
-    target: Any?,
-    type: CaratulasTransition,
-    durationMs: Long,
-    modifier: Modifier,
-    content: @Composable (Any?) -> Unit,
-) {
+    val memory = remember { CaratulasSwapMemory() }
     var settled by remember { mutableStateOf(target) }
-    var swapping by remember { mutableStateOf(false) }
+    var arriving by remember { mutableStateOf<Any?>(null) }
+    var forward by remember { mutableStateOf(true) }
+    // The queue position: the caller's own when it passes one, the app-root Local otherwise,
+    // kept live so the effect always reads the latest one.
+    val liveIndex by rememberUpdatedState(queueIndex ?: LocalCaratulasQueueIndex.current)
+    var lastStep by remember { mutableStateOf<Int?>(liveIndex) }
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(target, durationMs) {
-        if (target == settled) return@LaunchedEffect
-        swapping = true
+    val path = remember { Path() }
+
+    LaunchedEffect(debounced, durationMs, transition) {
+        // The value this effect's hand-over runs for, captured first: when a faster song
+        // interrupts mid-swap, the cancelled effect's finally still lands ITS key, not the
+        // newer one — the interrupted face settles, then the next hand-over restarts clean.
+        val to = debounced
+        if (to == settled) return@LaunchedEffect
+        // Local copies of the two positions (delegated state can't smart-cast): the arriving
+        // song's, and the last hand-over's.
+        val step = liveIndex
+        val previous = lastStep
+        val direction = when {
+            step != null && previous != null && step != previous ->
+                if (step > previous) CaratulasDirection.FORWARD else CaratulasDirection.BACKWARD
+            else -> memory.directionFor(to) ?: CaratulasDirection.FORWARD
+        }
+        forward = direction == CaratulasDirection.FORWARD
+        lastStep = step
+        memory.record(settled)
+        arriving = to
         progress.snapTo(0f)
         try {
             progress.animateTo(1f, tween(durationMs.toInt().coerceIn(1, 12_000), easing = FastOutSlowInEasing))
         } finally {
-            // Also on interruption (a faster song arrives mid-swap): land the interrupted
-            // hand-over first, then the next effect restarts from a clean, flat state.
-            settled = target
-            swapping = false
+            settled = to
+            arriving = null
             progress.snapTo(0f)
         }
     }
-    // Cubo and the volteos swing to the edge (90°); the 360 sweep runs a full half-turn per
-    // face, the pair covering the whole circle.
-    val swing = if (type == CaratulasTransition.ROTACION_360) 180f else 90f
+
     Box(modifier) {
-        // The outgoing (settled) face, rotating away while the progress runs. The angle is read
-        // from the Animatable inside the layer block, so each frame is a layer update — the
-        // composition does not rebuild per frame.
-        Box(
-            Modifier.graphicsLayer {
-                val angle = -swing * progress.value
-                // Cubo: la cara saliente hinge en su borde derecho. El pivot se fija con
-                // TransformOrigin (fracciones del tamaño) — GraphicsLayerScope no expone pivotX.
-                if (type == CaratulasTransition.CUBO) transformOrigin = TransformOrigin(1f, 0.5f)
-                if (type == CaratulasTransition.VOLTEO_VERTICAL) rotationX = angle else rotationY = angle
-                cameraDistance = 64f * density
-                // A face gone past its edge would show its mirrored back: off with it (the 360
-                // sweep's hidden second half — the incoming face covers exactly that window).
-                alpha = if (abs(angle) > 90f) 0f else 1f
-            },
-        ) { content(settled) }
-        if (swapping) {
-            // The incoming face, arriving from the same depth the outgoing sank into, settling
-            // flat exactly as the progress lands.
-            Box(
-                Modifier.graphicsLayer {
-                    val angle = swing * (1f - progress.value)
-                    // Cubo: la cara entrante hinge en su borde izquierdo — la misma arista del cubo.
-                    if (type == CaratulasTransition.CUBO) transformOrigin = TransformOrigin(0f, 0.5f)
-                    if (type == CaratulasTransition.VOLTEO_VERTICAL) rotationX = angle else rotationY = angle
-                    cameraDistance = 64f * density
-                    alpha = if (abs(angle) > 90f) 0f else 1f
-                },
-            ) { content(target) }
+        if (transition.family == CaratulasFamily.COMPUESTOS) {
+            content(settled)
+            val key = arriving
+            if (key != null) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .drawWithContent { drawCompound(transition, progress.value, forward, path) },
+                ) { content(key) }
+            }
+        } else {
+            SwapFace(transition, forward, progress, outgoing = true) { content(settled) }
+            val key = arriving
+            if (key != null) {
+                SwapFace(transition, forward, progress, outgoing = false) { content(key) }
+            }
         }
     }
 }
 
 /**
- * Mosaico, fragmentos, franjas, persiana and the revelados: the old cover stays beneath, and
- * the arriving one is drawn over it through animated shapes — its own progress [Animatable]
- * staggered per tile, clipped at the draw level so the content is composed once.
+ * Which way the song change went. The pairs play their forward variant advancing ([FORWARD]) and
+ * their mirrored one going back ([BACKWARD]): a push left exits to the left going forward and to
+ * the right coming back; the 3D swings invert; the compuestos retrace their wipe.
  */
-@Composable
-private fun CaratulasCompoundSwap(
-    target: Any?,
-    type: CaratulasTransition,
-    durationMs: Long,
-    modifier: Modifier,
-    content: @Composable (Any?) -> Unit,
-) {
-    var settled by remember { mutableStateOf(target) }
-    var arriving by remember { mutableStateOf<Any?>(null) }
-    val progress = remember { Animatable(0f) }
-    val path = remember { Path() }
-    LaunchedEffect(target, durationMs) {
-        if (target == settled) return@LaunchedEffect
-        arriving = target
-        progress.snapTo(0f)
-        val d = durationMs.toInt().coerceIn(1, 12_000)
-        try {
-            progress.animateTo(1f, tween(d, easing = LinearEasing))
-        } finally {
-            settled = target
-            arriving = null
-            progress.snapTo(0f)
+enum class CaratulasDirection { FORWARD, BACKWARD }
+
+/**
+ * The quiet window a burst of skips waits before the hand-over starts: short enough not to delay
+ * a single, deliberate skip's feel, long enough that two or three taps in a row land as one
+ * transition from the cover on screen to the song that stuck.
+ */
+internal const val CARATULAS_DEBOUNCE_MS = 150L
+
+/**
+ * The hand-over history's fixed size: a short list of recent covers, in memory only. Enough for
+ * the direction inference to see a skip back over the last few songs; small enough that keeping
+ * it can never grow without bound.
+ */
+internal const val CARATULAS_MEMORY_CAPACITY = 8
+
+/**
+ * The hand-over history, in memory only, fixed size ([capacity]): the covers the surface played
+ * lately, in order — the last hand-overs that ran, kept as a short buffer. Never persisted, so
+ * frequent song changes never touch the permanent storage; never unbounded, so a long listening
+ * session can not accumulate anything.
+ *
+ * [directionFor] reads it back: a cover returning to a place strictly before the latest one is a
+ * skip backward (the listener went back); a cover the history never saw, or the latest one
+ * again, says nothing — the caller's queue position decides, or the forward variant plays.
+ */
+internal class CaratulasSwapMemory(private val capacity: Int = CARATULAS_MEMORY_CAPACITY) {
+    private val keys = ArrayDeque<Any?>(capacity)
+
+    /** Records a cover the surface settled on; a repeat of the latest one is not a change. */
+    fun record(key: Any?) {
+        if (keys.lastOrNull() != key) {
+            keys.addLast(key)
+            while (keys.size > capacity) keys.removeFirst()
         }
     }
-    Box(modifier) {
-        content(settled)
-        val arrivingKey = arriving
-        if (arrivingKey != null) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .drawWithContent { drawCompound(type, progress.value, path) },
-            ) { content(arrivingKey) }
+
+    /** The fixed capacity, so tests can see the buffer never grows past it. */
+    fun capacityBound(): Int = capacity
+
+    /** How many covers the history holds right now — for the tests' eviction checks. */
+    fun size(): Int = keys.size
+
+    /**
+     * The direction a change to [key] went, as the history sees it: BACKWARD when the cover
+     * returns to a place strictly before the latest one, else null (a new cover, or the latest
+     * cover again — nothing the history can tell).
+     */
+    fun directionFor(key: Any?): CaratulasDirection? {
+        if (keys.size < 2) return null
+        val last = keys.size - 1
+        val at = keys.indexOfFirst { it == key }
+        return if (at in 0 until last) CaratulasDirection.BACKWARD else null
+    }
+}
+
+/** One face of the hand-over (the settled one, or the arriving one), driven by the one progress. */
+@Composable
+private fun SwapFace(
+    type: CaratulasTransition,
+    forward: Boolean,
+    progress: Animatable<Float, AnimationVector1D>,
+    outgoing: Boolean,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        Modifier.graphicsLayer {
+            faceGeometry(this, type, forward, outgoing, progress.value)
+        },
+    ) { content() }
+}
+
+/** The cube's hinge: the shared vertical edge both faces swing around — right going forward, left coming back. */
+private val CubePivotForward = TransformOrigin(1f, 0.5f)
+
+/** The cube's hinge coming back: the same shared edge, mirrored. */
+private val CubePivotBackward = TransformOrigin(0f, 0.5f)
+
+/**
+ * The per-face geometry, read from the single progress [p] inside the graphics layer (a layer
+ * update per frame — the composition never rebuilds). [outgoing] is the settled face leaving,
+ * `false` the arriving one taking over. [forward] mirrors the whole geometry for a backward
+ * song change: every push, slide, swing and wipe retraces the way it came.
+ */
+private fun faceGeometry(
+    s: GraphicsLayerScope,
+    type: CaratulasTransition,
+    forward: Boolean,
+    outgoing: Boolean,
+    p: Float,
+) {
+    val w = s.size.width
+    val h = s.size.height
+    val sign = if (forward) 1f else -1f
+    when (type) {
+        CaratulasTransition.FUNDIDO -> {
+            s.alpha = if (outgoing) 1f - p else p
+            // Going back, the pair's complement (the other fundido of the pair): the leaving
+            // cover grows as it fades, the arriving one settling plain — the mirrored feel of
+            // Fundido zoom's forward, where the arriving one settles instead.
+            if (!forward && outgoing) {
+                s.scaleX = 1f + 0.12f * p
+                s.scaleY = 1f + 0.12f * p
+            }
+        }
+        CaratulasTransition.FUNDIDO_ZOOM -> {
+            s.alpha = if (outgoing) 1f - p else p
+            if (forward) {
+                // Forward: the arriving cover settles in (1.12 → 1) over the leaving one
+                // shrinking away (1 → 0.90).
+                if (outgoing) {
+                    s.scaleX = 1f - 0.10f * p
+                    s.scaleY = 1f - 0.10f * p
+                } else {
+                    val scale = 1.12f - 0.12f * p
+                    s.scaleX = scale
+                    s.scaleY = scale
+                }
+            } else {
+                // Coming back: the opposite behaviour, coherently — the arriving cover grows in
+                // (0.90 → 1) while the leaving one recedes growing (1 → 1.12).
+                if (outgoing) {
+                    s.scaleX = 1f + 0.12f * p
+                    s.scaleY = 1f + 0.12f * p
+                } else {
+                    val scale = 0.90f + 0.10f * p
+                    s.scaleX = scale
+                    s.scaleY = scale
+                }
+            }
+        }
+        CaratulasTransition.FUNDIDO_DESENFOQUE -> {
+            s.alpha = if (outgoing) 1f - p else p
+            // Both faces ride the SAME progress — the leaving one blurs out as it fades, the
+            // arriving one clears as it lands — so the blur is a deterministic curve of the
+            // hand-over, never a spring that keeps wobbling after the fade. The effect clears
+            // on zero (a radius below half a pixel sets none): the settled cover is crisp, and
+            // the blur can never stay stuck on it.
+            val radius = if (outgoing) 20f * p else 20f * (1f - p)
+            s.renderEffect = if (radius > 0.5f) BlurEffect(radius, radius, TileMode.Decal) else null
+        }
+        CaratulasTransition.EMPUJE_IZQUIERDA -> {
+            s.translationX = if (outgoing) -sign * w * p else sign * w * (1f - p)
+        }
+        CaratulasTransition.EMPUJE_DERECHA -> {
+            s.translationX = if (outgoing) sign * w * p else -sign * w * (1f - p)
+        }
+        CaratulasTransition.EMPUJE_ARRIBA -> {
+            s.translationY = if (outgoing) -sign * h * p else sign * h * (1f - p)
+        }
+        CaratulasTransition.EMPUJE_ABAJO -> {
+            s.translationY = if (outgoing) sign * h * p else -sign * h * (1f - p)
+        }
+        CaratulasTransition.DIAPOSITIVA -> {
+            s.alpha = if (outgoing) 1f - p else p
+            s.translationX = if (outgoing) -sign * (w / 6f) * p else sign * (w / 3f) * (1f - p)
+        }
+        CaratulasTransition.DIAPOSITIVA_PARALAJE -> {
+            s.alpha = if (outgoing) 1f - p else p
+            // Both faces ride the same direction of travel — the arriving one the whole width,
+            // the leaving one a quarter of it — the parallax; mirrored coming back.
+            s.translationX = if (outgoing) sign * (w / 4f) * p else sign * w * (1f - p)
+        }
+        CaratulasTransition.DIAPOSITIVA_DIAGONAL -> {
+            s.alpha = if (outgoing) 1f - p else p
+            if (outgoing) {
+                s.translationX = -sign * (w / 8f) * p
+                s.translationY = -sign * (h / 8f) * p
+            } else {
+                s.translationX = sign * (w / 3f) * (1f - p)
+                s.translationY = sign * (h / 4f) * (1f - p)
+            }
+        }
+        CaratulasTransition.CUBO -> {
+            // A real cube roll: BOTH faces swing around the ONE shared vertical edge (the box's
+            // right border going forward, its left one coming back), the pair covering a 180°
+            // turn of one slab — the outgoing face folding into the screen's depth as the
+            // arriving one unfolds out of it, handing over exactly edge-on at the half. Not two
+            // independent doors hinged at opposite borders: that read as a page turn, not a cube.
+            s.transformOrigin = if (forward) CubePivotForward else CubePivotBackward
+            val angle = sign * 180f * (if (outgoing) p else 1f - p)
+            s.rotationY = angle
+            s.cameraDistance = 64f * s.density
+            // A face past its edge would show its mirrored back: off with it — with a hair of
+            // overlap kept at the hand-off (90.5°, not 90°) so the edge-on seam never shows a
+            // blank sliver between the two.
+            s.alpha = if (abs(angle) > 90.5f) 0f else 1f
+        }
+        CaratulasTransition.VOLTEO_HORIZONTAL -> {
+            // The card flip: both faces pivot at the centre and swing to the edge — the plain
+            // mirror-free flip — handing over edge-on at the half; mirrored coming back.
+            val angle = sign * 180f * (if (outgoing) p else 1f - p)
+            s.rotationY = angle
+            s.cameraDistance = 64f * s.density
+            s.alpha = if (abs(angle) > 90.5f) 0f else 1f
+        }
+        CaratulasTransition.VOLTEO_VERTICAL -> {
+            val angle = sign * 180f * (if (outgoing) p else 1f - p)
+            s.rotationX = angle
+            s.cameraDistance = 64f * s.density
+            s.alpha = if (abs(angle) > 90.5f) 0f else 1f
+        }
+        CaratulasTransition.ROTACION_360 -> {
+            // The full spin: the arriving cover truly turns a full circle — from edge-on through
+            // flat (its mirrored back, what a spinning card really shows) and back to flat — one
+            // continuous direction, never a pair of opposite spins that fight each other. The
+            // leaving one quarter-turns away, fading to nothing by the spin's half.
+            s.cameraDistance = 64f * s.density
+            if (outgoing) {
+                s.rotationY = -sign * 90f * p
+                s.alpha = (1f - 2f * p).coerceIn(0f, 1f)
+            } else {
+                s.rotationY = sign * (90f - 450f * p)
+            }
+        }
+        // The compuestos never route through here — they render through drawCompound.
+        else -> {
+            s.alpha = if (outgoing) 1f - p else p
         }
     }
 }
@@ -272,8 +387,17 @@ private fun staggered(index: Int, count: Int, p: Float): Float {
     return ((p - start) / (1f - stagger)).coerceIn(0f, 1f)
 }
 
-/** Draws the content through the compuesto's animated windows, at the draw level. */
-private fun ContentDrawScope.drawCompound(type: CaratulasTransition, p: Float, path: Path) {
+/**
+ * Draws the content through the compuesto's animated windows, at the draw level. [forward] plays
+ * the wipe the way it came on a backward change: the mosaic's tiles in reverse order, the strips
+ * wiping the other way, the blinds mirrored, the corner reveal opening from the opposite corner.
+ */
+private fun ContentDrawScope.drawCompound(
+    type: CaratulasTransition,
+    p: Float,
+    forward: Boolean,
+    path: Path,
+) {
     val eased = FastOutSlowInEasing.transform(p)
     // drawContent() must dispatch on THIS ContentDrawScope: the clip blocks below shadow it
     // with their own plain DrawScope receiver, so the call is captured here once and the
@@ -294,53 +418,71 @@ private fun ContentDrawScope.drawCompound(type: CaratulasTransition, p: Float, p
         }
         CaratulasTransition.REVELADO_ESQUINA -> {
             path.rewind()
-            path.moveTo(0f, 0f)
-            path.lineTo(eased * size.width, 0f)
-            path.lineTo(0f, eased * size.height)
+            if (forward) {
+                path.moveTo(0f, 0f)
+                path.lineTo(eased * size.width, 0f)
+                path.lineTo(0f, eased * size.height)
+            } else {
+                // Coming back, the reveal opens from the opposite corner.
+                path.moveTo(size.width, size.height)
+                path.lineTo(size.width * (1f - eased), size.height)
+                path.lineTo(size.width, size.height * (1f - eased))
+            }
             path.close()
             clipPath(path) { drawCover() }
         }
         CaratulasTransition.MOSAICO -> {
-            // Nine tiles in reading order, each growing from its own centre.
+            // Nine tiles in reading order, each growing from its own centre; backward plays
+            // them in reverse — the wipe retraces the way it came.
             val cw = size.width / 3f
             val ch = size.height / 3f
-            for (i in 0 until 9) {
-                val tp = FastOutSlowInEasing.transform(staggered(i, 9, p))
+            for (slot in 0 until 9) {
+                val phase = if (forward) slot else 8 - slot
+                val tp = FastOutSlowInEasing.transform(staggered(phase, 9, p))
                 if (tp <= 0f) continue
                 val w = cw * tp
                 val h = ch * tp
-                val left = (i % 3) * cw + (cw - w) / 2f
-                val top = (i / 3) * ch + (ch - h) / 2f
+                val left = (slot % 3) * cw + (cw - w) / 2f
+                val top = (slot / 3) * ch + (ch - h) / 2f
                 clipRect(left, top, left + w, top + h) { drawCover() }
             }
         }
         CaratulasTransition.FRAGMENTOS -> {
-            // Six vertical strips, each wiping downward, staggered.
+            // Six vertical strips, each wiping downward, staggered; upward coming back.
             val cw = size.width / 6f
             for (i in 0 until 6) {
                 val tp = FastOutSlowInEasing.transform(staggered(i, 6, p))
                 if (tp <= 0f) continue
-                clipRect(i * cw, 0f, (i + 1) * cw, size.height * tp) { drawCover() }
+                if (forward) {
+                    clipRect(i * cw, 0f, (i + 1) * cw, size.height * tp) { drawCover() }
+                } else {
+                    clipRect(i * cw, size.height * (1f - tp), (i + 1) * cw, size.height) { drawCover() }
+                }
             }
         }
         CaratulasTransition.FRANJAS -> {
-            // Five horizontal strips, each wiping rightward, staggered.
+            // Five horizontal strips, each wiping rightward, staggered; leftward coming back.
             val rh = size.height / 5f
             for (i in 0 until 5) {
                 val tp = FastOutSlowInEasing.transform(staggered(i, 5, p))
                 if (tp <= 0f) continue
-                clipRect(0f, i * rh, size.width * tp, (i + 1) * rh) { drawCover() }
+                if (forward) {
+                    clipRect(0f, i * rh, size.width * tp, (i + 1) * rh) { drawCover() }
+                } else {
+                    clipRect(size.width * (1f - tp), i * rh, size.width, (i + 1) * rh) { drawCover() }
+                }
             }
         }
         CaratulasTransition.PERSIANA -> {
-            // Eight blind slats, alternating the wipe's side.
+            // Eight blind slats, alternating the wipe's side; backward flips which slats start
+            // from which side.
             val rh = size.height / 8f
             for (i in 0 until 8) {
                 val tp = FastOutSlowInEasing.transform(staggered(i, 8, p))
                 if (tp <= 0f) continue
-                val forward = i % 2 == 0
-                val left = if (forward) 0f else size.width * (1f - tp)
-                val right = if (forward) size.width * tp else size.width
+                val leftFirst = if (forward) i % 2 == 0 else i % 2 == 1
+                val left = if (leftFirst) 0f else size.width * (1f - tp)
+                val right = if (leftFirst) size.width * tp else size.width
                 clipRect(left, i * rh, right, (i + 1) * rh) { drawCover() }
             }
         }
