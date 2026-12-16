@@ -78,6 +78,7 @@ on:
 
 permissions:
   contents: write
+  workflows: write
 
 jobs:
   build-v10:
