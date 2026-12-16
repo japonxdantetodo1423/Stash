@@ -130,7 +130,11 @@ class NowPlayingWidgetStore @Inject constructor(
         if (before.state?.artUrl != state.artUrl && state.artUrl != null) {
             val caratulas = caratulasSync.state.first()
             if (caratulas.widgetsSystemActive) {
-                heldCover = coverBitmap
+                // A burst of skips keeps the cover the widget is ALREADY showing held — each
+                // arriving song restarts the timer, the FIRST held cover stays — so the widget
+                // never flashes its placeholder mid-burst: one steady cover through the skips,
+                // and the fetch after the burst lands the song that stuck.
+                heldCover = heldCover ?: coverBitmap
                 holdUntilMs = SystemClock.elapsedRealtime() + caratulas.durationMs
             } else {
                 heldCover = null
@@ -180,7 +184,7 @@ class NowPlayingWidgetStore @Inject constructor(
         if (heldCover == null) 0L else (holdUntilMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
     }
 
-    /** Drops a finished hold and re-emits (the widget falls to its placeholder until the new cover lands). */
+    /** Drops a finished hold and re-emits: the fetched cover (already in hand — the sink fetches through the hold) takes its place at once, with no placeholder between the two. */
     suspend fun expireHold(): Boolean = locked {
         if (heldCover == null) return@locked false
         heldCover = null
@@ -190,9 +194,11 @@ class NowPlayingWidgetStore @Inject constructor(
     }
 
     /**
-     * Waits out a running cover hold and drops it: the sink calls this before fetching a new
-     * song's cover, so the fetch (and the swap it redraws) lands when the crossfade is over.
-     * Returns at once when nothing is held.
+     * Waits out a running cover hold and drops it. The sink fetches the new song's cover FIRST,
+     * while the old one still holds (the hold outranks a fetched cover in [emit]), then calls
+     * this — so the loaded cover takes the held one's place at the exact moment the blend is
+     * over, and nothing placeholder-shaped shows between the two. Returns at once when nothing
+     * is held.
      */
     suspend fun awaitHoldExpiry() {
         val remaining = holdRemainingMs()
@@ -249,11 +255,15 @@ class NowPlayingWidgetStore @Inject constructor(
         val next = WidgetModel(
             state = s.state,
             cover = when {
-                coverIsCurrent -> coverBitmap
+                // The hold outranks a fetched cover: the blend is still running, so the old
+                // cover stays up even though the new one is already in hand — fetched through
+                // the hold by the sink, it takes over the instant the hold drops, with no
+                // placeholder gap between the two.
                 holding -> heldCover
+                coverIsCurrent -> coverBitmap
                 else -> null
             },
-            accents = if (coverIsCurrent || holding) s.accents ?: WidgetAccents.Brand else WidgetAccents.Brand,
+            accents = if (holding || coverIsCurrent) s.accents ?: WidgetAccents.Brand else WidgetAccents.Brand,
         )
         model.value = next
         return next
