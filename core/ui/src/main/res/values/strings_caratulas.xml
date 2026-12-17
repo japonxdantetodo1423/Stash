@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Carátulas: the twenty-transition catalog and its four families (rama `transiciones`). -->
+    <!-- Carátulas: the transition catalog and its four families (rama `transiciones`), with the
+         four bidirectional pair blocks (punto 2): one picker choice each, both directions
+         inside — the pair plays its forward member advancing a track, its backward member on
+         a retreat. English only: every other language is translated externally (Weblate). -->
     <string name="caratulas_family_fundidos">Fades</string>
     <string name="caratulas_family_desplazamientos">Pushes &amp; slides</string>
     <string name="caratulas_family_rotacion">3D rotation</string>
@@ -26,4 +29,11 @@
     <string name="caratulas_transition_persiana">Venetian blinds</string>
     <string name="caratulas_transition_revelado_circular">Circular reveal</string>
     <string name="caratulas_transition_revelado_esquina">Corner reveal</string>
+
+    <!-- The four bidirectional pair blocks (punto 2): one block folds two related
+         transitions, the direction of the song change picking the member. -->
+    <string name="caratulas_transition_empuje_vertical">Push up &amp; down</string>
+    <string name="caratulas_transition_empuje_horizontal">Push left &amp; right</string>
+    <string name="caratulas_transition_diapositiva_pareja">Soft slide &amp; parallax</string>
+    <string name="caratulas_transition_fundido_pareja">Fade &amp; fade with zoom</string>
 </resources>
