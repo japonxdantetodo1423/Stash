@@ -35,6 +35,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.stash.core.data.prefs.CaratulasTransitionPreference
+import com.stash.core.data.prefs.CaratulasUndo
 import com.stash.core.ui.caratulas.CaratulasFamily
 import com.stash.core.ui.caratulas.CaratulasTransition
 import com.stash.core.ui.caratulas.CaratulasTransitionBox
@@ -53,11 +54,14 @@ import javax.inject.Inject
 /**
  * The cover transition's picker ViewModel, kept beside the screen's other small ones
  * ([LyricsSettingsViewModel] and friends) so the monolithic [SettingsViewModel] stays untouched:
- * it reads and writes the global transition through the shared `CaratulasTransitionPreference`.
+ * it reads and writes the global transition through the shared `CaratulasTransitionPreference`,
+ * and records the previous state into the section's shared Deshacer stack ([CaratulasUndo])
+ * before every pick, so a selection made here is undoable from the section's row too.
  */
 @HiltViewModel
 class CaratulasTransitionPickerViewModel @Inject constructor(
     private val caratulas: CaratulasTransitionPreference,
+    private val undoHistory: CaratulasUndo,
 ) : ViewModel() {
 
     /** The global transition, resolved from the stored id (unknown ids fall back to Fundido). */
@@ -65,20 +69,24 @@ class CaratulasTransitionPickerViewModel @Inject constructor(
         .map { CaratulasTransition.fromId(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CaratulasTransition.DEFAULT)
 
-    /** Persists the pick; the surfaces pick the change up through the sync's flow. */
+    /** Persists the pick — the previous state recorded first, so Deshacer brings it back. */
     fun onSelect(transition: CaratulasTransition) {
-        viewModelScope.launch { caratulas.setSelectedTransitionId(transition.id) }
+        viewModelScope.launch {
+            undoHistory.rememberCurrent()
+            caratulas.setSelectedTransitionId(transition.id)
+        }
     }
 }
 
 /**
  * The "Cover transition" row (rama `transiciones`): the one global transition every surface
- * plays, picked from the twenty-entry catalog grouped by its four families. Its duration is
- * never a setting here — the sync resolves it (two thirds of the crossfade's, or the
- * 2 s default without it). Fundido is the initial default. With [enabled] false the row grays out
- * and stops answering: nothing reproduces the transition right now, so picking one would
- * invite a contradictory state. The sheet stays open on a pick so the choice can be auditioned
- * against the others before dismissing.
+ * plays, picked from the catalog grouped by its four families — the twenty single transitions
+ * plus the four bidirectional pair blocks (punto 2), whose members no longer list loose. Its
+ * duration is never a setting here — the sync resolves it (two thirds of the crossfade's, or
+ * the 2 s default without it). Fundido is the initial default. With [enabled] false the row
+ * grays out and stops answering: nothing reproduces the transition right now, so picking one
+ * would invite a contradictory state. The sheet stays open on a pick so the choice can be
+ * auditioned against the others before dismissing.
  */
 @Composable
 internal fun CaratulasTransitionRow(
@@ -103,7 +111,13 @@ internal fun CaratulasTransitionRow(
     }
 }
 
-/** The catalog sheet: a live preview on top, then the twenty transitions under their four family headings, one marked current. */
+/**
+ * The catalog sheet: a live preview on top, then the transitions under their four family
+ * headings, one marked current. The four pair blocks (punto 2) sit in their families as ONE
+ * choice each — Empuje vertical, Empuje horizontal, Soft slide & parallax, Fade & fade with
+ * zoom — in place of their eight loose opposite options; the block plays its forward member
+ * advancing a track and its backward member going back, both directions live in the preview.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CaratulasTransitionSheet(
@@ -115,6 +129,10 @@ private fun CaratulasTransitionSheet(
     // previews the transition in the box AND keeps it (the row's Current mark moves), so several
     // can be tried before dismissing the sheet.
     var previewed by remember { mutableStateOf(selected) }
+    // What the sheet marks as current: the selection itself when the picker lists it, or the
+    // pair block that owns it — an old stored member id (say "empuje_arriba") points at its
+    // block now, so the mark never disappears from the sheet.
+    val marked = if (selected.inPicker) selected else CaratulasTransition.pairOwnerOf(selected) ?: selected
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -139,7 +157,7 @@ private fun CaratulasTransitionSheet(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
                 )
-                CaratulasTransition.entries.filter { it.family == family }.forEach { transition ->
+                CaratulasTransition.entries.filter { it.family == family && it.inPicker }.forEach { transition ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -153,14 +171,14 @@ private fun CaratulasTransitionSheet(
                         Text(
                             text = stringResource(transition.labelRes),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (transition == selected) {
+                            color = if (transition == marked) {
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.onSurface
                             },
                             modifier = Modifier.weight(1f),
                         )
-                        if (transition == selected) {
+                        if (transition == marked) {
                             Text(
                                 text = stringResource(R.string.settings_caratulas_transition_current),
                                 style = MaterialTheme.typography.bodySmall,
