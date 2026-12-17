@@ -29,9 +29,9 @@ private data class CaratulasWhere(
  * surface reads:
  *
  *  - the master switch decides WHETHER any cover animation runs at all, fully independent of
- *    the audio crossfade: off, every surface (inside the app, on the widgets, on the system
- *    elements) swaps its cover without a transition — even while the crossfade stays on. The
- *    listener can silence the animations without touching the blend the ear hears;
+ *    the audio crossfade: off, every surface swaps its cover without a transition — even while
+ *    the crossfade stays on. The listener can silence the animations without touching the
+ *    blend the ear hears;
  *  - with the master on and crossfade on, the animation's duration scales to TWO THIRDS of the
  *    crossfade's own ([caratulasAnimationMs], crossfade clamped to 1000..12000 ms first), so
  *    changing the crossfade re-times every cover hand-over at once while the eye's hand-over
@@ -40,8 +40,10 @@ private data class CaratulasWhere(
  *    at the fixed 2 s default ([CaratulasTransitions.NO_CROSSFADE_MS]) — and when that option
  *    is off too, the surfaces report inactive: the transitions pause on their own, without
  *    touching the switches, and resume when crossfade (or the option) comes back on;
- *  - the where-switches decide WHERE it plays (inside the app, and on widgets and system),
- *    freely — both may sit off: nothing is mandatory.
+ *  - the where-switches decide WHERE it plays: the in-app switch governs the app's surfaces —
+ *    the widgets-and-system side is PERMANENTLY DIRECT since punto 5 (each new cover lands at
+ *    once there, no transition, no hold), so its old switch survives in storage but nothing
+ *    reads it any more.
  *
  * Everything is computed on the device from the preference flows: nothing leaves the phone.
  */
@@ -80,7 +82,15 @@ class CaratulasTransitionSync @Inject constructor(
         val surfacesAnimate = caratulasMasterActive(timing.master, timing.crossfadeOn, timing.keepWithout)
         CaratulasTransitionState(
             inAppActive = timing.inApp && surfacesAnimate,
-            widgetsSystemActive = timing.widgetsSystem && surfacesAnimate,
+            // Punto 5 — las superficies de widgets y sistema YA NO se animan: el widget de la
+            // pantalla de inicio, la isla flotante, el centro de control y KLWP toman cada
+            // portada nueva DIRECTA y fiablemente, sin relevo que retenga la anterior ni
+            // animación que trabe la interfaz u oculte la imagen (antes provocaba carátulas
+            // que no se mostraban o portadas que desaparecían). El interruptor viejo sigue
+            // existiendo en preferencias por compatibilidad, pero nada lo consume ya: este
+            // estado siempre reporta inactivo ahí, y los consumidores (el hold del artwork en
+            // el MediaSession y el hold del widget) quedan sin efecto por diseño.
+            widgetsSystemActive = false,
             durationMs = caratulasAnimationMs(timing.crossfadeOn, timing.crossfadeMs),
             selectedId = selectedId,
         )
