@@ -159,8 +159,15 @@ class LosslessUpgraderImpl @Inject constructor(
         // version (L2, audit 2026-12-08).
         runCatching {
             val currentArt = trackDao.getById(track.id)?.albumArtPath
-            if (EmbeddedArtSource.isEmbedded(currentArt) && currentArt != EmbeddedArtSource.uriFor(newPath)) {
-                trackDao.clearAlbumArtPathForTrack(track.id)
+            if (currentArt != null && EmbeddedArtSource.isEmbedded(currentArt) && currentArt != EmbeddedArtSource.uriFor(newPath)) {
+                // An "embedded:" address is unique to this track's audio file,
+                // so clearing by address reaches exactly this row: back to
+                // NULL — the "to derive" state, not the checked-none sentinel
+                // "" — and the backfill sweep re-derives the row from the
+                // file the upgrade just wrote (audit A2: the branch ships
+                // this clear; the row-scoped one lives on the v10 layer's
+                // TrackDao, not on this branch).
+                trackDao.clearAlbumArtPath(currentArt)
             }
         }.onFailure { e -> Log.w(TAG, "stale embedded cover check failed for ${track.id}", e) }
 
