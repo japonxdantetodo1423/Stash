@@ -6,7 +6,7 @@ import com.stash.core.model.EmbeddedArtSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.FileSystem
-import okio.Path.Companion.toOkioPath
+import okio.Path.Companion.toPath
 
 /**
  * The display fallback for an `embedded:` cover address (#928 storage modes).
@@ -40,18 +40,18 @@ class EmbeddedArtFallbackInterceptor(
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request
         val data = request.data as? String
-        if (data == null || !EmbeddedArtSource.isEmbedded(data)) return chain.proceed(request)
+        if (data == null || !EmbeddedArtSource.isEmbedded(data)) return chain.proceed()
         val audioPath = EmbeddedArtSource.audioPathOf(data)
         // A document id is not a filesystem path: nothing to stat, no honest
         // answer about existence — let the reader resolve it or fail.
-        if (audioPath.startsWith("content://")) return chain.proceed(request)
+        if (audioPath.startsWith("content://")) return chain.proceed()
         val fileGone = withContext(Dispatchers.IO) {
-            runCatching { !FileSystem.SYSTEM.exists(audioPath.toOkioPath()) }
+            runCatching { !FileSystem.SYSTEM.exists(audioPath.toPath()) }
                 .getOrDefault(false)
         }
-        if (!fileGone) return chain.proceed(request)
+        if (!fileGone) return chain.proceed()
         val remoteUrl = runCatching { remoteUrlForEmbedded(data) }.getOrNull()
-            ?: return chain.proceed(request)
+            ?: return chain.proceed()
         return chain.withRequest(request.newBuilder().data(remoteUrl).build()).proceed()
     }
 }
