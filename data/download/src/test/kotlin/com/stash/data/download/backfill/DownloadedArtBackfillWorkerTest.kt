@@ -53,6 +53,10 @@ import java.io.File
  *  - A copy-writing mode re-checks rows already carrying an `embedded:`
  *    address (the mode-switch re-derivation), and the read-from-audio-files
  *    mode leaves them alone.
+ *  - The audit's two remaining walk scenarios (F2, action 2): a mixed
+ *    library where half the rows leave the set mid-walk while half stay on
+ *    the sentinel, and a row another writer stamps while the walk is still
+ *    behind it — the cursor visits every candidate exactly once in both.
  */
 class DownloadedArtBackfillWorkerTest {
 
@@ -381,5 +385,88 @@ class DownloadedArtBackfillWorkerTest {
 
         assertEquals(ListenableWorker.Result.success(), result)
         assertThat(captured).containsExactly(9L to "embedded:/music/9.flac")
+    }
+
+    @Test
+    fun `a mixed library of rows that leave and sentinels that stay is fully visited`() = runTest {
+        // The audit-F2 mixed composition (2026-12-10, action 2): as rows
+        // stamp real addresses they LEAVE the candidate set and everything
+        // behind them shifts forward — exactly what broke the OFFSET
+        // advance. Half this library leaves mid-walk, half stays on the
+        // sentinel; the cursor must visit every candidate exactly once, in
+        // id order, skipping nothing the shifting set moved and
+        // re-delivering nothing.
+        appliedMode += AlbumCoverStorageMode.ORIGINAL
+        coEvery { pictureReader.read(any()) } returns null
+        val artFile = File(tmp.root, "cache-art.jpg").apply { writeBytes(ByteArray(128) { 9 }) }
+        coEvery { albumArtCache.resolveArt(any()) } returns artFile
+        every { albumArtCache.persistArtFile(artFile) } returns "/files/downloaded_art/cover_evens.jpg"
+        val rows = (1L..120L).map {
+            // Even ids carry a URL that resolves: they stamp a real address
+            // and leave the set. Odd ids have nothing: they re-stamp the
+            // "" sentinel and stay.
+            stubEntity(id = it, albumArtUrl = if (it % 2 == 0L) "https://i.scdn.co/image/$it" else null)
+        }
+        val stamped = mutableMapOf<Long, String>()
+        coEvery { trackDao.setAlbumArtPath(any(), any()) } coAnswers {
+            captured += firstArg<Long>() to secondArg<String>()
+            stamped[firstArg()] = secondArg()
+        }
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } coAnswers {
+            val afterId = firstArg<Long>()
+            val limit = secondArg<Int>()
+            rows.filter {
+                val stamp = stamped[it.id]
+                // Unstamped (NULL) and sentinel ("" re-stamped) rows keep
+                // matching; a real address took the row out of the set.
+                (stamp == null || stamp == "") && it.id > afterId
+            }.take(limit)
+        }
+
+        val result = buildSubject(mode = AlbumCoverStorageMode.COMBINED).doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertThat(captured.map { it.first }).isEqualTo((1L..120L).toList())
+        // Every odd row sits on the sentinel, every even row on its copy.
+        assertThat(captured.count { it.second == "" }).isEqualTo(60)
+        assertThat(captured.count { it.second == "/files/downloaded_art/cover_evens.jpg" }).isEqualTo(60)
+    }
+
+    @Test
+    fun `a row stamped by another writer mid-walk simply leaves the walk's path`() = runTest {
+        // The audit-F2 concurrent-mutation scenario (2026-12-10, action 2):
+        // while the pass runs, another writer stamps a real address on a row
+        // the cursor has not reached yet. The row leaves the candidate set
+        // before the walk gets there — the cursor must neither skip its
+        // neighbours (the set shifted under it again) nor re-deliver the
+        // stamped row, and the run still ends having visited every
+        // remaining candidate.
+        appliedMode += AlbumCoverStorageMode.ORIGINAL
+        coEvery { pictureReader.read(any()) } returns null
+        val rows = (1L..120L).map { stubEntity(id = it) }
+        val stamped = mutableMapOf<Long, String>()
+        coEvery { trackDao.setAlbumArtPath(any(), any()) } coAnswers {
+            captured += firstArg<Long>() to secondArg<String>()
+            stamped[firstArg()] = secondArg()
+        }
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } coAnswers {
+            val afterId = firstArg<Long>()
+            val limit = secondArg<Int>()
+            // The foreign writer's stamp lands once the first page has been
+            // drained: row 80 — ahead of the cursor — suddenly carries a
+            // real address of its own.
+            if (afterId == 50L && !stamped.containsKey(80L)) stamped[80L] = "/files/downloaded_art/foreign.jpg"
+            rows.filter {
+                val stamp = stamped[it.id]
+                (stamp == null || stamp == "") && it.id > afterId
+            }.take(limit)
+        }
+
+        val result = buildSubject(mode = AlbumCoverStorageMode.COMBINED).doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        // Row 80 was never the walk's to stamp; every other candidate was.
+        assertThat(captured.map { it.first }).isEqualTo((1L..120L).toList() - 80L)
+        coVerify(exactly = 0) { trackDao.setAlbumArtPath(80L, any()) }
     }
 }
