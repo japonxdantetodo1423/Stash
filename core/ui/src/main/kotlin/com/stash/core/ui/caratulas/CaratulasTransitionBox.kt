@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
@@ -60,11 +61,16 @@ import kotlinx.coroutines.delay
  * the forward variant plays.
  *
  * The families route to their geometry: fundidos and desplazamientos drive per-face alpha,
- * scale, translation and blur from the single progress; the 3D rotations swing both faces of one
- * slab around a shared hinge so the hand-off lands edge-on with no blank frame; the compuestos
+ * scale, translation and blur from the single progress; the 3D swings hand both faces over
+ * edge-on with no blank frame (the cube on its restored two-door 90° roll); the compuestos
  * draw the arriving cover through animated shapes (tiles, strips, blinds, circles) clipped at
  * the draw level — one content instance, drawn through up to nine windows, never nine
- * composables. Every family mirrors its geometry when the song change went backward.
+ * composables. Every family mirrors its geometry when the song change went backward, and a
+ * pair block (punto 2) plays the member its direction chose, its own forward variant.
+ *
+ * The box CLIPS to its own bounds (punto 3): a pushed, sliding or swinging face can never
+ * draw over the lyrics or any view outside the box — the outgoing cover leaves cleanly
+ * through the box's edge, in the layer order the renderer had before the regression.
  */
 @Composable
 fun CaratulasTransitionBox(
@@ -132,7 +138,7 @@ fun CaratulasTransitionBox(
         }
     }
 
-    Box(modifier) {
+    Box(modifier.clipToBounds()) {
         if (transition.family == CaratulasFamily.COMPUESTOS) {
             content(settled)
             val key = arriving
@@ -236,6 +242,9 @@ private val CubePivotForward = TransformOrigin(1f, 0.5f)
 /** The cube's hinge coming back: the same shared edge, mirrored. */
 private val CubePivotBackward = TransformOrigin(0f, 0.5f)
 
+/** The cube's restored swing (punto 4): each face turns the edge's full 90°, the two crossing at the middle. */
+private const val CUBE_SWING_DEG = 90f
+
 /**
  * The per-face geometry, read from the single progress [p] inside the graphics layer (a layer
  * update per frame — the composition never rebuilds). [outgoing] is the settled face leaving,
@@ -249,6 +258,14 @@ private fun faceGeometry(
     outgoing: Boolean,
     p: Float,
 ) {
+    // A pair block (punto 2) resolves to the member its direction plays BEFORE any geometry:
+    // the member then plays its own forward variant — the pairing carries the direction, so
+    // no extra mirroring stacks on top of it.
+    val effective = type.member(forward)
+    if (effective != type) {
+        faceGeometry(s, effective, forward = true, outgoing, p)
+        return
+    }
     val w = s.size.width
     val h = s.size.height
     val sign = if (forward) 1f else -1f
@@ -332,19 +349,25 @@ private fun faceGeometry(
             }
         }
         CaratulasTransition.CUBO -> {
-            // A real cube roll: BOTH faces swing around the ONE shared vertical edge (the box's
-            // right border going forward, its left one coming back), the pair covering a 180°
-            // turn of one slab — the outgoing face folding into the screen's depth as the
-            // arriving one unfolds out of it, handing over exactly edge-on at the half. Not two
-            // independent doors hinged at opposite borders: that read as a page turn, not a cube.
-            s.transformOrigin = if (forward) CubePivotForward else CubePivotBackward
-            val angle = sign * 180f * (if (outgoing) p else 1f - p)
-            s.rotationY = angle
+            // The cube restored (punto 4) to the roll that read cleanest — the two-door 90°
+            // swing of the previous engine: the outgoing face hinges on the box's right border
+            // and swings INTO its edge, the arriving one hinges on that SAME edge and swings
+            // out of the depth, so both faces cross visibly at the middle of the turn (the
+            // polish over the old version). The hand-off lands edge-on at the half, with a
+            // hair of overlap (90.5°, not 90°) so the seam never shows a blank sliver, and a
+            // face past its edge never shows its mirrored back. Mirrored coming back.
             s.cameraDistance = 64f * s.density
-            // A face past its edge would show its mirrored back: off with it — with a hair of
-            // overlap kept at the hand-off (90.5°, not 90°) so the edge-on seam never shows a
-            // blank sliver between the two.
-            s.alpha = if (abs(angle) > 90.5f) 0f else 1f
+            if (outgoing) {
+                s.transformOrigin = if (forward) CubePivotForward else CubePivotBackward
+                val angle = -sign * CUBE_SWING_DEG * p
+                s.rotationY = angle
+                s.alpha = if (abs(angle) > 90.5f) 0f else 1f
+            } else {
+                s.transformOrigin = if (forward) CubePivotBackward else CubePivotForward
+                val angle = sign * CUBE_SWING_DEG * (1f - p)
+                s.rotationY = angle
+                s.alpha = if (abs(angle) > 90.5f) 0f else 1f
+            }
         }
         CaratulasTransition.VOLTEO_HORIZONTAL -> {
             // The card flip: both faces pivot at the centre and swing to the edge — the plain
