@@ -1,6 +1,7 @@
 package com.stash.data.download.files
 
 import com.google.common.truth.Truth.assertThat
+import com.stash.core.data.db.dao.LibraryArtDao
 import com.stash.core.data.db.dao.TrackDao
 import com.stash.core.data.prefs.AlbumCoverStoragePreference
 import com.stash.core.model.AlbumCoverStorageMode
@@ -45,6 +46,7 @@ class DownloadedCoverCleanupManagerTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private val trackDao = mockk<TrackDao>(relaxed = true)
+    private val libraryArtDao = mockk<LibraryArtDao>(relaxed = true)
     private val backfillScheduler =
         mockk<DownloadedArtBackfillScheduler>(relaxed = true)
     private val storeDir by lazy { File(tmp.root, DownloadedCoverStore.DIR_NAME) }
@@ -58,6 +60,7 @@ class DownloadedCoverCleanupManagerTest {
         return DownloadedCoverCleanupManager(
             context = mockk(relaxed = true),
             trackDao = trackDao,
+            libraryArtDao = libraryArtDao,
             coverStore = DownloadedCoverStore(storeDir),
             preference = preference,
             backfillScheduler = backfillScheduler,
@@ -307,6 +310,32 @@ class DownloadedCoverCleanupManagerTest {
             CoverCleanupState.Running(processed = 2, total = 2),
             CoverCleanupState.Done(filesDeleted = 0, bytesFreed = 0L, filesKept = 2),
         ).inOrder()
+    }
+
+    @Test
+    fun `a reference that lands after the snapshot keeps the file at its delete`() = runBlocking {
+        // The bulk reference check is a snapshot. A save that stamps its
+        // durable copy after it — a straggling download finishing while the
+        // pass runs — must not lose the file to a decision made before the
+        // row existed: the per-file re-check (audit C2/F4) sees the new row
+        // and keeps the file, and the next run finds it still referenced.
+        val late = cover("cover_aaa.jpg")
+        coEvery { trackDao.distinctAlbumArtPaths() } returnsMany listOf(
+            listOf(late.absolutePath),
+            emptyList(),
+        )
+        coEvery { trackDao.clearAlbumArtPath(any()) } returns Unit
+        // The row appears between the snapshot and the per-file re-check.
+        coEvery { libraryArtDao.countTracksWithAlbumArtPath(late.absolutePath) } returns 1
+
+        val completed = manager().runOnce()
+
+        assertThat(completed).isTrue()
+        assertThat(late.exists()).isTrue()
+        val done = lastDone()
+        assertThat(done.filesDeleted).isEqualTo(0)
+        assertThat(done.filesKept).isEqualTo(1)
+        assertThat(done.bytesFreed).isEqualTo(0L)
     }
 }
 

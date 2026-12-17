@@ -6,6 +6,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
+import com.stash.core.data.db.dao.LibraryArtDao
 import com.stash.core.data.db.dao.TrackDao
 import com.stash.core.data.prefs.AlbumCoverStoragePreference
 import com.stash.core.model.AlbumCoverStorageMode
@@ -63,6 +64,7 @@ sealed interface CoverCleanupState {
 class DownloadedCoverCleanupManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val trackDao: TrackDao,
+    private val libraryArtDao: LibraryArtDao,
     private val coverStore: DownloadedCoverStore,
     private val preference: AlbumCoverStoragePreference,
     private val backfillScheduler: DownloadedArtBackfillScheduler,
@@ -193,10 +195,22 @@ class DownloadedCoverCleanupManager @Inject constructor(
                 // A file a song still shows stays: a leftover cover copy is
                 // harmless, a song with no cover at all is not. And while
                 // the references could not be verified, every file stays:
-                // kept is the only answer an unknown database gives.
+                // kept is the only answer an unknown database gives. The
+                // bulk check above is a snapshot, so each delete re-asks the
+                // live database first (audit C2/F4): a save that stamped its
+                // durable copy after the snapshot — a straggling download
+                // finishing while this pass runs — must not lose the file
+                // to a decision made before the row existed. A re-check
+                // that itself fails keeps the file, like the bulk one does.
                 val inUse = !referencesVerifiable ||
                     file.absolutePath in failedToClear ||
-                    file.absolutePath in stillReferenced
+                    file.absolutePath in stillReferenced ||
+                    runCatching { libraryArtDao.countTracksWithAlbumArtPath(file.absolutePath) > 0 }
+                        .getOrElse { e ->
+                            if (e is CancellationException) throw e
+                            Log.w(TAG, "re-checking the references for ${file.name} failed; the file stays: " + e.message)
+                            true
+                        }
                 if (inUse) {
                     kept++
                 } else if (runCatching { file.delete() }.getOrDefault(false)) {
