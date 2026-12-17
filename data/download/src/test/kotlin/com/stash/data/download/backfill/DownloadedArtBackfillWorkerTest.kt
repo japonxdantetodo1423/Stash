@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import com.google.common.truth.Truth.assertThat
+import com.stash.core.data.db.dao.LibraryArtDao
 import com.stash.core.data.db.dao.TrackDao
 import com.stash.core.data.db.entity.TrackEntity
 import com.stash.core.data.prefs.AlbumCoverStoragePreference
@@ -44,10 +45,11 @@ import java.io.File
  *  - Every row is stamped exactly once — and a row that KEEPS matching
  *    the query after its stamp (the re-checked sentinel re-stamped `""`, a
  *    kept `embedded:` address) is stamped once and walked past, not
- *    re-delivered for ever (audit A1).
+ *    re-delivered for ever (audit A1; the keyset cursor makes that
+ *    structural — audit F2, 2026-12-10).
  *  - A row whose stamp write fails ends the run with `Result.retry()`:
- *    the loop never re-selects an unstamped row forever (the offset-0
- *    query would return it on every pass otherwise).
+ *    the loop stops on the row it could not stamp instead of spinning on
+ *    it, and the retried run walks from the library's head.
  *  - A copy-writing mode re-checks rows already carrying an `embedded:`
  *    address (the mode-switch re-derivation), and the read-from-audio-files
  *    mode leaves them alone.
@@ -59,6 +61,7 @@ class DownloadedArtBackfillWorkerTest {
     private val context: Context = mockk(relaxed = true)
     private val workerParams: WorkerParameters = mockk(relaxed = true)
     private val trackDao: TrackDao = mockk(relaxed = true)
+    private val libraryArtDao: LibraryArtDao = mockk(relaxed = true)
     private val albumArtCache: AlbumArtCache = mockk(relaxed = true)
     private val pictureReader: EmbeddedPictureReader = mockk(relaxed = true)
     private val coverStore by lazy { DownloadedCoverStore(File(tmp.root, "downloaded_art")) }
@@ -85,6 +88,7 @@ class DownloadedArtBackfillWorkerTest {
             appContext = context,
             params = workerParams,
             trackDao = trackDao,
+            libraryArtDao = libraryArtDao,
             albumArtCache = albumArtCache,
             pictureReader = pictureReader,
             coverStore = coverStore,
@@ -118,7 +122,7 @@ class DownloadedArtBackfillWorkerTest {
 
     @Test
     fun `empty library returns success without touching any row`() = runTest {
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } returns emptyList()
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } returns emptyList()
 
         val result = buildSubject().doWork()
 
@@ -131,7 +135,7 @@ class DownloadedArtBackfillWorkerTest {
     fun `a row with embedded art gets the durable path and the URL rung is skipped`() = runTest {
         val embedded = ByteArray(300) { it.toByte() }
         coEvery { pictureReader.read("/music/1.flac") } returns embedded
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } returnsMany listOf(
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } returnsMany listOf(
             listOf(stubEntity(id = 1)),
             emptyList(),
         )
@@ -150,7 +154,7 @@ class DownloadedArtBackfillWorkerTest {
     fun `read-from-audio-files addresses the row's own file and writes no copy`() = runTest {
         val embedded = ByteArray(300) { it.toByte() }
         coEvery { pictureReader.read("/music/1.flac") } returns embedded
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } returnsMany listOf(
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } returnsMany listOf(
             listOf(stubEntity(id = 1)),
             emptyList(),
         )
@@ -172,7 +176,7 @@ class DownloadedArtBackfillWorkerTest {
         val artFile = File(tmp.root, "cache-art.jpg").apply { writeBytes(ByteArray(128) { 9 }) }
         coEvery { albumArtCache.resolveArt(any()) } returns artFile
         every { albumArtCache.persistArtFile(artFile) } returns "/files/downloaded_art/cover_abc.jpg"
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } returnsMany listOf(
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } returnsMany listOf(
             listOf(stubEntity(id = 10), stubEntity(id = 11, albumArtUrl = "https://i.scdn.co/image/abc")),
             emptyList(),
         )
@@ -190,7 +194,7 @@ class DownloadedArtBackfillWorkerTest {
     @Test
     fun `read-from-audio-files skips the URL rung entirely`() = runTest {
         coEvery { pictureReader.read("/music/2.flac") } returns null
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } returnsMany listOf(
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } returnsMany listOf(
             listOf(stubEntity(id = 2, albumArtUrl = "https://i.scdn.co/image/abc")),
             emptyList(),
         )
@@ -209,7 +213,7 @@ class DownloadedArtBackfillWorkerTest {
     @Test
     fun `a row with nothing embedded and no URL gets the checked-and-none sentinel`() = runTest {
         coEvery { pictureReader.read("/music/2.flac") } returns null
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } returnsMany listOf(
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } returnsMany listOf(
             listOf(stubEntity(id = 2)),
             emptyList(),
         )
@@ -228,7 +232,7 @@ class DownloadedArtBackfillWorkerTest {
         coEvery { pictureReader.read("/music/3.flac") } returns null
         coEvery { albumArtCache.resolveArt(any()) } returns artFile
         every { albumArtCache.persistArtFile(artFile) } returns "/files/downloaded_art/cover_abc.jpg"
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } returnsMany listOf(
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } returnsMany listOf(
             listOf(entity),
             emptyList(),
         )
@@ -244,7 +248,7 @@ class DownloadedArtBackfillWorkerTest {
     fun `every row is stamped exactly once, however it ends`() = runTest {
         val embedded = ByteArray(64) { 1 }
         coEvery { pictureReader.read(any()) } returnsMany listOf(embedded, null, embedded)
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } returnsMany listOf(
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } returnsMany listOf(
             listOf(
                 stubEntity(id = 10),
                 stubEntity(id = 11),
@@ -264,7 +268,7 @@ class DownloadedArtBackfillWorkerTest {
     @Test
     fun `a failed stamp write ends the run with retry instead of looping forever`() = runTest {
         // The row never leaves the candidate set: its stamp write fails.
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } returns listOf(stubEntity(id = 20))
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } returns listOf(stubEntity(id = 20))
         coEvery { pictureReader.read(any()) } returns null
         coEvery { trackDao.setAlbumArtPath(any(), any()) } throws RuntimeException("disk full")
 
@@ -281,11 +285,11 @@ class DownloadedArtBackfillWorkerTest {
         val embedded = ByteArray(32) { 2 }
         coEvery { pictureReader.read("/music/5.flac") } returns embedded
         // The permanent mode's query includes the embedded: rows...
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), includeEmbedded = true, includeChecked = any()) } returnsMany listOf(
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), includeEmbedded = true, includeChecked = any()) } returnsMany listOf(
             listOf(stubEntity(id = 5, albumArtPath = "embedded:/music/5.flac")),
             emptyList(),
         )
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), includeEmbedded = false, includeChecked = any()) } returns emptyList()
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), includeEmbedded = false, includeChecked = any()) } returns emptyList()
         setUpCapture()
 
         val result = buildSubject(mode = AlbumCoverStorageMode.PERMANENT).doWork()
@@ -301,14 +305,14 @@ class DownloadedArtBackfillWorkerTest {
         // carries its own picture — the very condition that query selects
         // on. Re-deriving those rows would hand the same row back for
         // ever, so the mode must not ask for them.
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), includeEmbedded = true, includeChecked = any()) } returns emptyList()
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), includeEmbedded = false, includeChecked = any()) } returns emptyList()
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), includeEmbedded = true, includeChecked = any()) } returns emptyList()
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), includeEmbedded = false, includeChecked = any()) } returns emptyList()
         setUpCapture()
 
         val result = buildSubject(mode = AlbumCoverStorageMode.COMBINED).doWork()
 
         assertEquals(ListenableWorker.Result.success(), result)
-        coVerify(exactly = 0) { trackDao.getTracksNeedingDownloadedArt(any(), any(), includeEmbedded = true, includeChecked = any()) }
+        coVerify(exactly = 0) { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), includeEmbedded = true, includeChecked = any()) }
     }
 
     @Test
@@ -317,12 +321,12 @@ class DownloadedArtBackfillWorkerTest {
         // force": after a switch those rows are worth another look, or a
         // song with no cover under one mode keeps none under the next.
         appliedMode += AlbumCoverStorageMode.ORIGINAL
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } returns emptyList()
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } returns emptyList()
 
         val result = buildSubject(mode = AlbumCoverStorageMode.COMBINED).doWork()
 
         assertEquals(ListenableWorker.Result.success(), result)
-        coVerify { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), includeChecked = true) }
+        coVerify { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), includeChecked = true) }
     }
 
     @Test
@@ -330,10 +334,10 @@ class DownloadedArtBackfillWorkerTest {
         // The audit-A1 starvation case, played against a faithful fake of
         // the candidate query: every row re-stamps "" (no art anywhere), so
         // every row KEEPS matching the includeChecked selection — exactly
-        // the rows the old fixed offset of 0 re-delivered for ever while
-        // the seen-filter drained the page and ended the pass after the
-        // first 50. The walk must advance past the drained pages and visit
-        // the whole library.
+        // the rows an OFFSET walk re-delivered page after page while its
+        // seen-filter drained them (audit A1), and the case a shrinking
+        // set made worse for the offset advance (audit F2, 2026-12-10).
+        // The cursor walk must visit the whole library anyway.
         appliedMode += AlbumCoverStorageMode.ORIGINAL
         coEvery { pictureReader.read(any()) } returns null
         val rows = (1L..120L).map { stubEntity(id = it) }
@@ -345,10 +349,10 @@ class DownloadedArtBackfillWorkerTest {
             captured += firstArg<Long>() to secondArg<String>()
             stamped[firstArg()] = secondArg()
         }
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } coAnswers {
-            val limit = firstArg<Int>()
-            val offset = secondArg<Int>()
-            rows.filter { (stamped[it.id] ?: "") == "" }.drop(offset).take(limit)
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } coAnswers {
+            val afterId = firstArg<Long>()
+            val limit = secondArg<Int>()
+            rows.filter { (stamped[it.id] ?: "") == "" && it.id > afterId }.take(limit)
         }
 
         val result = buildSubject(mode = AlbumCoverStorageMode.COMBINED).doWork()
@@ -367,7 +371,7 @@ class DownloadedArtBackfillWorkerTest {
         appliedMode += AlbumCoverStorageMode.ORIGINAL
         coEvery { pictureReader.read(any()) } returns null
         coEvery { albumArtCache.resolveArt(any()) } returns null
-        coEvery { trackDao.getTracksNeedingDownloadedArt(any(), any(), any(), any()) } returnsMany listOf(
+        coEvery { libraryArtDao.getTracksNeedingDownloadedArtAfter(any(), any(), any(), any()) } returnsMany listOf(
             listOf(stubEntity(id = 9, albumArtUrl = "https://i.scdn.co/image/9", albumArtPath = "embedded:/music/9.flac")),
             emptyList(),
         )

@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.stash.core.data.db.dao.LibraryArtDao
 import com.stash.core.data.db.dao.TrackDao
 import com.stash.core.data.db.entity.TrackEntity
 import com.stash.core.data.mapper.toDomain
@@ -24,18 +25,19 @@ import dagger.assisted.AssistedInject
  * is dead offline — so their library rows go blank until this pass runs.
  *
  * ## Loop shape
- * `getTracksNeedingDownloadedArt(limit=50, offset=…)` is called repeatedly.
- * A row usually leaves the `WHERE … album_art_path IS NULL` result set the
- * moment [TrackDao.setAlbumArtPath] fires with a cover address — but a
- * re-checked row can KEEP matching after its stamp: the `""` sentinel
- * re-stamped `""` again, or a kept `embedded:` address (a failed
- * re-derivation, see below). A page that is entirely such rows would end
- * the pass after the seen-filter drained it, leaving the rest of the
- * library unvisited (audit A1: only the first page was ever re-checked).
- * When that happens the walk ADVANCES past that page's rows — they all sit
- * at the head of the result set, in id order, already processed — so every
- * row is still visited; an empty page ends the loop, and a cancel mid-pass
- * leaves processed rows stamped and the next run picks up the rest.
+ * `LibraryArtDao.getTracksNeedingDownloadedArtAfter(afterId=…, limit=50)` is
+ * called repeatedly, each page asking for ids AFTER the highest one
+ * processed so far. A row usually leaves the `WHERE … album_art_path IS
+ * NULL` result set the moment [TrackDao.setAlbumArtPath] fires with a cover
+ * address — but a re-checked row can KEEP matching after its stamp: the `""`
+ * sentinel re-stamped `""` again, or a kept `embedded:` address (a failed
+ * re-derivation, see below). The cursor walks past such a row all the same,
+ * so every candidate is delivered exactly once — the fixes for the walks
+ * that preceded this one (audit A1: only the first page was ever
+ * re-checked; audit F2, 2026-12-10: an OFFSET walk could skip candidates
+ * the shrinking result set shifted behind the offset). An empty page ends
+ * the loop, and a cancel mid-pass leaves processed rows stamped and the
+ * next run picks up the rest.
  *
  * ## Per row, two rungs
  *  1. The picture embedded in the audio file itself
@@ -96,6 +98,7 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val trackDao: TrackDao,
+    private val libraryArtDao: LibraryArtDao,
     private val albumArtCache: AlbumArtCache,
     private val pictureReader: EmbeddedPictureReader,
     private val coverStore: DownloadedCoverStore,
@@ -108,8 +111,8 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
         // Only the permanent mode re-checks rows already carrying an
         // "embedded:" address: a switch to it asked for durable copies, and
         // a re-derived row leaves with a copy. A re-derivation that FAILS
-        // keeps the address (see processEntity) — the seen-filter and the
-        // page advance are what keep that from looping.
+        // keeps the address (see processEntity) — the cursor is what keeps
+        // that from looping.
         //
         // The other modes must NOT re-check them: the combined mode derives
         // an "embedded:" address for a file that carries its own picture —
@@ -124,22 +127,24 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
         // have had it).
         val includeChecked = runCatching { preference.modeChangedSinceApplied() }
             .getOrDefault(false)
-        // Safety net: a row that stays in the result set after its stamp
-        // (a re-checked sentinel re-stamped "", a kept "embedded:"
-        // address) is stamped once and then skipped, so the sweep always
-        // ends — and when a whole page is such rows, the offset advances
-        // past them rather than ending the pass with the tail of the
-        // library unvisited (audit A1).
-        val seen = HashSet<Long>()
-        var offset = 0
+        // The walk itself is a keyset cursor (audit F2, 2026-12-10): every
+        // page asks for ids AFTER the highest one this run has processed,
+        // so the candidate set shrinking under the walk — a row stamped
+        // with a real address leaves the set and everything behind it
+        // shifts forward — can never park an unvisited row inside a span
+        // the offset already skipped. Every candidate is delivered exactly
+        // once; a row that keeps matching after its stamp (the "" sentinel
+        // re-stamped "", a kept "embedded:" address) is stamped once and
+        // the cursor moves past it.
+        var lastId = 0L
         while (true) {
-            val raw = trackDao.getTracksNeedingDownloadedArt(
-                BATCH_SIZE,
-                offset = offset,
+            val batch = libraryArtDao.getTracksNeedingDownloadedArtAfter(
+                afterId = lastId,
+                limit = BATCH_SIZE,
                 includeEmbedded = includeEmbedded,
                 includeChecked = includeChecked,
             )
-            if (raw.isEmpty()) {
+            if (batch.isEmpty()) {
                 // A mode switch that landed while this pass ran must not be
                 // recorded as applied (audit A6): the rows this pass stamped
                 // under the OLD mode have not been re-checked under the new
@@ -153,26 +158,17 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
                 }
                 return Result.success()
             }
-            val batch = raw.filter { seen.add(it.id) }
-            if (batch.isEmpty()) {
-                // Every row of this page was processed and kept matching the
-                // query. They sit at the head of the result set, in id
-                // order, all of them behind this walk — advancing past the
-                // page visits the rows after them, which is exactly what
-                // the old fixed offset of 0 failed to do.
-                offset += raw.size
-                continue
-            }
             for (entity in batch) {
-                // A failed stamp write leaves the row IS NULL, so the next
-                // offset-0 query would select it again forever. Stop the run
-                // and let WorkManager's backoff retry instead.
+                // A failed stamp write leaves the row unstamped, so the run
+                // stops and WorkManager's backoff retries instead of this
+                // loop spinning on it; the retried run walks from the
+                // library's head, and every row stamped before the failure
+                // stays stamped.
                 if (!processEntity(entity, mode)) return Result.retry()
             }
-            // Rows that got a real address left the set behind this page's
-            // head; the next page at the same offset re-delivers whatever
-            // stayed for the seen-filter to drop, and the walk only moves
-            // forward through pages it has genuinely drained.
+            // Rows are delivered in id order, so the batch's highest id is
+            // exactly the cursor's next position.
+            lastId = batch.last().id
         }
     }
 
@@ -217,8 +213,8 @@ class DownloadedArtBackfillWorker @AssistedInject constructor(
         // re-selected by [includeEmbedded] precisely because it draws.
         // Stamping the checked-and-none sentinel here would park the row
         // coverless until the next release's sweep (audit A5); the address
-        // stays, the seen-filter and the page advance keep the walk moving,
-        // and the next mode switch or release tries again.
+        // stays, the cursor keeps the walk moving, and the next mode
+        // switch or release tries again.
         if (fromUrl == null && EmbeddedArtSource.isEmbedded(entity.albumArtPath)) {
             return stamp(entity.id, entity.albumArtPath)
         }
