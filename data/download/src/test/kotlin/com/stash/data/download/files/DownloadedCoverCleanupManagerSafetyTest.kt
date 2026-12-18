@@ -1,6 +1,7 @@
 package com.stash.data.download.files
 
 import com.google.common.truth.Truth.assertThat
+import com.stash.core.data.db.dao.LibraryArtDao
 import com.stash.core.data.db.dao.TrackDao
 import com.stash.core.data.prefs.AlbumCoverStoragePreference
 import com.stash.core.model.AlbumCoverStorageMode
@@ -33,6 +34,7 @@ class DownloadedCoverCleanupManagerSafetyTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private val trackDao = mockk<TrackDao>(relaxed = true)
+    private val libraryArtDao = mockk<LibraryArtDao>(relaxed = true)
     private val backfillScheduler =
         mockk<DownloadedArtBackfillScheduler>(relaxed = true)
     private val storeDir by lazy { File(tmp.root, DownloadedCoverStore.DIR_NAME) }
@@ -46,6 +48,7 @@ class DownloadedCoverCleanupManagerSafetyTest {
         return DownloadedCoverCleanupManager(
             context = mockk(relaxed = true),
             trackDao = trackDao,
+            libraryArtDao = libraryArtDao,
             coverStore = DownloadedCoverStore(storeDir),
             preference = preference,
             backfillScheduler = backfillScheduler,
