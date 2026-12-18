@@ -1,21 +1,6 @@
 package com.stash.core.data.radio.intelligence
 
 /**
- * The Smart Radio's own words. Pure Kotlin: no Android, no player, no database — everything here is
- * decided by [com.stash.core.data.radio.intelligence] and only applied elsewhere.
- *
- * Design (conversations 2026-12-14 and 2026-12-15, "Stash Smart Radio", correction 2026-12-19):
- * - A station's engine (Stash v2, Classic, YouTube Music) still provides the candidates; Stash
- *   learns from the listener and *re-ranks* them. The engines collaborate, none is replaced.
- * - The dynamic queue updates only the future: what already played, the song playing and the song
- *   the player is already lining up (crossfade, prefetch) are never touched.
- * - THREE learning profiles, combinable per radio (the design's section 2): the app's GLOBAL
- *   profile, a SHARED profile the contributing radios hold in common, and each radio's OWN
- *   profile. A radio decides independently which to consult and which to contribute to — never
- *   an exclusive pick among them.
- */
-
-/**
  * How a station learns. `OFF` is the radio exactly as it was: the engine's order, no re-ranking.
  * `INDEPENDENT` is one radio learning on its own; `GLOBAL` shares what the whole app knows
  * (the global profile) and what it learns goes back to it.
@@ -141,11 +126,13 @@ enum class RadioDiscoveryLevel(val key: String, val knownTarget: Double) {
 /**
  * One station's Smart Radio configuration, read once when the station starts (a per-radio choice).
  * [policy] is the three profiles' combination for this radio; [learningMode] is its compatibility
- * summary, kept for every stored row and every old read of it.
+ * summary, kept for every stored row and every old read of it. A direct call that names only the
+ * mode gets that mode's policy — so an explicit `SmartRadioConfig(learningMode = GLOBAL)` keeps its
+ * global behavior, exactly as before the policy existed.
  */
 data class SmartRadioConfig(
     val learningMode: RadioLearningMode = RadioLearningMode.INDEPENDENT,
-    val policy: RadioProfilePolicy = RadioProfilePolicy.of(RadioLearningMode.INDEPENDENT),
+    val policy: RadioProfilePolicy = RadioProfilePolicy.of(learningMode),
     val queueSize: RadioQueueSizeMode = RadioQueueSizeMode.UNLIMITED,
     val discovery: RadioDiscoveryLevel = RadioDiscoveryLevel.BALANCED,
 ) {

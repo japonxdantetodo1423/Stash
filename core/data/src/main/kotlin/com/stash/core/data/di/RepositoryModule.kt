@@ -89,6 +89,13 @@ abstract class RepositoryModule {
         impl: com.stash.core.data.radio.intelligence.StashRadioIntelligenceEngineImpl,
     ): com.stash.core.data.radio.intelligence.StashRadioIntelligenceEngine
 
+    /** The Smart Radio's persistent learning memory: the shared/global profiles, events, feedback, ratings. */
+    @Binds
+    @Singleton
+    abstract fun bindRadioProfiles(
+        impl: com.stash.core.data.radio.intelligence.DataStoreRadioProfiles,
+    ): com.stash.core.data.radio.intelligence.RadioProfiles
+
     /** The Stash engine (v2) is always in the graph: it is what [RadioEngines.active] falls back to first. */
     @Binds
     @IntoSet
