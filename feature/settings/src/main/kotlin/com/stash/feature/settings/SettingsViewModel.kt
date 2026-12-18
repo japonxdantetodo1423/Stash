@@ -155,6 +155,7 @@ class SettingsViewModel @Inject constructor(
     private val radioEngines: com.stash.core.data.radio.RadioEngines,
     private val radioStartPreference: com.stash.core.data.prefs.RadioStartPreference,
     private val radioDepthPreference: com.stash.core.data.prefs.RadioDepthPreference,
+    private val smartRadioPreference: com.stash.core.data.prefs.SmartRadioPreference = com.stash.core.data.prefs.SmartRadioPreference.Default,
     private val headphonePreference: com.stash.core.data.prefs.HeadphonePreference,
     private val databaseBackupManager: DatabaseBackupManager,
     private val listenBrainzPreference: com.stash.core.data.listenbrainz.ListenBrainzPreference,
@@ -538,6 +539,46 @@ class SettingsViewModel @Inject constructor(
 
     fun onRadioReachChange(reach: com.stash.core.data.radio.v2.RadioDepth) {
         viewModelScope.launch { radioDepthPreference.setDepth(reach) }
+    }
+
+    /** The Smart Radio's app-wide defaults (a station takes its own snapshot as it starts). */
+    val smartRadioLearning: kotlinx.coroutines.flow.StateFlow<com.stash.core.data.radio.intelligence.RadioLearningMode> =
+        smartRadioPreference.config
+            .map { it.learningMode }
+            .stateIn(
+                viewModelScope,
+                kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+                com.stash.core.data.radio.intelligence.RadioLearningMode.INDEPENDENT,
+            )
+
+    fun onSmartRadioLearningChange(mode: com.stash.core.data.radio.intelligence.RadioLearningMode) {
+        viewModelScope.launch { smartRadioPreference.setLearningMode(mode) }
+    }
+
+    val smartRadioQueueSize: kotlinx.coroutines.flow.StateFlow<com.stash.core.data.radio.intelligence.RadioQueueSizeMode> =
+        smartRadioPreference.config
+            .map { it.queueSize }
+            .stateIn(
+                viewModelScope,
+                kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+                com.stash.core.data.radio.intelligence.RadioQueueSizeMode.UNLIMITED,
+            )
+
+    fun onSmartRadioQueueSizeChange(size: com.stash.core.data.radio.intelligence.RadioQueueSizeMode) {
+        viewModelScope.launch { smartRadioPreference.setQueueSize(size) }
+    }
+
+    val smartRadioDiscovery: kotlinx.coroutines.flow.StateFlow<com.stash.core.data.radio.intelligence.RadioDiscoveryLevel> =
+        smartRadioPreference.config
+            .map { it.discovery }
+            .stateIn(
+                viewModelScope,
+                kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+                com.stash.core.data.radio.intelligence.RadioDiscoveryLevel.BALANCED,
+            )
+
+    fun onSmartRadioDiscoveryChange(level: com.stash.core.data.radio.intelligence.RadioDiscoveryLevel) {
+        viewModelScope.launch { smartRadioPreference.setDiscovery(level) }
     }
 
     val crossfadeEnabled: kotlinx.coroutines.flow.StateFlow<Boolean> =

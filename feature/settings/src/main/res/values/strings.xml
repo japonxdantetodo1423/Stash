@@ -2032,4 +2032,30 @@
     <string name="account_problem_old_key">This phone has the key from before you signed out everywhere. Sign in on it again first.</string>
     <string name="account_problem_everywhere_unfinished">Sign out everywhere hasn\'t finished. Run it again from this phone first.</string>
     <string name="account_problem_still_working">Still finishing the last try. Wait a moment, then try again.</string>
+
+    <!-- Smart Radio (design 2026-12-14/15): stations that learn from the listener and keep their
+         future re-ordered by what they learnt. -->
+    <string name="settings_smart_radio_learning_title">Radio learning</string>
+    <string name="settings_smart_radio_learning_desc">How a station learns from your plays, skips and likes. A station takes this choice as it starts.</string>
+    <string name="settings_smart_radio_learning_off">Off</string>
+    <string name="settings_smart_radio_learning_off_note">The radio as it has always been: the engine\'s own order, nothing re-ordered.</string>
+    <string name="settings_smart_radio_learning_independent">Each station on its own</string>
+    <string name="settings_smart_radio_learning_independent_note">One radio learns on its own: every station starts fresh and keeps its own lessons.</string>
+    <string name="settings_smart_radio_learning_global">Shared with your history</string>
+    <string name="settings_smart_radio_learning_global_note">Every station also draws on what the whole app knows about you, and what it learns goes back there.</string>
+    <string name="settings_smart_radio_queue_size_title">Radio queue size</string>
+    <string name="settings_smart_radio_queue_size_desc">How many songs a station keeps queued ahead, refilled as it plays.</string>
+    <string name="settings_smart_radio_queue_size_50">50 songs</string>
+    <string name="settings_smart_radio_queue_size_75">75 songs</string>
+    <string name="settings_smart_radio_queue_size_100">100 songs</string>
+    <string name="settings_smart_radio_queue_size_unlimited">No limit</string>
+    <string name="settings_smart_radio_queue_size_note">A smaller queue re-orders sooner; no limit grows as it always has.</string>
+    <string name="settings_smart_radio_discovery_title">Radio discovery</string>
+    <string name="settings_smart_radio_discovery_desc">The mix between songs you know and songs to discover.</string>
+    <string name="settings_smart_radio_discovery_known">Only known</string>
+    <string name="settings_smart_radio_discovery_mostly_known">Mostly known</string>
+    <string name="settings_smart_radio_discovery_balanced">Balanced</string>
+    <string name="settings_smart_radio_discovery_mostly_discovery">Mostly discovery</string>
+    <string name="settings_smart_radio_discovery_full">All discovery</string>
+    <string name="settings_smart_radio_discovery_note">Known songs are ones you played, liked or keep repeating; the rest is what the station found for you.</string>
 </resources>

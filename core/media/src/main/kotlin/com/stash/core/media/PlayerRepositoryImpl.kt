@@ -21,6 +21,10 @@ import com.stash.core.data.db.entity.TrackEntity
 import com.stash.core.data.library.TrackSourceRule
 import com.stash.core.data.mapper.toDomain
 import com.stash.core.data.prefs.StreamingPreference
+import com.stash.core.data.radio.intelligence.QueuedSong
+import com.stash.core.data.radio.intelligence.RadioObservation
+import com.stash.core.data.radio.intelligence.RadioQueueManager
+import com.stash.core.data.radio.intelligence.StashRadioIntelligenceEngine
 import com.stash.core.data.repository.MusicRepository
 import com.stash.core.media.diagnostics.PlaybackDiagnosticsLog
 import com.stash.core.media.service.StashPlaybackService
@@ -150,6 +154,10 @@ class PlayerRepositoryImpl @Inject constructor(
     // "Start radio right away" (Settings > Playback). Off in hand-built tests: a radio button opens the sheet.
     private val radioStartPreference: com.stash.core.data.prefs.RadioStartPreference =
         com.stash.core.data.prefs.RadioStartPreference.Off,
+    // The Smart Radio (design 2026-12-14/15): stations that learn from the listener and keep their
+    // future re-ordered by what they learnt. Null in hand-built tests: every station then plays
+    // exactly as it always did — the engine is the only thing behind these hooks.
+    private val smartRadio: StashRadioIntelligenceEngine? = null,
 ) : PlayerRepository {
 
     /**
@@ -638,6 +646,21 @@ class PlayerRepositoryImpl @Inject constructor(
 
     private val radioGrowMutex = Mutex()
 
+    /**
+     * The Smart Radio's hooks (dynamic queue + learning). Everything below runs only while a
+     * station the engine has a session for is the queue's owner; every hook is a no-op with the
+     * engine null (hand-built tests) or with learning off. Main thread, like the queue it reads.
+     */
+    private fun smartEngine(): StashRadioIntelligenceEngine? = smartRadio?.takeIf { it.active }
+
+    /** The clock the Smart Radio's hooks read. Test seam. */
+    internal var smartNow: () -> Long = System::currentTimeMillis
+
+    /** The song a [skipNext] is leaving, with how far in it was, until the transition reads it. */
+    private class SmartPendingSkip(val trackId: Long, val ratio: Float)
+
+    private var smartPendingSkip: SmartPendingSkip? = null
+
     /** What actually played, for Back under shuffle ([skipPrevious]). Main thread. */
     private val playHistory = PlayHistory()
 
@@ -838,6 +861,16 @@ class PlayerRepositoryImpl @Inject constructor(
             // existing local-error recovery can advance to the next valid item.
             prepareExplicitTimelineTarget(controller, nextIndex, nextTrack)
         }
+        // The Smart Radio's lesson first, while the song and its position are still here: how far
+        // in it was tells the profile whether this was a verdict or a "finished, moving on".
+        if (smartRadio?.active == true) {
+            val current = _playerState.value.currentTrack
+            if (current != null && current.id != 0L) {
+                val duration = controller.duration
+                val ratio = if (duration > 0) (controller.currentPosition.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                smartPendingSkip = SmartPendingSkip(current.id, ratio)
+            }
+        }
         controller.seekToNextMediaItem()
     }
 
@@ -1031,6 +1064,8 @@ class PlayerRepositoryImpl @Inject constructor(
         radioActive = false
         radioStation = null
         _radioSeedLabel.value = null
+        // The Smart Radio session went with the station it belonged to.
+        smartRadio?.takeIf { it.active }?.stationEnded(smartNow())
         // A new queue has a new end: its last song may seed a station even if it did before (an album played again).
         autoplayTriedTrackId = null
         currentSource = source
@@ -2009,6 +2044,7 @@ class PlayerRepositoryImpl @Inject constructor(
         radioActive = false
         radioStation = null
         _radioSeedLabel.value = null
+        smartRadio?.takeIf { it.active }?.stationEnded(smartNow())
         // setQueueInternal owns the logical-queue bookkeeping and playback
         // start; the pre-shuffled list IS the playback order, so Media3's
         // shuffleModeEnabled stays untouched as before.
@@ -2055,6 +2091,20 @@ class PlayerRepositoryImpl @Inject constructor(
         // Library ids before queueing: the generator's ids are videoId hashes with no row, so a
         // saved radio queue resumed into nothing after the app was closed (withQueueIdentity).
         val firstBatch = generated.map { it.withQueueIdentity() }
+        // The Smart Radio opens the station's session here: the batch it queues below is the one
+        // the listener's taste asks for (the engine's first song kept, as the player and the
+        // sheet's preview both expect), and the session's own songs — the only ones it may ever
+        // re-order — are named now. Null (learning off, or a hand-built test player) keeps the
+        // engine's own batch, untouched.
+        val opening = smartRadio?.stationStarted(
+            seedLabel = smartSeedLabel(seed),
+            seedArtists = smartSeedArtists(seed),
+            engineKey = station.javaClass.simpleName,
+            station = station,
+            firstBatch = firstBatch,
+            nowMs = smartNow(),
+        )
+        val stationBatch = opening?.ordered?.takeIf { it.size == firstBatch.size } ?: firstBatch
         radioStation = station
         radioActive = true
         // Only ONE grower may run: startRadio bypasses setQueueInternal (which is
@@ -2087,8 +2137,8 @@ class PlayerRepositoryImpl @Inject constructor(
             controller.mediaItemCount > 0
         ) {
             val seedKey = trackIdentity(songSeed.title, songSeed.artist)
-            val seedTrack = firstBatch.firstOrNull { trackIdentity(it.title, it.artist) == seedKey }
-            val discoveries = firstBatch.filter { it !== seedTrack }
+            val seedTrack = stationBatch.firstOrNull { trackIdentity(it.title, it.artist) == seedKey }
+            val discoveries = stationBatch.filter { it !== seedTrack }
             currentQueueTracks = listOfNotNull(seedTrack) + discoveries
             val curIdx = controller.currentMediaItemIndex
             if (curIdx + 1 < controller.mediaItemCount) {
@@ -2097,14 +2147,24 @@ class PlayerRepositoryImpl @Inject constructor(
             if (curIdx > 0) controller.removeMediaItems(0, curIdx)
             controller.addMediaItems(discoveries.map { it.toQueueMediaItem() })
             // No prepare/play/seek — the current item keeps playing uninterrupted.
+            // The Smart Radio session's own songs (the only ones it may re-order) are named now,
+            // and a limited queue mode fills to its size through the same append path a grow uses.
+            smartEngine()?.let { engine ->
+                engine.queued(discoveries, firstCopy = 0, nowMs = smartNow())
+                growSmartRadioToTarget(controller)
+            }
         } else {
             // Fresh station (artist radio, song ⋮ menu on a non-playing row):
             // replace the queue and start from the top.
-            currentQueueTracks = firstBatch
+            currentQueueTracks = stationBatch
             resetPlayHistory()
-            controller.setMediaItems(firstBatch.map { it.toQueueMediaItem() }, 0, 0L)
+            controller.setMediaItems(stationBatch.map { it.toQueueMediaItem() }, 0, 0L)
             controller.prepare()
             controller.play()
+            smartEngine()?.let { engine ->
+                engine.queued(stationBatch, firstCopy = 0, nowMs = smartNow())
+                growSmartRadioToTarget(controller)
+            }
         }
         val seedLabel = when (seed) {
             is com.stash.core.data.radio.RadioSeed.Artist -> seed.name
@@ -2146,6 +2206,9 @@ class PlayerRepositoryImpl @Inject constructor(
         _radioSeedLabel.value = null
         currentSource = com.stash.core.model.PlaybackSource.Unknown
         sourceTrackIds = emptySet()
+        // The Smart Radio session ended with the station (synchronously, so a station that starts
+        // a beat later — the queue the user just picked — can never have its row closed by this one).
+        smartRadio?.takeIf { it.active }?.stationEnded(smartNow())
     }
 
     /**
@@ -2192,7 +2255,22 @@ class PlayerRepositoryImpl @Inject constructor(
         }
         val fresh = notQueuedYet(controller, discoveries)
         if (fresh.isEmpty()) return AutoplayRadioOutcome.NoStation
-        appendStationSongs(controller, fresh)
+        // The Smart Radio opens its session for the appended station: the songs it appends below
+        // are the ones the listener's taste asks for, and only they will ever be re-ordered.
+        val smartOpening = smartRadio?.stationStarted(
+            seedLabel = seed.title,
+            seedArtists = listOf(seed.artist),
+            engineKey = station.javaClass.simpleName,
+            station = station,
+            firstBatch = fresh,
+            nowMs = smartNow(),
+        )
+        val orderedFresh = smartOpening?.ordered?.takeIf { it.size == fresh.size } ?: fresh
+        appendStationSongs(controller, orderedFresh)
+        smartEngine()?.let { engine ->
+            engine.queued(orderedFresh, firstCopy = 0, nowMs = smartNow())
+            growSmartRadioToTarget(controller)
+        }
         radioStation = station
         radioActive = true
         // Only one grower (see startRadio): library shuffle was off, or no station would have been wanted.
@@ -2311,7 +2389,17 @@ class PlayerRepositoryImpl @Inject constructor(
             // An empty player has no station queue to extend: appending would make the batch a new queue.
             val controller = controllerDeferred?.takeIf { it.mediaItemCount > 0 } ?: return
             val station = radioStation ?: return
-            val batch = station.nextBatch()
+            val engine = smartEngine()
+            // The Smart Radio fills its pool ahead and re-ranks what it hands over; a limited queue
+            // mode asks for exactly its refill (and nothing at all once the queue is at its size).
+            val batch: List<Track> = if (engine != null) {
+                val remaining = controller.mediaItemCount - controller.currentMediaItemIndex - 1
+                val want = engine.growWanted(remaining, SMART_RADIO_GROW_BATCH)
+                if (want <= 0) return
+                engine.nextCandidates(want) ?: station.nextBatch()
+            } else {
+                station.nextBatch()
+            }
             if (batch.isEmpty()) return
             if (!radioActive || !streamAllowed()) {
                 stopRadio()
@@ -2323,7 +2411,386 @@ class PlayerRepositoryImpl @Inject constructor(
             val queued = notQueuedYet(controller, batch.map { it.withQueueIdentity() })
             if (queued.isEmpty()) return
             appendStationSongs(controller, queued)
+            engine?.queued(queued, firstCopy = 0, nowMs = smartNow())
         }
+    }
+
+    // ── The Smart Radio: the dynamic queue ────────────────────────────────
+    //
+    // A station that learns re-orders the FUTURE of its own queue while it plays — never anything
+    // the listener queued themselves, never the song playing, never the song right after it (the
+    // one crossfade has primed its spare on and prefetch has resolved), never a "Play next". The
+    // plan comes from the engine ([StashRadioIntelligenceEngine.planQueue]); applying it is three
+    // short paths, one per queue shape:
+    //
+    //   straight (shuffle off, player holds the whole queue): one replaceMediaItems over the
+    //     region, mirrored into the logical queue in the same main-thread step;
+    //   shuffled (shuffle on, no window): the timeline and the logical queue are untouched and
+    //     the PLAY ORDER is re-sent through the service's COMMAND_SET_SHUFFLE_ORDER (the same
+    //     mechanism "Add to queue" uses), a permutation of exactly the same indices;
+    //   windowed (a big queue, shuffle on or off — its timeline IS the play order): slot moves
+    //     mirrored between [QueueWindow.moveSlot] and the controller, exactly as the queue sheet's
+    //     own drag does.
+    //
+    // Every path keeps the three representations of the queue in step — the player's timeline,
+    // the logical queue the sheet and the prefetch read, and the persisted queue updateState
+    // re-saves when the ids' order changes — because each edit happens in one main-thread step
+    // with no suspension between the representations. PlayerRepositorySmartRadioTest holds each
+    // of those promises, and each of the protected ones (crossfade, prefetch, shuffle, Up next).
+
+    /** The station's seed, as the session's row names it. */
+    private fun smartSeedLabel(seed: com.stash.core.data.radio.RadioSeed): String = when (seed) {
+        is com.stash.core.data.radio.RadioSeed.Artist -> seed.name
+        is com.stash.core.data.radio.RadioSeed.Many -> seed.label
+        is com.stash.core.data.radio.RadioSeed.Song -> seed.title
+    }
+
+    /** The artists a station was seeded from, for the reasons its first songs are explained by. */
+    private fun smartSeedArtists(seed: com.stash.core.data.radio.RadioSeed): List<String> = when (seed) {
+        is com.stash.core.data.radio.RadioSeed.Artist -> listOf(seed.name)
+        is com.stash.core.data.radio.RadioSeed.Song -> listOf(seed.artist)
+        is com.stash.core.data.radio.RadioSeed.Many -> seed.artists.map { it.name } + seed.songs.map { it.artist }
+    }
+
+    /**
+     * Fills a smart session's queue mode at once — through [appendStationSongs], the same append
+     * path a grow uses, so dedupe, library ids, the shuffle walk and a big queue's window all keep
+     * their own guarantees. Only a limited mode (50/75/100) has anything to fill; unlimited grows
+     * from the drain-then-grow watcher, as stations always have.
+     */
+    private suspend fun growSmartRadioToTarget(controller: MediaController) {
+        val engine = smartEngine() ?: return
+        val remaining = controller.mediaItemCount - controller.currentMediaItemIndex - 1
+        val want = engine.growWanted(remaining, SMART_RADIO_GROW_BATCH)
+        if (want <= 0) return
+        val extra = engine.nextCandidates(want) ?: return
+        if (extra.isEmpty()) return
+        val fresh = notQueuedYet(controller, extra.map { it.withQueueIdentity() })
+        if (fresh.isEmpty()) return
+        appendStationSongs(controller, fresh)
+        engine.queued(fresh, firstCopy = 0, nowMs = smartNow())
+    }
+
+    /**
+     * The Smart Radio's lesson at each song change. A song that reached its end on its own taught
+     * "played"; a repeat taught "repeated"; a jump taught "skipped" (with the ratio [skipNext]
+     * noted, or a neutral one) or — going BACK to a song — "returned to". A queue replaced by
+     * another controller (PLAYLIST_CHANGED) teaches nothing: its songs left without a verdict.
+     *
+     * After the lesson the future may want re-ordering — exactly one plan attempt per song change,
+     * the cadence the design asks for ("a station that evolves, not a queue that churns").
+     */
+    private fun smartRadioLesson(controller: MediaController, newItem: MediaItem?, reason: Int) {
+        val engine = smartEngine() ?: return
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+            smartPendingSkip = null
+            return
+        }
+        val previous = _playerState.value.currentTrack
+        val newId = newItem?.queueTrackId() ?: 0L
+        val pending = smartPendingSkip
+        smartPendingSkip = null
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+            if (previous != null && previous.id != 0L) {
+                engine.observed(previous.id, previous.artist, previous.title, RadioObservation.REPEATED)
+            }
+        } else if (previous != null && previous.id != 0L && newId != 0L) {
+            if (newId == previous.id) {
+                // The same song's next copy (a song queued twice): they let the old copy go.
+                engine.observed(previous.id, previous.artist, previous.title, RadioObservation.PLAYED)
+            } else if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                engine.observed(previous.id, previous.artist, previous.title, RadioObservation.PLAYED)
+            } else if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
+                val oldPos = _playerState.value.currentIndex
+                val newPos = shuffledDisplayIndices?.indexOf(controller.currentMediaItemIndex)?.takeIf { it >= 0 }
+                    ?: controller.currentMediaItemIndex
+                if (newPos >= oldPos) {
+                    val ratio = pending?.takeIf { it.trackId == previous.id }?.ratio ?: 0.5f
+                    engine.observed(previous.id, previous.artist, previous.title, RadioObservation.SKIPPED, ratio)
+                } else {
+                    val track = newItem.toTrack()
+                    if (track.id != 0L) engine.observed(track.id, track.artist, track.title, RadioObservation.RETURNED_TO)
+                }
+            }
+        }
+        if (radioActive) scope.launch { applySmartRadioReorder() }
+    }
+
+    /**
+     * Applies the dynamic queue's next plan, once per song change. Both mutexes of the queue's own
+     * growers are held (a grow or a window slide never interleaves with a reorder), and every guard
+     * of the queue's other owners is checked first: a Listen Together session, the #462 ghost, a
+     * linked browser and a queue still being built own the queue in their own ways, and the Smart
+     * Radio stands aside for each, exactly as the growers do. The session itself is the owner that
+     * matters here: it is open exactly while its station is armed (every disarm closes it), and
+     * only the songs it queued are ever movable.
+     */
+    internal suspend fun applySmartRadioReorder() {
+        val engine = smartEngine() ?: return
+        if (listenTogetherOwnsQueue || ghostSession || playsOnBrowser) return
+        if (queueBuildsInFlight.get() > 0) return
+        val controller = controllerDeferred ?: return
+        radioGrowMutex.withLock {
+            growMutex.withLock {
+                if (!engine.active) return
+                if (listenTogetherOwnsQueue || ghostSession || playsOnBrowser) return
+                val window = activeWindow(controller)
+                if (window != null && windowUnconfirmed) return
+                when {
+                    window != null -> reorderSmartWindow(controller, window, engine)
+                    controller.shuffleModeEnabled -> reorderSmartShuffled(controller, engine)
+                    else -> reorderSmartStraight(controller, engine)
+                }
+            }
+        }
+    }
+
+    /** The timeline's track ids, in timeline order ([MediaItem.queueTrackId], the queue's own identity). */
+    private fun smartTimelineIds(controller: MediaController): List<Long> =
+        List(controller.mediaItemCount) { controller.getMediaItemAt(it).queueTrackId() }
+
+    /** Copy ordinal of timeline [index] among its own id's occurrences (the queue's copy rule). */
+    private fun smartCopyOf(ids: List<Long>, index: Int): Int {
+        val id = ids[index]
+        var copies = 0
+        for (i in 0 until index) if (ids[i] == id) copies++
+        return copies
+    }
+
+    /**
+     * Where the movable region starts: after the current song, after the song right behind it
+     * (the one crossfade has primed its spare on and prefetch has resolved — always protected,
+     * whatever it is) and after any run of "Play next" the user queued behind that. Timeline
+     * indices; the timeline's own end when there is nothing after.
+     */
+    private fun smartProtectedEnd(controller: MediaController, start: Int): Int {
+        val count = controller.mediaItemCount
+        var i = start + 1 // the song right behind the current one is never movable
+        while (i < count && PlayNext.isTagged(controller.getMediaItemAt(i))) i++
+        return i
+    }
+
+    /** The movable songs' timeline indices, in play order, for the straight and window paths. */
+    private fun smartMovableSlots(controller: MediaController, engine: StashRadioIntelligenceEngine, from: Int): List<Int> {
+        val count = controller.mediaItemCount
+        if (from >= count) return emptyList()
+        val out = ArrayList<Int>()
+        for (i in from until count) {
+            val item = controller.getMediaItemAt(i)
+            if (PlayNext.isTagged(item)) continue
+            if (!engine.isStationSong(item.queueTrackId())) continue
+            out.add(i)
+        }
+        return out
+    }
+
+    /** One movable song as the engine plans it: identity, words, and where it stands right now. */
+    private fun smartQueuedSong(controller: MediaController, ids: List<Long>, index: Int, ordinal: Int, region: Int): QueuedSong {
+        val track = controller.getMediaItemAt(index).toTrack()
+        return QueuedSong(
+            trackId = ids[index],
+            copy = smartCopyOf(ids, index),
+            artist = track.artist,
+            title = track.title,
+            currentOrdinal = ordinal,
+            regionSize = region,
+        )
+    }
+
+    /**
+     * Straight queue (shuffle off, the player holds it whole): the movable songs are re-sent as one
+     * replaceMediaItems over the smallest range that holds them — one timeline change, current
+     * item and protected prefix untouched by construction — and the logical queue gets the very
+     * same permutation in the same step, found by (id, copy) so a sparse streaming timeline can
+     * never misplace a row. Any (id, copy) the logical queue cannot account for aborts the whole
+     * reorder: the three representations stay in step or none of them moves.
+     */
+    private suspend fun reorderSmartStraight(controller: MediaController, engine: StashRadioIntelligenceEngine) {
+        val cur = controller.currentMediaItemIndex
+        if (cur < 0) return
+        val protected = smartProtectedEnd(controller, cur + 1)
+        val slots = smartMovableSlots(controller, engine, protected)
+        if (slots.size < 2) return
+        val ids = smartTimelineIds(controller)
+        val queuedSongs = slots.mapIndexed { o, i -> smartQueuedSong(controller, ids, i, o, slots.size) }
+        val plan = engine.planQueue(queuedSongs, futureSizeTotal = controller.mediaItemCount - cur - 1) ?: return
+        if (plan.isNoOp) return
+        // The plan was built while suspended (the engine reads the profile): the queue must still
+        // be exactly the queue it was planned against, or the whole attempt waits for the next song.
+        if (smartTimelineIds(controller) != ids ||
+            controller.currentMediaItemIndex != cur ||
+            smartMovableSlots(controller, engine, smartProtectedEnd(controller, cur + 1)) != slots
+        ) {
+            return
+        }
+        // The logical queue's mirror, by (id, copy): the timeline is its subsequence in the same
+        // relative order, so the same songs permute among the same positions.
+        val logicalIds = currentQueueTracks.map { it.id }
+        val logicalSlots = HashMap<Int, Int>() // movable ordinal -> logical index
+        val copies = HashMap<Long, Int>()
+        var found = 0
+        for (l in logicalIds.indices) {
+            val id = logicalIds[l]
+            val copy = copies.getOrDefault(id, 0)
+            copies[id] = copy + 1
+            val ordinal = slots.indexOfFirst { ids[it] == id && smartCopyOf(ids, it) == copy }
+            if (ordinal >= 0) {
+                logicalSlots[ordinal] = l
+                found++
+            }
+        }
+        if (found != slots.size) return // a queued song the logical queue cannot name: nothing moves
+        val oldMovable = plan.movable
+        val byKey = HashMap<String, Int>() // (id, copy) -> movable ordinal
+        oldMovable.forEachIndexed { o, m -> byKey["${m.id}#${m.copy}"] = o }
+        val items = slots.map { controller.getMediaItemAt(it) }
+        val rangeStart = slots.first()
+        val rangeEnd = slots.last()
+        val newRange = ArrayList<MediaItem>(rangeEnd - rangeStart + 1)
+        var k = 0
+        for (i in rangeStart..rangeEnd) {
+            val ordinal = slots.indexOf(i)
+            if (ordinal >= 0) {
+                val wanted = plan.newOrder[k]
+                newRange.add(items[byKey.getValue("${wanted.id}#${wanted.copy}")])
+                k++
+            } else {
+                newRange.add(controller.getMediaItemAt(i))
+            }
+        }
+        controller.replaceMediaItems(rangeStart, rangeEnd + 1, newRange)
+        // The logical queue: the same permutation, track for track, in the same step.
+        val logical = currentQueueTracks.toMutableList()
+        val oldTracks = slots.map { ordinal -> logical[logicalSlots.getValue(ordinal)] }
+        for (o in plan.newOrder.indices) {
+            val sourceOrdinal = byKey.getValue("${plan.newOrder[o].id}#${plan.newOrder[o].copy}")
+            logical[logicalSlots.getValue(o)] = oldTracks[sourceOrdinal]
+        }
+        currentQueueTracks = logical
+        timelineDirty = true
+        updateState(controller)
+        prefetchNextTrack() // the protected next is unchanged by construction; this is a fresh-check no-op then
+    }
+
+    /**
+     * Shuffled queue (no window): the timeline is not touched at all — the play order IS the
+     * shuffle walk, and the walk alone is re-sent, as a permutation of exactly the same timeline
+     * indices, through the service's COMMAND_SET_SHUFFLE_ORDER (the mechanism "Add to queue" uses
+     * to keep appended songs playing in order). The current song, the primed next and every Play
+     * next keep their play-order places by construction; the persisted queue — the timeline order
+     * under shuffle, so a restart re-shuffles rather than freezing this walk — is unchanged too.
+     */
+    private suspend fun reorderSmartShuffled(controller: MediaController, engine: StashRadioIntelligenceEngine) {
+        val walk = shuffledDisplayIndices?.takeIf { it.size == controller.mediaItemCount }
+            ?: return // a walk the display does not vouch for (a masking timeline) is left alone
+        val curPos = walk.indexOf(controller.currentMediaItemIndex)
+        if (curPos < 0) return
+        // Protected, in WALK positions this time: the song right after the current one in play
+        // order (always, whatever it is), and any Play next run behind it.
+        var protected = curPos + 2
+        while (protected < walk.size && PlayNext.isTagged(controller.getMediaItemAt(walk[protected]))) protected++
+        val ids = smartTimelineIds(controller)
+        val movablePos = ArrayList<Int>()
+        for (p in protected until walk.size) {
+            val item = controller.getMediaItemAt(walk[p])
+            if (PlayNext.isTagged(item)) continue
+            if (!engine.isStationSong(item.queueTrackId())) continue
+            movablePos.add(p)
+        }
+        if (movablePos.size < 2) return
+        val queuedSongs = movablePos.mapIndexed { o, p ->
+            smartQueuedSong(controller, ids, walk[p], o, movablePos.size)
+        }
+        val plan = engine.planQueue(queuedSongs, futureSizeTotal = walk.size - curPos - 1) ?: return
+        if (plan.isNoOp) return
+        if (shuffledDisplayIndices != walk || controller.currentMediaItemIndex != walk[curPos] ||
+            smartTimelineIds(controller) != ids
+        ) {
+            return // the walk moved on under the plan; the next song change tries again
+        }
+        val newWalk = RadioQueueManager.permutedWalk(
+            walk = walk,
+            movableSlots = movablePos,
+            slotSong = { p ->
+                val index = walk[p]
+                RadioQueueManager.MovableSong(ids[index], smartCopyOf(ids, index), "", "", 0.0, false)
+            },
+            newOrder = plan.newOrder,
+        )
+        // The service refuses anything but a permutation of the whole timeline; prove it here too.
+        if (newWalk.sorted() != walk.indices.toList()) return
+        controller.sendCustomCommand(
+            SessionCommand(StashPlaybackService.COMMAND_SET_SHUFFLE_ORDER, Bundle.EMPTY),
+            Bundle().apply { putIntArray(StashPlaybackService.EXTRA_SHUFFLE_ORDER, newWalk.toIntArray()) },
+        )
+        timelineDirty = true
+        updateState(controller)
+    }
+
+    /**
+     * A big queue's window (shuffle on or off — its timeline IS the play order): the same slot
+     * moves the queue sheet's own drag makes, mirrored between [QueueWindow.moveSlot] and the
+     * controller one for one, until each movable slot holds the song the plan asks for. Every move
+     * recomputes its slots live, so a slide or an edit between moves (impossible while both
+     * mutexes are held — but a cheap guarantee costs nothing) can only end the pass early, never
+     * leave the window and the player disagreeing.
+     */
+    private suspend fun reorderSmartWindow(controller: MediaController, window: QueueWindow, engine: StashRadioIntelligenceEngine) {
+        val cur = controller.currentMediaItemIndex
+        if (cur !in 0 until window.count) return
+        val protected = smartProtectedEnd(controller, cur + 1)
+        val ids = smartTimelineIds(controller)
+        val plannedIds = HashSet<Long>()
+        fun movableSlotsNow(): List<Int> {
+            val out = ArrayList<Int>()
+            for (i in protected until controller.mediaItemCount) {
+                val item = controller.getMediaItemAt(i)
+                if (PlayNext.isTagged(item)) continue
+                val id = item.queueTrackId()
+                if (!engine.isStationSong(id)) continue
+                if (id !in ids) continue // someone appended after the snapshot: not this plan's business
+                out.add(i)
+            }
+            return out
+        }
+        val firstSlots = movableSlotsNow()
+        if (firstSlots.size < 2) return
+        val queuedSongs = firstSlots.mapIndexed { o, i -> smartQueuedSong(controller, ids, i, o, firstSlots.size) }
+        val plan = engine.planQueue(queuedSongs, futureSizeTotal = window.count - cur - 1) ?: return
+        if (plan.isNoOp) return
+        if (controller.currentMediaItemIndex != cur) return
+        plannedIds.addAll(firstSlots.map { ids[it] })
+        val wanted = plan.newOrder
+        val limit = wanted.size * 2
+        var step = 0
+        var placed = 0
+        while (step < limit && placed < wanted.size) {
+            step++
+            val slots = movableSlotsNow().filter { controller.getMediaItemAt(it).queueTrackId() in plannedIds }
+            if (slots.size != wanted.size) return // the region changed shape mid-plan; the next song tries again
+            var moved = false
+            for (k in slots.indices) {
+                val slot = slots[k]
+                val want = wanted[k]
+                val there = controller.getMediaItemAt(slot)
+                if (there.queueTrackId() == want.id && smartCopyOf(smartTimelineIds(controller), slot) == want.copy) continue
+                // Find where the wanted song currently sits, and move it to its slot.
+                val from = slots.drop(k + 1).firstOrNull { j ->
+                    controller.getMediaItemAt(j).let { it.queueTrackId() == want.id }
+                } ?: return
+                window.moveSlot(from, slot)
+                controller.moveMediaItem(from, slot)
+                currentQueueTracks = currentQueueTracks.toMutableList().apply { add(slot, removeAt(from)) }
+                moved = true
+                placed++
+                break
+            }
+            if (!moved) break // every slot already holds its song
+        }
+        if (placed == 0) return
+        timelineDirty = true
+        updateState(controller)
+        prefetchNextTrack()
     }
 
     /**
@@ -4072,6 +4539,7 @@ class PlayerRepositoryImpl @Inject constructor(
         radioActive = false
         radioStation = null
         _radioSeedLabel.value = null
+        smartRadio?.takeIf { it.active }?.stationEnded(smartNow())
         autoplayTriedTrackId = null // a new queue, as in setQueueBuilding
         val controller = ensureController() ?: return
         dropWindow("a single song replaced the queue")
@@ -4270,6 +4738,9 @@ class PlayerRepositoryImpl @Inject constructor(
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 mediaItem?.let { maybeSkipOfflineStreamOnly(controller, it) }
             }
+            // The Smart Radio learns from the change BEFORE updateState publishes the new song:
+            // _playerState still names the one that was playing, which is the lesson's subject.
+            smartRadioLesson(controller, mediaItem, reason)
             updateState(controller)
         }
 
@@ -5340,6 +5811,9 @@ class PlayerRepositoryImpl @Inject constructor(
 
         /** How many tracks each grow appends. Big enough to outpace a fast-skipping user. */
         private const val LIBRARY_SHUFFLE_GROW_BATCH = 50
+
+        /** How many songs a smart station's unlimited grow fetches at once (a limited mode asks for its exact refill). */
+        private const val SMART_RADIO_GROW_BATCH = 20
 
         /** Refresh prefetch if cached URL has less than this margin remaining. */
         private const val PREFETCH_FRESH_THRESHOLD_MS = 60_000L

@@ -78,6 +78,17 @@ abstract class RepositoryModule {
     @Singleton
     abstract fun bindRadioStartPreference(impl: RadioEnginePreferencesManager): com.stash.core.data.prefs.RadioStartPreference
 
+    @Binds
+    @Singleton
+    abstract fun bindSmartRadioPreference(impl: com.stash.core.data.prefs.SmartRadioPreferencesManager): com.stash.core.data.prefs.SmartRadioPreference
+
+    /** The Smart Radio the player hooks into (null in hand-built tests): learning, the dynamic queue, the reasons. */
+    @Binds
+    @Singleton
+    abstract fun bindStashRadioIntelligenceEngine(
+        impl: com.stash.core.data.radio.intelligence.StashRadioIntelligenceEngineImpl,
+    ): com.stash.core.data.radio.intelligence.StashRadioIntelligenceEngine
+
     /** The Stash engine (v2) is always in the graph: it is what [RadioEngines.active] falls back to first. */
     @Binds
     @IntoSet
