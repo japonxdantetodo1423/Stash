@@ -4,11 +4,15 @@ package com.stash.core.data.radio.intelligence
  * The Smart Radio's own words. Pure Kotlin: no Android, no player, no database — everything here is
  * decided by [com.stash.core.data.radio.intelligence] and only applied elsewhere.
  *
- * Design (conversations 2026-12-14 and 2026-12-15, "Stash Smart Radio"):
+ * Design (conversations 2026-12-14 and 2026-12-15, "Stash Smart Radio", correction 2026-12-19):
  * - A station's engine (Stash v2, Classic, YouTube Music) still provides the candidates; Stash
  *   learns from the listener and *re-ranks* them. The engines collaborate, none is replaced.
  * - The dynamic queue updates only the future: what already played, the song playing and the song
  *   the player is already lining up (crossfade, prefetch) are never touched.
+ * - THREE learning profiles, combinable per radio (the design's section 2): the app's GLOBAL
+ *   profile, a SHARED profile the contributing radios hold in common, and each radio's OWN
+ *   profile. A radio decides independently which to consult and which to contribute to — never
+ *   an exclusive pick among them.
  */
 
 /**
@@ -16,7 +20,9 @@ package com.stash.core.data.radio.intelligence
  * `INDEPENDENT` is one radio learning on its own; `GLOBAL` shares what the whole app knows
  * (the global profile) and what it learns goes back to it.
  *
- * `key` is what the preference stores, so it must never be renamed.
+ * `key` is what the preference and the session rows store, so it must never be renamed. The mode
+ * is now a COMPATIBILITY SUMMARY of the finer [RadioProfilePolicy]: it keeps every stored row and
+ * every old build's reading of it true, while the policy is what actually combines.
  */
 enum class RadioLearningMode(val key: String) {
     OFF("off"),
@@ -25,6 +31,77 @@ enum class RadioLearningMode(val key: String) {
 
     companion object {
         fun fromKey(key: String?): RadioLearningMode? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/**
+ * Which of the three learning profiles a station touches. The design's section 2: the GLOBAL
+ * profile (Stash's general knowledge, read from the history the app already records), the SHARED
+ * profile (what every radio that opts in holds in common), and a radio's OWN profile (its session).
+ *
+ * The five switches are INDEPENDENT and combinable: a radio may consult the global profile and
+ * its own while contributing to the shared one; another may contribute to nothing yet still
+ * consult everything the user authorized. Isolation is about contributing, never about reading:
+ * a radio that shares nothing can still draw on what it was allowed to.
+ */
+enum class RadioProfileScope(val key: String) {
+    /** The radio's own learning (its live session profile). */
+    OWN("own"),
+
+    /** The profile every contributing radio holds in common. */
+    SHARED("shared"),
+
+    /** Stash's general knowledge: the app's own history, plus the global inferences radios added. */
+    GLOBAL("global"),
+}
+
+data class RadioProfilePolicy(
+    /** Learn and consult this radio's own profile. Off only with learning fully off. */
+    val consultOwn: Boolean = true,
+    /** Draw on the shared profile when ranking. */
+    val consultShared: Boolean = false,
+    /** Draw on the global profile when ranking. */
+    val consultGlobal: Boolean = false,
+    /** What this radio learns joins the shared profile. */
+    val contributeShared: Boolean = false,
+    /** What this radio learns joins the global profile (when the user allows it). */
+    val contributeGlobal: Boolean = false,
+) {
+    val consultsAnything: Boolean get() = consultOwn || consultShared || consultGlobal
+    val contributesAnywhere: Boolean get() = contributeShared || contributeGlobal
+
+    /** The compatibility summary the preference and the session rows store. */
+    fun mode(): RadioLearningMode = when {
+        !consultsAnything -> RadioLearningMode.OFF
+        consultGlobal -> RadioLearningMode.GLOBAL
+        else -> RadioLearningMode.INDEPENDENT
+    }
+
+    /** The stored form: five 1/0 digits, own/shared-consult/global-consult/shared-give/global-give. */
+    fun encode(): String = listOf(consultOwn, consultShared, consultGlobal, contributeShared, contributeGlobal)
+        .joinToString(separator = "") { if (it) "1" else "0" }
+
+    override fun toString(): String = encode()
+
+    companion object {
+        /** The policy a stored [mode] reads as, for rows written before the policy existed. */
+        fun of(mode: RadioLearningMode): RadioProfilePolicy = when (mode) {
+            RadioLearningMode.OFF -> RadioProfilePolicy(consultOwn = false)
+            RadioLearningMode.INDEPENDENT -> RadioProfilePolicy()
+            RadioLearningMode.GLOBAL -> RadioProfilePolicy(consultGlobal = true, contributeGlobal = true)
+        }
+
+        /** Reads [stored] back; anything unreadable falls back to the mode's own policy. */
+        fun parse(stored: String?, mode: RadioLearningMode): RadioProfilePolicy {
+            if (stored == null || stored.length != 5 || stored.any { it !in "01" }) return of(mode)
+            return RadioProfilePolicy(
+                consultOwn = stored[0] == '1',
+                consultShared = stored[1] == '1',
+                consultGlobal = stored[2] == '1',
+                contributeShared = stored[3] == '1',
+                contributeGlobal = stored[4] == '1',
+            )
+        }
     }
 }
 
@@ -61,16 +138,24 @@ enum class RadioDiscoveryLevel(val key: String, val knownTarget: Double) {
     }
 }
 
-/** One station's Smart Radio configuration, read once when the station starts (a per-radio choice). */
+/**
+ * One station's Smart Radio configuration, read once when the station starts (a per-radio choice).
+ * [policy] is the three profiles' combination for this radio; [learningMode] is its compatibility
+ * summary, kept for every stored row and every old read of it.
+ */
 data class SmartRadioConfig(
     val learningMode: RadioLearningMode = RadioLearningMode.INDEPENDENT,
+    val policy: RadioProfilePolicy = RadioProfilePolicy.of(RadioLearningMode.INDEPENDENT),
     val queueSize: RadioQueueSizeMode = RadioQueueSizeMode.UNLIMITED,
     val discovery: RadioDiscoveryLevel = RadioDiscoveryLevel.BALANCED,
 ) {
     val learns: Boolean get() = learningMode != RadioLearningMode.OFF
 
     companion object {
-        val Off = SmartRadioConfig(learningMode = RadioLearningMode.OFF)
+        val Off = SmartRadioConfig(
+            learningMode = RadioLearningMode.OFF,
+            policy = RadioProfilePolicy.of(RadioLearningMode.OFF),
+        )
     }
 }
 
@@ -156,6 +241,12 @@ object RadioLearningWeights {
     const val SONG_WEIGHT = 1.0
     const val GLOBAL_WEIGHT = 1.0
 
+    /** The shared profile's voice, between the radio's own and the global one's. */
+    const val SHARED_WEIGHT = 0.9
+
+    /** The album dimension's voice (the design's affinity per album; fed by likes, which know the album). */
+    const val ALBUM_WEIGHT = 0.5
+
     /** Diversity: how much an artist is held back while its previous pick is still next to it. */
     const val ARTIST_SPACING_PENALTY = 1.2
     const val ARTIST_WINDOW = 3
@@ -172,6 +263,26 @@ object RadioLearningWeights {
 
     fun repeatGain(repetitions: Int): Double =
         (REPEAT_BASE + (repetitions - 1) * REPEAT_STEP).coerceAtMost(REPEAT_CAP)
+
+    // ── Recommend more / less (design section 10) ─────────────────────
+
+    /** A deliberate "recommend more": the song's artist and its own pull strengthen. */
+    const val FEEDBACK_MORE_ARTIST = 1.5
+    const val FEEDBACK_MORE_SONG = 1.0
+
+    /** A deliberate "recommend less": the song cools clearly; its ARTIST barely (one song is not the artist). */
+    const val FEEDBACK_LESS_SONG = -1.2
+    const val FEEDBACK_LESS_ARTIST = -0.5
+
+    /** Confidence a "less" carries when the evidence about WHY is thin (the design's conservative deduction). */
+    const val FEEDBACK_LESS_CONFIDENCE_LOW = 0.35
+    const val FEEDBACK_CONFIDENCE = 0.9
+
+    /** One rating of a whole radio moves a profile no further than this (never a radical change). */
+    const val RATING_GAIN_MAX = 1.5
+
+    /** Unlimited stations refill the future back up to this many songs on every grow. */
+    const val UNLIMITED_FILL_TARGET = 50
 }
 
 /**

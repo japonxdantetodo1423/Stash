@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.stash.core.data.radio.intelligence.RadioDiscoveryLevel
 import com.stash.core.data.radio.intelligence.RadioLearningMode
+import com.stash.core.data.radio.intelligence.RadioProfilePolicy
 import com.stash.core.data.radio.intelligence.RadioQueueSizeMode
 import com.stash.core.data.radio.intelligence.SmartRadioConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -21,7 +22,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** Dedicated DataStore for the Smart Radio's choices (learning mode, queue size, discovery). */
+/** Dedicated DataStore for the Smart Radio's choices (profiles, learning, queue size, discovery). */
 internal val Context.smartRadioDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "smart_radio_preference",
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
@@ -31,6 +32,10 @@ internal val Context.smartRadioDataStore: DataStore<Preferences> by preferencesD
  * The Smart Radio's saved choices — the app-wide defaults every station starts from (the
  * per-radio snapshot is taken when a station starts, so a station keeps its own choice for its
  * whole life, exactly as the design's "a default in Stash, a choice per radio" asks).
+ *
+ * The three learning profiles are stored as the five independent [RadioProfilePolicy] switches
+ * (design section 2D: combinable, never an exclusive pick); [RadioLearningMode] rides beside them
+ * as the compatibility summary, so every stored row keeps reading true.
  *
  * An unknown stored key or an unreadable store reads as [DEFAULT], never as a failure: this sits
  * in front of every station, and a broken store must not wedge playback.
@@ -43,6 +48,10 @@ interface SmartRadioPreference {
     suspend fun current(): SmartRadioConfig
 
     suspend fun setLearningMode(mode: RadioLearningMode)
+
+    /** Stores the five profile switches; the compatibility mode follows them. */
+    suspend fun setPolicy(policy: RadioProfilePolicy)
+
     suspend fun setQueueSize(size: RadioQueueSizeMode)
     suspend fun setDiscovery(level: RadioDiscoveryLevel)
 
@@ -56,6 +65,7 @@ interface SmartRadioPreference {
                 kotlinx.coroutines.flow.flowOf(DEFAULT)
             override suspend fun current(): SmartRadioConfig = DEFAULT
             override suspend fun setLearningMode(mode: RadioLearningMode) = Unit
+            override suspend fun setPolicy(policy: RadioProfilePolicy) = Unit
             override suspend fun setQueueSize(size: RadioQueueSizeMode) = Unit
             override suspend fun setDiscovery(level: RadioDiscoveryLevel) = Unit
         }
@@ -68,13 +78,17 @@ class SmartRadioPreferencesManager @Inject constructor(
 ) : SmartRadioPreference {
 
     private val learningKey = stringPreferencesKey("smart_radio_learning")
+    private val policyKey = stringPreferencesKey("smart_radio_policy")
     private val queueSizeKey = stringPreferencesKey("smart_radio_queue_size")
     private val discoveryKey = stringPreferencesKey("smart_radio_discovery")
 
     override val config: Flow<SmartRadioConfig> = context.smartRadioDataStore.data
         .map { prefs ->
+            val mode = RadioLearningMode.fromKey(prefs[learningKey]) ?: DEFAULT.learningMode
+            val policy = RadioProfilePolicy.parse(prefs[policyKey], mode)
             SmartRadioConfig(
-                learningMode = RadioLearningMode.fromKey(prefs[learningKey]) ?: DEFAULT.learningMode,
+                learningMode = policy.mode(),
+                policy = policy,
                 queueSize = RadioQueueSizeMode.fromKey(prefs[queueSizeKey]) ?: DEFAULT.queueSize,
                 discovery = RadioDiscoveryLevel.fromKey(prefs[discoveryKey]) ?: DEFAULT.discovery,
             )
@@ -85,7 +99,17 @@ class SmartRadioPreferencesManager @Inject constructor(
     override suspend fun current(): SmartRadioConfig = config.first()
 
     override suspend fun setLearningMode(mode: RadioLearningMode) {
-        context.smartRadioDataStore.edit { it[learningKey] = mode.key }
+        context.smartRadioDataStore.edit {
+            it[learningKey] = mode.key
+            it[policyKey] = RadioProfilePolicy.of(mode).encode()
+        }
+    }
+
+    override suspend fun setPolicy(policy: RadioProfilePolicy) {
+        context.smartRadioDataStore.edit {
+            it[policyKey] = policy.encode()
+            it[learningKey] = policy.mode().key
+        }
     }
 
     override suspend fun setQueueSize(size: RadioQueueSizeMode) {

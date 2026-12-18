@@ -1,5 +1,6 @@
 package com.stash.core.data.radio.intelligence
 
+import com.stash.core.data.radio.intelligence.RadioLearningWeights.ALBUM_WEIGHT
 import com.stash.core.data.radio.intelligence.RadioLearningWeights.ENGINE_ORDER_WEIGHT
 import com.stash.core.data.radio.intelligence.RadioLearningWeights.RECENT_HEARD_PENALTY
 import com.stash.core.data.radio.intelligence.RadioLearningWeights.SCORE_CEIL
@@ -17,7 +18,8 @@ import javax.inject.Singleton
  *
  * The two engines collaborate, as the design asks: the station engine's own order still counts
  * ([ENGINE_ORDER_WEIGHT] — its candidates are not noise to be discarded), and Stash's learning
- * moves songs up and down ON TOP of that, never replacing the station wholesale.
+ * moves songs up and down ON TOP of that, never replacing the station wholesale. The album
+ * dimension counts beside artist and song ([ALBUM_WEIGHT]) wherever the profile knows the album.
  */
 @Singleton
 class RadioRecommendationEngine @Inject constructor() {
@@ -27,6 +29,8 @@ class RadioRecommendationEngine @Inject constructor() {
         val trackId: Long,
         val artist: String,
         val title: String,
+        /** The album, when the queue or the row knows it (empty when it does not). */
+        val album: String = "",
         /** Where the station's engine put it (0 first) — its own opinion, kept as a mild bias. */
         val engineOrdinal: Int,
         val batchSize: Int,
@@ -51,14 +55,20 @@ class RadioRecommendationEngine @Inject constructor() {
         val reason: SongReason,
     )
 
-    private fun keys(history: RadioHistoryRepository, candidate: Candidate): Pair<String, String> =
-        history.artistAffinityKey(candidate.artist) to history.songAffinityKey(candidate.artist, candidate.title)
+    private fun keys(history: RadioHistoryRepository, candidate: Candidate): Triple<String, String, String> {
+        val artistKey = history.artistAffinityKey(candidate.artist)
+        val songKey = history.songAffinityKey(candidate.artist, candidate.title)
+        val albumKey = if (candidate.album.isBlank()) "" else
+            candidate.artist.trim().lowercase() + "|" + candidate.album.trim().lowercase()
+        return Triple(artistKey, songKey, albumKey)
+    }
 
     fun score(history: RadioHistoryRepository, scoring: Scoring, candidate: Candidate): Scored {
-        val (artistKey, songKey) = keys(history, candidate)
+        val (artistKey, songKey, albumKey) = keys(history, candidate)
         val combined = scoring.combined
         val artistScore = (combined.artistScores[artistKey] ?: 0.0)
         val songScore = (combined.songScores[songKey] ?: 0.0)
+        val albumScore = if (albumKey.isBlank()) 0.0 else (combined.albumScores[albumKey] ?: 0.0)
         val engineBias = ENGINE_ORDER_WEIGHT *
             (if (candidate.batchSize <= 1) 0.5 else 1.0 - candidate.engineOrdinal.toDouble() / candidate.batchSize)
         val heardPenalty = if (songKey in scoring.heardRecently) RECENT_HEARD_PENALTY else 0.0
@@ -66,7 +76,7 @@ class RadioRecommendationEngine @Inject constructor() {
             (if (artistKey in s.earlySkippedArtists) SESSION_EARLY_SKIP_ARTIST else 0.0) +
                 (if (songKey in s.earlySkippedSongs) SESSION_EARLY_SKIP_SONG else 0.0)
         } ?: 0.0
-        val raw = artistScore + songScore + engineBias + heardPenalty + sessionEarlySkip
+        val raw = artistScore + songScore + albumScore * ALBUM_WEIGHT + engineBias + heardPenalty + sessionEarlySkip
         val score = raw.coerceIn(SCORE_FLOOR, SCORE_CEIL)
 
         val known = artistKey in combined.knownArtists || songKey in combined.likedSongKeys ||

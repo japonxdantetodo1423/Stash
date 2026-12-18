@@ -5,8 +5,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * One station's in-session taste, as it stands right now: raw scores per artist and song, the
- * songs repeated on purpose, and the artists the listener skipped early (which play much cooler
+ * One station's in-session taste, as it stands right now: raw scores per artist, song and album,
+ * the songs repeated on purpose, and the artists the listener skipped early (which play much cooler
  * for the rest of the station). Rebuilt from the session's stored interactions after a process
  * death, so a station restarted keeps everything it learnt.
  *
@@ -24,6 +24,9 @@ class RadioLearningManager @Inject constructor() {
     class SessionProfile {
         val artistScores = HashMap<String, Double>()
         val songScores = HashMap<String, Double>()
+
+        /** The album dimension (design section 5): `artist|album` keys, fed by likes, which know the album. */
+        val albumScores = HashMap<String, Double>()
         val repeats = HashMap<Long, Int>()
         val earlySkippedArtists = HashSet<String>()
         val earlySkippedSongs = HashSet<String>()
@@ -49,6 +52,10 @@ class RadioLearningManager @Inject constructor() {
             (artistScores[artistKey] ?: 0.0) >= RadioLearningWeights.KNOWN_THRESHOLD ||
                 (songScores[songKey] ?: 0.0) >= RadioLearningWeights.KNOWN_THRESHOLD
     }
+
+    /** The album key of a liked song's row words: the artist's own album words, folded once. */
+    fun albumKey(artist: String, album: String): String =
+        artist.trim().lowercase() + "|" + album.trim().lowercase()
 
     /** Applies one interaction to [profile]; returns the same interaction for the caller to persist. */
     fun apply(profile: SessionProfile, interaction: RadioInteraction) {
