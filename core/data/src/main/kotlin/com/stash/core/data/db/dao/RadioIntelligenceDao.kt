@@ -30,6 +30,10 @@ data class RadioSongPlays(
  * `listening_events`, skips from `track_skip_events`, likes from `tracks.stash_liked_at` — the same
  * rows Last.fm scrobbling, Stash Mixes and History read, so the global profile is the listener's
  * real history and not a second, drifting copy of it.
+ *
+ * The status counts feed the source manager's six UI states, and the whole-scope deletions are what
+ * the privacy screen's scopes run against (they delete the Smart Radio's OWN rows only — never the
+ * listening history, the likes or the downloads).
  */
 @Dao
 interface RadioIntelligenceDao {
@@ -47,6 +51,9 @@ interface RadioIntelligenceDao {
 
     @Query("SELECT * FROM radio_sessions WHERE ended_at IS NULL ORDER BY id DESC LIMIT 1")
     suspend fun openSession(): RadioSessionEntity?
+
+    @Query("SELECT * FROM radio_sessions ORDER BY id DESC")
+    suspend fun allSessions(): List<RadioSessionEntity>
 
     @Query("DELETE FROM radio_sessions WHERE id = :sessionId")
     suspend fun deleteSession(sessionId: Long)
@@ -85,6 +92,32 @@ interface RadioIntelligenceDao {
         deleteReasonsOf(sessionId)
         deleteInteractionsOf(sessionId)
         deleteSession(sessionId)
+    }
+
+    /** Every session a station with this seed label opened (the privacy screen's "this radio" scope). */
+    @Query("SELECT id FROM radio_sessions WHERE seed_label = :seedLabel")
+    suspend fun sessionIdsOfLabel(seedLabel: String): List<Long>
+
+    @Transaction
+    suspend fun deleteSessionsOfLabel(seedLabel: String) {
+        for (id in sessionIdsOfLabel(seedLabel)) deleteSessionCascade(id)
+    }
+
+    /** The EVERYTHING scope: every row the Smart Radio owns, in one transaction. History is untouched. */
+    @Query("DELETE FROM radio_queued_reasons")
+    suspend fun clearAllReasons()
+
+    @Query("DELETE FROM radio_interactions")
+    suspend fun clearAllInteractions()
+
+    @Query("DELETE FROM radio_sessions")
+    suspend fun clearAllSessions()
+
+    @Transaction
+    suspend fun clearAllRadioLearning() {
+        clearAllReasons()
+        clearAllInteractions()
+        clearAllSessions()
     }
 
     // ── The global profile, read from the app's own history ─────────
@@ -148,4 +181,33 @@ interface RadioIntelligenceDao {
         """,
     )
     suspend fun tasteArtistKeys(): List<RadioArtistPlays>
+
+    // ── Source status counts (the source manager's six UI states) ────
+
+    @Query("SELECT COUNT(*) FROM tracks")
+    suspend fun libraryTrackCount(): Int
+
+    @Query("SELECT COUNT(*) FROM tracks WHERE is_downloaded = 1")
+    suspend fun downloadedTrackCount(): Int
+
+    @Query("SELECT COUNT(*) FROM tracks WHERE stash_liked_at IS NOT NULL")
+    suspend fun likedTrackCount(): Int
+
+    @Query("SELECT COUNT(*) FROM listening_events WHERE origin_device IS NULL")
+    suspend fun localListenCount(): Int
+
+    @Query("SELECT COUNT(*) FROM tracks WHERE source = 'SPOTIFY'")
+    suspend fun spotifyRowTrackCount(): Int
+
+    @Query("SELECT COUNT(*) FROM listening_events WHERE yt_scrobbled = 1")
+    suspend fun ytScrobbledCount(): Int
+
+    @Query("SELECT COUNT(*) FROM tracks WHERE soundcloud_id IS NOT NULL")
+    suspend fun soundcloudTrackCount(): Int
+
+    @Query("SELECT COUNT(*) FROM listening_events WHERE scrobbled = 1")
+    suspend fun lastfmScrobbledCount(): Int
+
+    @Query("SELECT COUNT(*) FROM listen_submissions WHERE target = 'listenbrainz'")
+    suspend fun listenBrainzCount(): Int
 }

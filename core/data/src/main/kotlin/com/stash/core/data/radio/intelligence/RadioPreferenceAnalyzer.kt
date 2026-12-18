@@ -2,6 +2,7 @@ package com.stash.core.data.radio.intelligence
 
 import com.stash.core.data.radio.intelligence.RadioLearningWeights.ARTIST_WEIGHT
 import com.stash.core.data.radio.intelligence.RadioLearningWeights.GLOBAL_WEIGHT
+import com.stash.core.data.radio.intelligence.RadioLearningWeights.SHARED_WEIGHT
 import com.stash.core.data.radio.intelligence.RadioLearningWeights.SONG_WEIGHT
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -13,14 +14,16 @@ import kotlin.math.ln
  * likes; see [RadioHistoryRepository]) and kept as a cached summary so the history is not re-read
  * on every song change (the design's "resúmenes, not full scans").
  *
- * The scale matches the session profile's ([RadioLearningWeights]): a heavily played artist lands
- * around 5-6, a liked song around 2-3, an artist the listener keeps skipping early goes a little
- * negative. [analyze] combines the two profiles the way the station's learning mode asks: an
- * INDEPENDENT station leans on its own lessons only; a GLOBAL one takes both, its own still first.
+ * The global profile now also carries the GLOBAL inferences the contributing radios added
+ * ([RadioProfiles]), and [analyze] combines the THREE profiles the way the station's policy asks:
+ * its own first, then the shared one's voice ([RadioLearningWeights.SHARED_WEIGHT]), then the
+ * global one's ([RadioLearningWeights.GLOBAL_WEIGHT]). Each switch is independent — a radio that
+ * consults nothing ranks nothing; one that consults everything ranks with all three.
  */
 @Singleton
 class RadioPreferenceAnalyzer @Inject constructor(
     private val history: RadioHistoryRepository,
+    private val profiles: RadioProfiles = MemoryRadioProfiles(),
 ) {
 
     /** The cached global summary. Null when nothing has been read yet. */
@@ -31,14 +34,16 @@ class RadioPreferenceAnalyzer @Inject constructor(
         val computedAt: Long,
     )
 
-    /** The two profiles one station ranks with, already combined per its mode. */
+    /** The profiles one station ranks with, already combined per its policy. */
     data class CombinedProfile(
         val artistScores: Map<String, Double>,
         val songScores: Map<String, Double>,
         val knownArtists: Set<String>,
         val likedSongKeys: Set<String>,
-        /** The global profile's strongest artists, for the reasons the recommender writes. */
+        /** The combined profile's strongest artists, for the reasons the recommender writes. */
         val topArtists: List<String>,
+        /** The album dimension (design §5): `artist|album` keys, fed by likes, which know the album. */
+        val albumScores: Map<String, Double> = emptyMap(),
     )
 
     @Volatile
@@ -87,6 +92,16 @@ class RadioPreferenceAnalyzer @Inject constructor(
             songScores[row.songKey] = (songScores[row.songKey] ?: 0.0) + LIKE_BONUS
         }
 
+        // The global inferences the contributing radios added (design §2): the same affinity keys,
+        // added on top of the history's own voice. Rebuildable from the store's original events.
+        val inferred = profiles.scores(RadioProfileScope.GLOBAL)
+        for ((key, value) in inferred.artists) {
+            artistScores[key] = (artistScores[key] ?: 0.0) + value
+        }
+        for ((key, value) in inferred.songs) {
+            songScores[key] = (songScores[key] ?: 0.0) + value
+        }
+
         val profile = GlobalProfile(
             artistScores = artistScores,
             songScores = songScores,
@@ -103,27 +118,24 @@ class RadioPreferenceAnalyzer @Inject constructor(
     }
 
     /**
-     * Combines the live [session] profile with the global one the way [mode] asks. An OFF station
-     * gets nothing back here — it does not rank.
+     * Combines the live [session] profile with the shared and global ones the way [config]'s
+     * policy asks. A radio whose policy consults nothing gets nothing back here — it does not rank.
      */
-    suspend fun analyze(session: RadioLearningManager.SessionProfile?, mode: RadioLearningMode): CombinedProfile? {
-        when (mode) {
-            RadioLearningMode.OFF -> return null
-            RadioLearningMode.INDEPENDENT -> {
-                val profile = session ?: return emptyCombined()
-                return combined(artist = profile.artistScores, song = profile.songScores, global = null, session = profile)
-            }
-            RadioLearningMode.GLOBAL -> {
-                val global = globalProfile()
-                val profile = session
-                return combined(
-                    artist = profile?.artistScores ?: emptyMap(),
-                    song = profile?.songScores ?: emptyMap(),
-                    global = global,
-                    session = profile,
-                )
-            }
-        }
+    suspend fun analyze(session: RadioLearningManager.SessionProfile?, config: SmartRadioConfig): CombinedProfile? {
+        val policy = config.policy
+        if (!policy.consultsAnything) return null
+        val own = policy.consultOwn
+        val shared = if (policy.consultShared) profiles.scores(RadioProfileScope.SHARED) else ProfileScores.Empty
+        val global = if (policy.consultGlobal) globalProfile() else null
+        if (!own && shared.isEmpty && global == null) return emptyCombined()
+        return combined(
+            artist = if (own) session?.artistScores ?: emptyMap() else emptyMap(),
+            song = if (own) session?.songScores ?: emptyMap() else emptyMap(),
+            album = if (own) session?.albumScores ?: emptyMap() else emptyMap(),
+            shared = shared,
+            global = global,
+            session = if (own) session else null,
+        )
     }
 
     private fun emptyCombined() = CombinedProfile(
@@ -134,13 +146,21 @@ class RadioPreferenceAnalyzer @Inject constructor(
     private fun combined(
         artist: Map<String, Double>,
         song: Map<String, Double>,
+        album: Map<String, Double>,
+        shared: ProfileScores,
         global: GlobalProfile?,
         session: RadioLearningManager.SessionProfile?,
     ): CombinedProfile {
         val outArtist = HashMap<String, Double>()
         val outSong = HashMap<String, Double>()
+        val outAlbum = HashMap<String, Double>()
         for ((k, v) in artist) outArtist[k] = (outArtist[k] ?: 0.0) + v * ARTIST_WEIGHT
         for ((k, v) in song) outSong[k] = (outSong[k] ?: 0.0) + v * SONG_WEIGHT
+        for ((k, v) in album) outAlbum[k] = (outAlbum[k] ?: 0.0) + v
+        if (!shared.isEmpty) {
+            for ((k, v) in shared.artists) outArtist[k] = (outArtist[k] ?: 0.0) + v * ARTIST_WEIGHT * SHARED_WEIGHT
+            for ((k, v) in shared.songs) outSong[k] = (outSong[k] ?: 0.0) + v * SONG_WEIGHT * SHARED_WEIGHT
+        }
         if (global != null) {
             for ((k, v) in global.artistScores) outArtist[k] = (outArtist[k] ?: 0.0) + v * ARTIST_WEIGHT * GLOBAL_WEIGHT
             for ((k, v) in global.songScores) outSong[k] = (outSong[k] ?: 0.0) + v * SONG_WEIGHT * GLOBAL_WEIGHT
@@ -157,6 +177,7 @@ class RadioPreferenceAnalyzer @Inject constructor(
             knownArtists = known + (session?.playedSongs?.map { it.substringBefore('|') }?.toSet() ?: emptySet()),
             likedSongKeys = liked,
             topArtists = top,
+            albumScores = outAlbum,
         )
     }
 

@@ -89,7 +89,10 @@ data class RadioFeedbackEntry(
     val direction: String,
     val artist: String,
     val title: String,
-    val album: String?,
+    val album: String? = null,
+    /** The affinity keys the feedback moved, so a revert moves exactly what was moved. */
+    val artistKey: String = "",
+    val songKey: String = "",
     val artistDelta: Double,
     val songDelta: Double,
     val reason: String,
@@ -224,7 +227,7 @@ class DataStoreRadioProfiles @Inject constructor(
     ) {
         mutex.withLock {
             editUnlocked { state ->
-                val sharedEvent = RadioLearnEvent(
+                val event = RadioLearnEvent(
                     id = state.nextId,
                     scope = scope.key,
                     kind = kind,
@@ -237,36 +240,34 @@ class DataStoreRadioProfiles @Inject constructor(
                     sessionLabel = sessionLabel,
                     at = atMs,
                 )
-                val scopeState = when (scope) {
-                    RadioProfileScope.SHARED -> state.shared
-                    RadioProfileScope.GLOBAL -> state.global
-                    RadioProfileScope.OWN -> return@editUnlocked state.copy( // the own profile is the session's live one
-                        events = (state.events + sharedEvent).takeLast(EVENT_CAP),
-                        nextId = state.nextId + 1,
+                var next = state.copy(events = (state.events + event).takeLast(EVENT_CAP), nextId = state.nextId + 1)
+                when (scope) {
+                    RadioProfileScope.SHARED -> next = next.copy(
+                        shared = next.shared.copy(
+                            artists = next.shared.artists.plusAssignDelta(artistKey, artistDelta),
+                            songs = if (songKey == null) next.shared.songs else next.shared.songs.plusAssignDelta(songKey, songDelta),
+                        ),
                     )
+                    RadioProfileScope.GLOBAL -> next = next.copy(
+                        global = next.global.copy(
+                            artists = next.global.artists.plusAssignDelta(artistKey, artistDelta),
+                            songs = if (songKey == null) next.global.songs else next.global.songs.plusAssignDelta(songKey, songDelta),
+                        ),
+                    )
+                    RadioProfileScope.OWN -> Unit // the own profile is the session's live one
                 }
-                val updated = scopeState.copy(
-                    artists = scopeState.artists.plusAssignDelta(artistKey, artistDelta),
-                    songs = if (songKey == null) scopeState.songs else scopeState.songs.plusAssignDelta(songKey, songDelta),
-                )
-                state.copy(
-                    shared = if (scope == RadioProfileScope.SHARED) updated else state.shared,
-                    global = if (scope == RadioProfileScope.GLOBAL) updated else state.global,
-                    events = (state.events + sharedEvent).takeLast(EVENT_CAP),
-                    nextId = state.nextId + 1,
-                )
+                next
             }
         }
     }
 
     override suspend fun scores(scope: RadioProfileScope): ProfileScores {
         val state = read()
-        val scopeState = when (scope) {
-            RadioProfileScope.SHARED -> state.shared
-            RadioProfileScope.GLOBAL -> state.global
-            RadioProfileScope.OWN -> return ProfileScores.Empty // the own profile lives in the session
+        return when (scope) {
+            RadioProfileScope.SHARED -> ProfileScores(state.shared.artists, state.shared.songs)
+            RadioProfileScope.GLOBAL -> ProfileScores(state.global.artists, state.global.songs)
+            RadioProfileScope.OWN -> ProfileScores.Empty // the own profile lives in the session
         }
-        return ProfileScores(scopeState.artists, scopeState.songs)
     }
 
     override suspend fun events(limit: Int): List<RadioLearnEvent> = read().events.takeLast(limit).reversed()
@@ -278,31 +279,29 @@ class DataStoreRadioProfiles @Inject constructor(
                 val global = ScopeState()
                 for (event in state.events) {
                     when (event.scope) {
-                        RadioProfileScope.SHARED.key -> shared.replay(event)
-                        RadioProfileScope.GLOBAL.key -> global.replay(event)
+                        RadioProfileScope.SHARED.key -> shared.replayFrom(event)
+                        RadioProfileScope.GLOBAL.key -> global.replayFrom(event)
                     }
                 }
                 state.copy(shared = shared, global = global)
             }
-            // The count is read back after the write: the log length IS what was replayed.
+            // The count is read back after the write: the log's length IS what was replayed.
             read().events.size
         }
         mutex.withLock {
             editUnlocked { state ->
-                state.copy(changeLog = (state.changeLog + RadioChangeLogEntry(
-                    id = state.nextId,
-                    what = "rebuild",
-                    detail = "Los perfiles se reconstruyeron desde $replayed eventos originales",
-                    at = System.currentTimeMillis(),
-                )).takeLast(CHANGELOG_CAP), nextId = state.nextId + 1)
+                state.copy(
+                    changeLog = (state.changeLog + RadioChangeLogEntry(
+                        id = state.nextId,
+                        what = "rebuild",
+                        detail = "Los perfiles se reconstruyeron desde $replayed eventos originales",
+                        at = System.currentTimeMillis(),
+                    )).takeLast(CHANGELOG_CAP),
+                    nextId = state.nextId + 1,
+                )
             }
         }
         return replayed
-    }
-
-    private fun ScopeState.replay(event: RadioLearnEvent) {
-        artists[event.artistKey] = (artists[event.artistKey] ?: 0.0) + event.artistDelta
-        event.songKey?.let { songs[it] = (songs[it] ?: 0.0) + event.songDelta }
     }
 
     override suspend fun addFeedback(entry: RadioFeedbackEntry): RadioFeedbackEntry = mutex.withLock {
@@ -331,36 +330,35 @@ class DataStoreRadioProfiles @Inject constructor(
                 val entry = state.feedback.firstOrNull { it.id == id } ?: return@editUnlocked state
                 if (entry.reverted) return@editUnlocked state
                 did = true
-                val marked = entry.copy(reverted = true)
-                var next = state.copy(feedback = state.feedback.map { if (it.id == id) marked else it })
+                // The exact keys the feedback moved: stored on the entry (word-derived only for
+                // entries written before the keys rode along).
+                val artistKey = entry.artistKey.ifBlank { entry.artist.trim().lowercase() }
+                val songKey = entry.songKey.ifBlank { entry.artist.trim().lowercase() + "|" + entry.title.trim().lowercase() }
+                var next = state.copy(feedback = state.feedback.map { if (it.id == id) it.copy(reverted = true) else it })
                 for (scopeKey in entry.scopes) {
                     val scope = RadioProfileScope.entries.firstOrNull { it.key == scopeKey } ?: continue
                     if (scope == RadioProfileScope.OWN) continue
                     val before = if (scope == RadioProfileScope.SHARED) next.shared else next.global
                     val after = before.copy(
-                        artists = before.artists.plusAssignDelta(entry.artistKey(entry), -entry.artistDelta),
-                        songs = before.songs.plusAssignDelta(entry.songKeyOf(entry), -entry.songDelta),
+                        artists = before.artists.plusAssignDelta(artistKey, -entry.artistDelta),
+                        songs = before.songs.plusAssignDelta(songKey, -entry.songDelta),
                     )
                     next = if (scope == RadioProfileScope.SHARED) next.copy(shared = after) else next.copy(global = after)
                 }
-                next.copy(changeLog = (next.changeLog + RadioChangeLogEntry(
-                    id = next.nextId,
-                    what = "revert",
-                    detail = "Se revirtió el feedback #${entry.id} (${entry.artist} — ${entry.title})",
-                    at = System.currentTimeMillis(),
-                )).takeLast(CHANGELOG_CAP), nextId = next.nextId + 1)
+                next.copy(
+                    changeLog = (next.changeLog + RadioChangeLogEntry(
+                        id = next.nextId,
+                        what = "revert",
+                        detail = "Se revirtió el feedback #${entry.id} (${entry.artist} — ${entry.title})",
+                        at = System.currentTimeMillis(),
+                    )).takeLast(CHANGELOG_CAP),
+                    nextId = next.nextId + 1,
+                )
             }
             did
         }
         return reverted
     }
-
-    /** The artist/song keys the entry was stored under, so a revert moves exactly what was moved. */
-    private fun entryArtistKey(entry: RadioFeedbackEntry): String =
-        entry.artist.trim().lowercase()
-
-    private fun entrySongKeyOf(entry: RadioFeedbackEntry): String =
-        entry.artist.trim().lowercase() + "|" + entry.title.trim().lowercase()
 
     override suspend fun recordRating(rating: RadioRating) {
         mutex.withLock {
@@ -390,25 +388,19 @@ class DataStoreRadioProfiles @Inject constructor(
         mutex.withLock {
             editUnlocked { state ->
                 var next = state
-                fun dropEvents(scopeKey: String) =
-                    next.copy(events = next.events.filterNot { it.scope == scopeKey })
                 when (scope) {
-                    RadioDeleteScope.THIS_STATION -> {
-                        val label = seedLabel
-                        if (label != null) next = next.copy(events = next.events.filterNot { it.sessionLabel == label })
+                    RadioDeleteScope.THIS_STATION -> if (seedLabel != null) {
+                        next = next.copy(events = next.events.filterNot { it.sessionLabel == seedLabel })
                     }
-                    RadioDeleteScope.SHARED_PROFILE -> {
-                        next = next.copy(shared = ScopeState())
-                        next = dropEvents(RadioProfileScope.SHARED.key)
-                    }
-                    RadioDeleteScope.GLOBAL_PROFILE -> {
-                        next = next.copy(global = ScopeState())
-                        next = dropEvents(RadioProfileScope.GLOBAL.key)
-                    }
-                    RadioDeleteScope.CONNECTED_SOURCES -> {
-                        next = next.copy(sourceFlags = emptyMap())
-                        next = next.copy(global = ScopeState())
-                    }
+                    RadioDeleteScope.SHARED_PROFILE -> next = next.copy(
+                        shared = ScopeState(),
+                        events = next.events.filterNot { it.scope == RadioProfileScope.SHARED.key },
+                    )
+                    RadioDeleteScope.GLOBAL_PROFILE -> next = next.copy(
+                        global = ScopeState(),
+                        events = next.events.filterNot { it.scope == RadioProfileScope.GLOBAL.key },
+                    )
+                    RadioDeleteScope.CONNECTED_SOURCES -> next = next.copy(sourceFlags = emptyMap(), global = ScopeState())
                     RadioDeleteScope.EVERYTHING -> next = ProfilesState()
                 }
                 val what = when (scope) {
@@ -418,13 +410,16 @@ class DataStoreRadioProfiles @Inject constructor(
                     RadioDeleteScope.CONNECTED_SOURCES -> "delete-sources"
                     RadioDeleteScope.EVERYTHING -> "delete-all"
                 }
-                next.copy(changeLog = (next.changeLog + RadioChangeLogEntry(
-                    id = next.nextId,
-                    what = what,
-                    detail = "Se eliminó el aprendizaje del ámbito ${scope.name}" +
-                        (if (seedLabel != null) " (radio: $seedLabel)" else ""),
-                    at = System.currentTimeMillis(),
-                )).takeLast(CHANGELOG_CAP), nextId = next.nextId + 1)
+                next.copy(
+                    changeLog = (next.changeLog + RadioChangeLogEntry(
+                        id = next.nextId,
+                        what = what,
+                        detail = "Se eliminó el aprendizaje del ámbito ${scope.name}" +
+                            (if (seedLabel != null) " (radio: $seedLabel)" else ""),
+                        at = System.currentTimeMillis(),
+                    )).takeLast(CHANGELOG_CAP),
+                    nextId = next.nextId + 1,
+                )
             }
         }
     }
@@ -456,6 +451,11 @@ class DataStoreRadioProfiles @Inject constructor(
         private fun Map<String, Double>.plusAssignDelta(key: String, delta: Double): Map<String, Double> =
             plus(key to ((this[key] ?: 0.0) + delta))
     }
+}
+
+private fun ScopeState.replayFrom(event: RadioLearnEvent) {
+    artists[event.artistKey] = (artists[event.artistKey] ?: 0.0) + event.artistDelta
+    event.songKey?.let { songs[it] = (songs[it] ?: 0.0) + event.songDelta }
 }
 
 /**
@@ -523,11 +523,6 @@ class MemoryRadioProfiles : RadioProfiles {
         state.events.size
     }
 
-    private fun ScopeState.replayFrom(event: RadioLearnEvent) {
-        artists[event.artistKey] = (artists[event.artistKey] ?: 0.0) + event.artistDelta
-        event.songKey?.let { songs[it] = (songs[it] ?: 0.0) + event.songDelta }
-    }
-
     override suspend fun addFeedback(entry: RadioFeedbackEntry): RadioFeedbackEntry = mutex.withLock {
         val withId = entry.copy(id = state.nextId)
         state = state.copy(
@@ -544,24 +539,32 @@ class MemoryRadioProfiles : RadioProfiles {
         val entry = state.feedback.firstOrNull { it.id == id } ?: return false
         if (entry.reverted) return false
         state = state.copy(feedback = state.feedback.map { if (it.id == id) it.copy(reverted = true) else it })
+        val artistKey = entry.artistKey.ifBlank { entry.artist.trim().lowercase() }
+        val songKey = entry.songKey.ifBlank { entry.artist.trim().lowercase() + "|" + entry.title.trim().lowercase() }
         for (scopeKey in entry.scopes) {
             val scope = RadioProfileScope.entries.firstOrNull { it.key == scopeKey } ?: continue
             if (scope == RadioProfileScope.OWN) continue
             val before = if (scope == RadioProfileScope.SHARED) state.shared else state.global
             val after = before.copy(
-                artists = before.artists + (entry.artist.lowercase() to ((before.artists[entry.artist.lowercase()] ?: 0.0) - entry.artistDelta)),
-                songs = before.songs + ((entry.artist.lowercase() + "|" + entry.title.lowercase()) to
-                    ((before.songs[entry.artist.lowercase() + "|" + entry.title.lowercase()] ?: 0.0) - entry.songDelta)),
+                artists = before.artists + (artistKey to ((before.artists[artistKey] ?: 0.0) - entry.artistDelta)),
+                songs = before.songs + (songKey to ((before.songs[songKey] ?: 0.0) - entry.songDelta)),
             )
             state = if (scope == RadioProfileScope.SHARED) state.copy(shared = after) else state.copy(global = after)
         }
-        state = state.copy(changeLog = (state.changeLog + RadioChangeLogEntry(state.nextId, "revert", "#${entry.id}", System.currentTimeMillis())).takeLast(300), nextId = state.nextId + 1)
+        state = state.copy(
+            changeLog = (state.changeLog + RadioChangeLogEntry(state.nextId, "revert", "#${entry.id}", System.currentTimeMillis())).takeLast(300),
+            nextId = state.nextId + 1,
+        )
         true
     }
 
     override suspend fun recordRating(rating: RadioRating) = mutex.withLock {
         if (state.ratings.none { it.sessionId == rating.sessionId }) {
-            state = state.copy(ratings = (state.ratings + rating).takeLast(60), nextId = state.nextId + 1)
+            state = state.copy(
+                ratings = (state.ratings + rating).takeLast(60),
+                changeLog = (state.changeLog + RadioChangeLogEntry(state.nextId, "rating", "${rating.seedLabel}: ${if (rating.liked) "Me gustó" else "No me gustó"}", rating.at)).takeLast(300),
+                nextId = state.nextId + 1,
+            )
         }
         Unit
     }
