@@ -170,6 +170,16 @@ class MusicRepositorySharedCoverTest {
         lastFmRecommendationSource = mockk(relaxed = true),
         sharedMixDao = sharedMixDao,
         downloadJobs = com.stash.core.data.sync.DownloadJobRegistry(),
+        // The three optional collaborators (all nullable, null defaults in
+        // the constructor) named explicitly, the way
+        // MusicRepositoryOwnDownloadsTest passes its ownDownloadsBackfill and
+        // MusicRepositoryQueuePlaylistTest passes its loneCancelBackfill:
+        // relaxed mocks keep the door open for tests that later exercise
+        // those paths, and make this construction's shape match the
+        // constructor's full parameter list.
+        downloadQueueState = mockk(relaxed = true),
+        loneCancelBackfill = mockk(relaxed = true),
+        ownDownloadsBackfill = mockk(relaxed = true),
     )
 
     private companion object {
