@@ -474,6 +474,7 @@ private fun RadioEngineId.labelRes(): Int = when (this) {
     RadioEngineId.STASH -> R.string.settings_radio_engine_stash
     RadioEngineId.CLASSIC -> R.string.settings_radio_engine_classic
     RadioEngineId.YOUTUBE_MUSIC -> R.string.settings_radio_engine_youtube_music
+    RadioEngineId.SMART -> R.string.settings_radio_engine_smart
 }
 
 @StringRes
@@ -481,6 +482,7 @@ private fun RadioEngineId.descriptionRes(): Int = when (this) {
     RadioEngineId.STASH -> R.string.settings_radio_engine_stash_desc
     RadioEngineId.CLASSIC -> R.string.settings_radio_engine_classic_desc
     RadioEngineId.YOUTUBE_MUSIC -> R.string.settings_radio_engine_youtube_music_desc
+    RadioEngineId.SMART -> R.string.settings_radio_engine_smart_desc
 }
 
 /**
