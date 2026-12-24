@@ -3,6 +3,10 @@ package com.stash.core.data.radio.intelligence
 import com.google.common.truth.Truth.assertThat
 import com.stash.core.data.db.dao.TrackDao
 import com.stash.core.data.prefs.SmartRadioPreference
+import com.stash.core.data.radio.RadioEngine
+import com.stash.core.data.radio.RadioEngineId
+import com.stash.core.data.radio.RadioEngines
+import com.stash.core.data.radio.RadioSeed
 import com.stash.core.data.radio.RadioStation
 import com.stash.core.model.Track
 import io.mockk.coEvery
@@ -17,6 +21,10 @@ import org.junit.Test
  * exactly where the player's start paths and the sheet's preview expect), the rest of the batch is
  * re-ranked, a grow takes from the pool rather than the station directly, the lessons change the
  * next plan, and an off (learning OFF) preference changes nothing anywhere.
+ *
+ * The hybrid branch's wiring: with engines bound, a grow draws from the other engines too and a
+ * song two engines found queues once; without them, the grow is the station's own, exactly as the
+ * single-engine Smart Radio always was.
  */
 class StashRadioIntelligenceEngineTest {
 
@@ -30,7 +38,7 @@ class StashRadioIntelligenceEngineTest {
     private var chosen: SmartRadioConfig = SmartRadioConfig()
 
     /** The engine, its like-lookup scope on the test's scheduler so a like lands deterministically. */
-    private fun CoroutineScope.makeEngine() = StashRadioIntelligenceEngineImpl(
+    private fun CoroutineScope.makeEngine(engines: RadioEngines? = null) = StashRadioIntelligenceEngineImpl(
         history = history,
         learning = RadioLearningManager(),
         analyzer = RadioPreferenceAnalyzer(history),
@@ -44,6 +52,7 @@ class StashRadioIntelligenceEngineTest {
             override suspend fun setDiscovery(level: RadioDiscoveryLevel) = Unit
         },
         trackDao = trackDao,
+        engines = engines,
     ).also { it.scope = this }
 
     private fun track(id: Long, title: String, artist: String) =
@@ -52,6 +61,14 @@ class StashRadioIntelligenceEngineTest {
     private class FakeStation(val batches: List<List<Track>>) : RadioStation {
         var served = 0
         override suspend fun nextBatch(): List<Track> = batches.getOrNull(served++) ?: emptyList()
+    }
+
+    /** An engine for the hybrid pool: its station serves [batches]; the impl's seed reaches it as a one-song RadioSeed. */
+    private class FakeRadioEngine(
+        override val id: RadioEngineId,
+        val batches: List<List<Track>>,
+    ) : RadioEngine {
+        override suspend fun start(seed: RadioSeed): Pair<RadioStation, List<Track>> = FakeStation(batches) to emptyList()
     }
 
     /** The empty-history stubs every profile read takes (nothing known: the engine's order rules ties). */
@@ -195,5 +212,34 @@ class StashRadioIntelligenceEngineTest {
 
         assertThat(engine.active).isFalse()
         engine.observed(1, "First", "s", RadioObservation.PLAYED) // no session: nothing happens
+    }
+
+    @Test
+    fun `the hybrid pool joins the other engines' candidates, and a song two engines found queues once`() = runTest {
+        stubEmptyHistory()
+        val other = FakeRadioEngine(
+            RadioEngineId.CLASSIC,
+            listOf(listOf(track(7, "Vapour Trail", "Ride"), track(2, "Alison", "Slowdive"))),
+        )
+        val engine = makeEngine(engines = RadioEngines.single(other))
+        val station = FakeStation(listOf(listOf(track(1, "s", "X"), track(2, "Alison", "Slowdive"))))
+        engine.stationStarted("X", listOf("X"), "Fake", station, listOf(track(1, "s", "X")), 1_000L)
+
+        val grown = engine.nextCandidates(4)!!
+
+        // The station's own candidates keep their engine's order; the other engine's "Alison" was
+        // already among them, so only its new song joins, behind them.
+        assertThat(grown.map { it.id }).containsExactly(1L, 2L, 7L).inOrder()
+    }
+
+    @Test
+    fun `without engines bound the grow is the station's own, exactly as before`() = runTest {
+        stubEmptyHistory()
+        val engine = makeEngine()
+        val station = FakeStation(listOf(listOf(track(1, "s", "X"), track(2, "b", "Y"))))
+        engine.stationStarted("X", listOf("X"), "Fake", station, listOf(track(1, "s", "X")), 1_000L)
+
+        // Nothing is known yet, so the engine's own order rules the ties.
+        assertThat(engine.nextCandidates(2)!!.map { it.id }).containsExactly(1L, 2L).inOrder()
     }
 }
