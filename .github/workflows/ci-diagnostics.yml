@@ -1,0 +1,93 @@
+# CI diagnostics: the branch's "Compile all unit tests" gate fails and its
+# annotations only carry "Process completed with exit code 1" - the job-log
+# download needs admin rights, so the compiler error text is unreadable from
+# outside the repo. This workflow re-runs the same compile gate, extracts
+# every compiler error line, and commits them to the ci-diagnostics branch
+# (the same GITHUB_TOKEN push pattern the v10 workflow already uses for
+# consolidation/v10), readable anonymously from raw.githubusercontent.com.
+# Delete this workflow once the compile gate is green again.
+#
+# HOW TO USE: paste this file into japonxdantetodo1423/Stash ->
+# .github/workflows/ci-diagnostics.yml on branch fix/offline-album-art-blank.
+# The push that creates it fires the run; it also accepts "Run workflow"
+# manually. RESULT: ~10-15 min later, the ci-diagnostics branch holds
+# diagnostics/compile-errors.txt with every "e: " compiler line plus the
+# "FAILURE: / What went wrong" summary of the log.
+
+name: CI diagnostics (the compile gate's error log)
+
+on:
+  push:
+    branches: ['fix/offline-album-art-blank']
+    paths: ['.github/workflows/ci-diagnostics.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  capture-compile-errors:
+    name: Compile every module's unit tests, capture the errors
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Fix gradlew permission
+        run: chmod +x gradlew
+
+      # Same NDK and CMake pins as the gate jobs. The sdkmanager install has
+        # failed transiently more than once (exit 1 after 43-49s), so retry.
+      - name: Install NDK and CMake
+        run: |
+          for i in 1 2 3; do
+            if echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null 2>&1; then
+              echo "sdkmanager ok (attempt $i)"; break
+            fi
+            echo "sdkmanager attempt $i failed; retrying in 15s"; sleep 15
+          done
+
+      - name: Compile every module's unit tests, capture the log
+        run: |
+          set +e
+          ./gradlew compileDebugUnitTestKotlin --continue --no-daemon 2>&1 | tee compile.log
+          status=${PIPESTATUS[0]}
+          set -e
+          echo "COMPILE_EXIT=$status" | tee -a compile.log
+
+      - name: Commit the error extraction to ci-diagnostics
+        if: always()
+        run: |
+          mkdir -p diagnostics
+          {
+            echo "run: ${GITHUB_RUN_ID} (${GITHUB_SHA})"
+            echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            echo "## every compiler-error line, deduplicated"
+            grep -E "^e: |error: |Unresolved|Cannot access|None of the following|too many arguments|Conflicting|redeclaration|expected|No value passed|not enough information|overload resolution|FAILED|FAILURE:|What went wrong|> Task .*FAILED|Caused by:|A problem occurred|OutOfMemory" compile.log | sort -u | head -n 400
+            echo
+            echo "## the log's tail (the task-failure summary)"
+            tail -n 200 compile.log
+          } > diagnostics/compile-errors.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -B ci-diagnostics
+          git add diagnostics
+          if git diff --cached --quiet; then
+            echo "nothing to commit - the compile log had no error lines?"
+          else
+            git commit -qm "ci: the compile gate's error log (run ${GITHUB_RUN_ID})"
+            git push -q origin HEAD:refs/heads/ci-diagnostics
+            echo "pushed ci-diagnostics"
+          fi
