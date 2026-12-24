@@ -2,6 +2,8 @@ package com.stash.core.data.radio.intelligence
 
 import com.stash.core.data.db.dao.TrackDao
 import com.stash.core.data.prefs.SmartRadioPreference
+import com.stash.core.data.radio.RadioEngines
+import com.stash.core.data.radio.RadioSeed
 import com.stash.core.data.radio.RadioStation
 import com.stash.core.data.recs.Freshness
 import com.stash.core.model.Track
@@ -121,6 +123,13 @@ interface StashRadioIntelligenceEngine {
  * the database writes go through [RadioHistoryRepository]'s writer thread; the global summary is
  * [RadioPreferenceAnalyzer]'s cached read. Nothing here touches a player: the player applies what
  * it is told.
+ *
+ * The hybrid branch's design: the candidate pool the session draws from is the MERGED pool of
+ * every engine this build has ([RadioHybridCandidates]) — the station's own engine ahead, the
+ * others behind — so the layer's learning, scoring, filtering, re-ranking and explanations work
+ * on all three engines' candidates, not one engine's. [engines] is null in hand-built tests (the
+ * source manager's pattern); in the graph it is always present, and a build with one engine runs
+ * exactly as the single-engine Smart Radio always did.
  */
 @Singleton
 class StashRadioIntelligenceEngineImpl @Inject constructor(
@@ -130,6 +139,8 @@ class StashRadioIntelligenceEngineImpl @Inject constructor(
     private val recommender: RadioRecommendationEngine,
     private val preference: SmartRadioPreference,
     private val trackDao: TrackDao,
+    /** Null in hand-built tests; when present, the hybrid pool asks it for the other engines. */
+    private val engines: RadioEngines? = null,
 ) : StashRadioIntelligenceEngine {
 
     private class Session(
@@ -142,8 +153,12 @@ class StashRadioIntelligenceEngineImpl @Inject constructor(
         val loader: RadioContinuationLoader?,
         val stationIds: MutableSet<Long>,
         val reasons: HashMap<Long, SongReason>,
+        /** The seed as a one-song [RadioSeed]: what the hybrid pool starts the other engines' stations from. */
+        val seedForPool: RadioSeed,
         var heardRecently: Set<String> = emptySet(),
         var heardReadAt: Long = 0,
+        /** The merged candidate pool, built lazily on the first grow so the station opens at once. */
+        var hybrid: RadioHybridCandidates? = null,
     )
 
     /** The like lookup runs on IO and reads [session]; everything else writes it on the main thread. */
@@ -176,6 +191,11 @@ class StashRadioIntelligenceEngineImpl @Inject constructor(
         if (prefs.learningMode == RadioLearningMode.OFF || firstBatch.isEmpty()) return null
         val loader = station?.let { RadioContinuationLoader(it) }
         val sessionId = history.openSession(seedLabel, engineKey, prefs, nowMs)
+        val head = firstBatch.first()
+        // The hybrid pool starts the other engines' stations from the same seed: the head IS the
+        // seed the player queued (an engine that only knows one seed starts from the first song —
+        // the app's own convention), so one Song carries it.
+        val seedForPool = RadioSeed.Song(head.artist, head.title, head.youtubeId)
         val opened = Session(
             id = sessionId,
             config = prefs,
@@ -186,8 +206,8 @@ class StashRadioIntelligenceEngineImpl @Inject constructor(
             loader = loader,
             stationIds = HashSet(),
             reasons = HashMap(),
+            seedForPool = seedForPool,
         )
-        val head = firstBatch.first()
         val ranked = score(firstBatch.drop(1), opened)
         // The station opens exactly where its engine opened it (the seed first, as the player's
         // start paths and the sheet's preview both expect); learning re-orders the FUTURE, from
@@ -255,9 +275,25 @@ class StashRadioIntelligenceEngineImpl @Inject constructor(
     override suspend fun nextCandidates(want: Int): List<Track>? {
         val s = session ?: return null
         if (!s.config.learns || want <= 0) return null
-        val found = s.loader?.take(want) ?: return null
+        val loader = s.loader ?: return null
+        val found = hybridOf(s, loader)?.take(want) ?: loader.take(want)
         if (found.isEmpty()) return found
         return score(found, s).map { it.first }
+    }
+
+    /**
+     * The hybrid pool (the hybrid branch's design): every OTHER engine this build has joins the
+     * station's own candidates, built lazily on the first grow so the station still opens at
+     * once. An engine that can't serve this seed is skipped ([RadioHybridCandidates]); with no
+     * other engine bound, or none in hand-built tests, the grow is exactly what it always was.
+     */
+    private suspend fun hybridOf(s: Session, loader: RadioContinuationLoader): RadioHybridCandidates? {
+        s.hybrid?.let { return it }
+        val bound = engines ?: return null
+        val others = runCatching { bound.all() }.getOrDefault(emptyList())
+            .filter { it.id.key != s.engineKey }
+        if (others.isEmpty()) return null
+        return RadioHybridCandidates(others, s.seedForPool, loader).also { s.hybrid = it }
     }
 
     override fun growWanted(futureRemaining: Int, unlimitedDefault: Int): Int {
