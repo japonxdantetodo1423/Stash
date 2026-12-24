@@ -106,6 +106,13 @@ abstract class RepositoryModule {
     @IntoSet
     abstract fun bindLastFmRadioEngine(impl: LastFmRadioEngine): RadioEngine
 
+    /** The Smart station (the fourth radio): the independent engine, always in the graph too. */
+    @Binds
+    @IntoSet
+    abstract fun bindSmartRadioStationEngine(
+        impl: com.stash.core.data.radio.SmartRadioStationEngine,
+    ): RadioEngine
+
     /**
      * Declares the radio engines as a possibly-empty set on top of the Stash engine bound
      * below, so a build that drops the module contributing [RadioEngine] (the YouTube

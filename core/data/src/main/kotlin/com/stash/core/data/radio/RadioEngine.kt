@@ -31,7 +31,15 @@ enum class RadioEngineId(val key: String) {
     CLASSIC("stash_classic"),
 
     /** YouTube Music's own station algorithm (`/next` with an `RD…` playlist id). */
-    YOUTUBE_MUSIC("youtube_music");
+    YOUTUBE_MUSIC("youtube_music"),
+
+    /**
+     * Stash's Smart station (the fourth radio, design 2026-12-24): fully independent — it never
+     * asks another engine, Last.fm or YouTube Music for anything, and its candidates are the
+     * songs already on the phone, ordered by what the listener plays and likes. The key is the
+     * one the preference stores from its first day, so it is never renamed.
+     */
+    SMART("stash_smart");
 
     companion object {
         fun fromKey(key: String?): RadioEngineId? = entries.firstOrNull { it.key == key }
