@@ -20,13 +20,15 @@ plugins {
 // del módulo fallan con un Maven Central caprichoso (429/TLS) — exactamente el
 // fallo del job "All module unit tests" en 4e450041 (runs 51743095039 y
 // 51743101709, 2026-12-25), la primera vez que el suite completo terminó desde
-// el merge. Dos ayudantes que NUNCA pueden romper el build:
+// el merge. Tres ayudantes que NUNCA pueden romper el build:
 //  1) :fetchRobolectricJars — pre-siembra ~/.m2 con los jars de Robolectric
 //     4.13 antes de cualquier task Test; todo fallo se traga: en el peor caso
 //     Robolectric los descarga él mismo, igual que siempre.
-//  2) Un Test listener que añade cada test fallido a $GITHUB_STEP_SUMMARY, para
-//     leer los nombres de los tests rotos en la página pública del run, sin
-//     necesidad de logs (que requieren autenticación).
+//  2) Un Test listener que escribe cada test fallido en $GITHUB_STEP_SUMMARY
+//     (tab Summary del run, sin necesidad de logs autenticados).
+//  3) El mismo listener emite ::error:: con los tests fallidos: GitHub los
+//     convierte en anotaciones del check-run (caps: 10 por paso), visibles en
+//     la página pública del job incluso sin sesión.
 
 val robolectricJarVersions = listOf(
     "8.0.0_r4-robolectric-r1-i6",
@@ -85,24 +87,32 @@ tasks.register("fetchRobolectricJars") {
 
 val failureSummaryListener = object : TestListener {
     private val lock = Any()
+    private var errorLines = 0
+    private var suiteLines = 0
     private fun summaryFile(): File? = System.getenv("GITHUB_STEP_SUMMARY")?.let { File(it) }
     override fun beforeSuite(suite: TestDescriptor) {}
     override fun beforeTest(test: TestDescriptor) {}
     override fun afterTest(test: TestDescriptor, result: TestResult) {
         if (result.resultType != TestResult.ResultType.FAILURE) return
-        val message = (result.exception?.message ?: "").lineSequence().firstOrNull()?.take(400) ?: ""
-        val suffix = if (message.isEmpty()) "" else " — `$message`"
+        val message = (result.exception?.message ?: "").lineSequence().firstOrNull()?.take(200) ?: ""
+        val summary = "FAILED `${test.className}` > `${test.name}`" + (if (message.isEmpty()) "" else " — `$message`")
+        val plain = "FAILED ${test.className} > ${test.name}" + (if (message.isEmpty()) "" else " — $message")
         synchronized(lock) {
-            runCatching {
-                summaryFile()?.appendText("- FAILED `${test.className}` > `${test.name}`$suffix\n")
+            runCatching { summaryFile()?.appendText("- $summary\n") }
+            if (errorLines < 6) {
+                errorLines++
+                println("::error::$plain")
             }
         }
     }
     override fun afterSuite(suite: TestDescriptor, result: TestResult) {
         if (suite.parent != null || result.resultType != TestResult.ResultType.FAILURE) return
+        val line = "SUITE ${suite.displayName}: ${result.failedTestCount} fallidos de ${result.testCount} tests"
         synchronized(lock) {
-            runCatching {
-                summaryFile()?.appendText("\nSUITE `${suite.displayName}`: ${result.failedTestCount} fallidos de ${result.testCount}.\n")
+            runCatching { summaryFile()?.appendText("\nSUITE `${suite.displayName}`: ${result.failedTestCount} fallidos de ${result.testCount}.\n") }
+            if (suiteLines < 4) {
+                suiteLines++
+                println("::error::$line")
             }
         }
     }
