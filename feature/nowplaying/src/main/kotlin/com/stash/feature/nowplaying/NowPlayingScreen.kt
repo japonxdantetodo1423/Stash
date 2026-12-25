@@ -123,6 +123,7 @@ import com.stash.feature.nowplaying.ui.GlowingProgressBar
 import com.stash.feature.nowplaying.ui.LiveLyricsBar
 import com.stash.feature.nowplaying.ui.WithAlbumChrome
 import com.stash.core.ui.ambient.LocalAlbumChrome
+import com.stash.core.ui.caratulas.CaratulasTransitionBox
 import com.stash.feature.nowplaying.ui.npInk
 import com.stash.feature.nowplaying.ui.QueueBottomSheet
 import com.stash.feature.nowplaying.ui.LoadedBackCover
