@@ -75,7 +75,7 @@ class CaratulasArtBitmapLoaderTest {
         val delegate = FakeLoader()
         loader(delegate, hold = null).loadBitmap(Uri.parse("https://art/a")).get()
         loader(delegate, hold = 0L).loadBitmap(Uri.parse("https://art/b")).get()
-        assertThat(delegate.loads).containsExactly(Uri.parse("https://art/a"), Uri.parse("https://art/b"))
+        assertThat(delegate.loads).containsExactly(Uri.parse("https://art/a"), Uri.parse("https://art/b")).inOrder()
     }
 
     @Test fun `in-line artwork data passes straight through`() = runBlocking {
@@ -98,6 +98,6 @@ class CaratulasArtBitmapLoaderTest {
             .build()
 
         withTimeout(5_000) { loader.loadBitmapFromMetadata(metadata)!!.await() }
-        assertThat(delegate.loads).containsExactly(Uri.parse("https://art/meta"))
+        assertThat(delegate.loads).containsExactly(Uri.parse("https://art/meta")).inOrder()
     }
 }

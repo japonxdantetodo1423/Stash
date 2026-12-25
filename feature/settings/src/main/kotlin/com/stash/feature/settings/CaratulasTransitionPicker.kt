@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -39,6 +38,7 @@ import com.stash.core.data.prefs.CaratulasUndo
 import com.stash.core.ui.caratulas.CaratulasFamily
 import com.stash.core.ui.caratulas.CaratulasTransition
 import com.stash.core.ui.caratulas.CaratulasTransitionBox
+import com.stash.core.ui.components.StashModalBottomSheet
 import com.stash.core.ui.components.sheetBarsFollow
 import com.stash.core.ui.theme.StashTheme
 import com.stash.feature.settings.components.SettingsValueRow
@@ -133,7 +133,7 @@ private fun CaratulasTransitionSheet(
     // pair block that owns it — an old stored member id (say "empuje_arriba") points at its
     // block now, so the mark never disappears from the sheet.
     val marked = if (selected.inPicker) selected else CaratulasTransition.pairOwnerOf(selected) ?: selected
-    ModalBottomSheet(
+    StashModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = StashTheme.extendedColors.elevatedSurface,
