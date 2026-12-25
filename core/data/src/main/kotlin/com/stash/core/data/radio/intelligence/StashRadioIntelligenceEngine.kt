@@ -279,7 +279,7 @@ class StashRadioIntelligenceEngineImpl @Inject constructor(
     override suspend fun planQueue(movable: List<QueuedSong>, futureSizeTotal: Int): DynamicQueuePlan? {
         val s = session ?: return null
         if (!s.config.learns || movable.size < 2) return null
-        val combined = analyzer.analyze(s.profile, s.config.learningMode) ?: return null
+        val combined = analyzer.analyze(s.profile, s.config) ?: return null
         refreshHeard(s)
         val scoring = RadioRecommendationEngine.Scoring(
             combined = combined,
@@ -320,7 +320,7 @@ class StashRadioIntelligenceEngineImpl @Inject constructor(
     /** A batch scored: the tracks in ranked order, each with the reason the queue will show. */
     private suspend fun score(batch: List<Track>, s: Session): List<Pair<Track, SongReason>> {
         refreshHeard(s)
-        val combined = analyzer.analyze(s.profile, s.config.learningMode)
+        val combined = analyzer.analyze(s.profile, s.config)
             ?: return batch.map { it to SongReason(SongReason.Kind.STATION_PICK, it.artist) }
         val scoring = RadioRecommendationEngine.Scoring(
             combined = combined,

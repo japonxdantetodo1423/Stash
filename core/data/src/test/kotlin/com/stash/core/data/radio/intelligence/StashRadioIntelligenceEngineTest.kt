@@ -40,6 +40,7 @@ class StashRadioIntelligenceEngineTest {
                 kotlinx.coroutines.flow.flow { emit(chosen) }
             override suspend fun current(): SmartRadioConfig = chosen
             override suspend fun setLearningMode(mode: RadioLearningMode) = Unit
+            override suspend fun setPolicy(policy: RadioProfilePolicy) = Unit
             override suspend fun setQueueSize(size: RadioQueueSizeMode) = Unit
             override suspend fun setDiscovery(level: RadioDiscoveryLevel) = Unit
         },
@@ -138,9 +139,12 @@ class StashRadioIntelligenceEngineTest {
             QueuedSong(2, 0, "Duster", "A", 0, 2),
             QueuedSong(3, 0, "Duster", "B", 1, 2),
         )
-        // Nothing to prefer one Duster song over the other: the plan leaves them alone (no churn).
-        val equalPlan = engine.planQueue(movable, futureSizeTotal = 2)!!
-        assertThat(equalPlan.isNoOp).isTrue()
+        // The artist-level cooling touches both songs; the song-level cooling only the skipped
+        // one: the plan puts the untouched sibling first — the skipped song cools below its equals
+        // (the −0.25 the gesture taught and the session's −2.0 both key on the skipped song).
+        val plan = engine.planQueue(movable, futureSizeTotal = 2)!!
+        assertThat(plan.newOrder.map { it.id }).containsExactly(3L, 2L).inOrder()
+        assertThat(plan.isNoOp).isFalse()
     }
 
     @Test
