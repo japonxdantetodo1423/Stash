@@ -35,10 +35,9 @@ object RadioQueueManager {
         val newOrder: List<MovableSong>,
         /** How many new songs the station should fetch to fill the mode's queue size (0 for unlimited). */
         val refill: Int,
-    ) {
         /** True when the order it proposes is the order the songs are already in: the queue is left alone. */
-        val isNoOp: Boolean get() = newOrder.size < 2 || newOrder.zipWithNext().all { (a, b) -> a.id == b.id && a.copy == b.copy }
-    }
+        val isNoOp: Boolean = false,
+    )
 
     /**
      * Plans the future region.
@@ -52,9 +51,9 @@ object RadioQueueManager {
      * 1. Discovery steering: the known share is pushed toward [knownTarget] by nudging scores
      *    (mild, per song: a nudge, never a filter — a "known only" queue can still play a new song
      *    when nothing else is left, and "discovery only" can still play a favourite).
-     * 2. Artist spacing: an artist does not take two neighbouring slots while another artist is
-     *    waiting ([ARTIST_SPACING_PENALTY] each time it tries to follow itself within
-     *    [ARTIST_WINDOW] slots).
+     * 2. Artist spacing: an artist never takes the slot right after its own previous pick while
+     *    another artist's song is waiting (the design's promise), and [ARTIST_SPACING_PENALTY]
+     *    holds its other copies back while they sit within [ARTIST_WINDOW] slots of it.
      * 3. Highest adjusted score first; ties keep the current relative order (so a plan of equal
      *    scores is a no-op, and the queue does not churn on every song).
      */
@@ -66,7 +65,7 @@ object RadioQueueManager {
         queueSizeMode: RadioQueueSizeMode = RadioQueueSizeMode.UNLIMITED,
     ): Plan {
         val refill = refillFor(queueSizeMode, targetFutureSize, currentFutureSize)
-        if (movable.size < 2) return Plan(movable, refill)
+        if (movable.size < 2) return Plan(movable, refill, isNoOp = true)
 
         // 1. Discovery steering. Off-target counts, as a share, become a per-song nudge.
         val knownCount = movable.count { it.known }
@@ -84,12 +83,18 @@ object RadioQueueManager {
         val placed = ArrayList<Entry>(remaining.size)
         val lastArtistAt = HashMap<String, Int>()
         while (remaining.isNotEmpty()) {
-            var pick = 0
+            // The hard promise (design section 5): an artist never takes the slot right after its
+            // own previous pick while another artist's song is still waiting. The soft penalty
+            // below still spreads an artist wider than one slot when the scores allow it.
+            val artistsLeft = remaining.map { it.song.artistKey }.toSet()
+            fun followsItsOwnPrevious(i: Int): Boolean =
+                artistsLeft.size > 1 && lastArtistAt[remaining[i].song.artistKey] == placed.size
+            var pick = -1
             for (i in remaining.indices) {
-                val a = remaining[i].adjusted
-                val b = remaining[pick].adjusted
-                if (a > b) pick = i
+                if (followsItsOwnPrevious(i)) continue
+                if (pick == -1 || remaining[i].adjusted > remaining[pick].adjusted) pick = i
             }
+            if (pick == -1) pick = 0
             val entry = remaining.removeAt(pick)
             placed.add(entry)
             lastArtistAt[entry.song.artistKey] = placed.size
@@ -102,7 +107,9 @@ object RadioQueueManager {
                 }
             }
         }
-        return Plan(placed.map { it.song }, refill)
+        // The plan is a no-op exactly when every song stays where it already was.
+        val noOp = placed.withIndex().all { (position, entry) -> entry.index == position }
+        return Plan(placed.map { it.song }, refill, noOp)
     }
 
     /**
