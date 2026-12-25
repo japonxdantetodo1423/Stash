@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The fourth radio's picker row (a file of its own so the Smart Radio lands without touching
+     the main strings file; Android merges every values file). -->
+<resources>
+    <string name="radio_engine_smart">Smart Radio</string>
+</resources>

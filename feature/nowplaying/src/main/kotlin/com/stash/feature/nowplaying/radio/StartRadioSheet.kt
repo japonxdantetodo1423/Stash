@@ -443,7 +443,7 @@ private fun SearchResults(state: StartRadioState, onToggle: (RadioPick) -> Unit)
 }
 
 /**
- * The three radio engines, picked right here: the same saved choice as Settings > Playback, with the same names and
+ * The radio engines, picked right here: the same saved choice as Settings > Playback, with the same names and
  * rules. One that can't serve now (YouTube Music with no linked account) is dimmed, with Settings' reason under the row.
  */
 @Composable
@@ -480,6 +480,7 @@ private fun RadioEngineId.labelRes(): Int = when (this) {
     RadioEngineId.STASH -> R.string.radio_engine_stash
     RadioEngineId.CLASSIC -> R.string.radio_engine_classic
     RadioEngineId.YOUTUBE_MUSIC -> R.string.radio_engine_youtube_music
+    RadioEngineId.SMART -> R.string.radio_engine_smart
 }
 
 @Composable
