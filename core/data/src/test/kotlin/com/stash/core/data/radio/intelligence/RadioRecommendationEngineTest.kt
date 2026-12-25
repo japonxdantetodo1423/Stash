@@ -21,7 +21,13 @@ class RadioRecommendationEngineTest {
     private val recommender = RadioRecommendationEngine()
 
     private fun candidate(id: Long, title: String, artist: String, ordinal: Int, size: Int) =
-        RadioRecommendationEngine.Candidate(id, artist, title, ordinal, size)
+        RadioRecommendationEngine.Candidate(
+            trackId = id,
+            artist = artist,
+            title = title,
+            engineOrdinal = ordinal,
+            batchSize = size,
+        )
 
     private fun scoring(
         artists: Map<String, Double> = emptyMap(),
@@ -34,7 +40,7 @@ class RadioRecommendationEngineTest {
             artistScores = artists,
             songScores = songs,
             knownArtists = artists.filterValues { it >= RadioLearningWeights.KNOWN_THRESHOLD }.keys,
-            likedSongKeys = emptySet(),
+            likedSongKeys = songs.keys,
             topArtists = artists.keys.toList(),
         ),
         heardRecently = heard,
