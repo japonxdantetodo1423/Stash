@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
-# ── Fork sync aid v3 (one-shot, 2026-12-25) ──────────────────────────────────────────
+# ── Fork sync aid v4 (one-shot, 2026-12-25) ──────────────────────────────────────────
 # Runs ONLY inside the "Build APK (carátulas unificadas)" workflow of
-# japonxdantetodo1423/Stash. Improvements over v2:
-#   * The upstream fetch no longer depends on the checkout's credentials (they are
-#     fork-scoped and GitHub rejects them for rawnaldclark/Stash): it first tries an
-#     anonymous fetch with every credential mechanism cleared, and if that fails it
-#     makes a separate anonymous clone in /tmp and fetches from that local path.
-#   * EVERY run persists its full report to the ci/build-logs branch via git
-#     plumbing (no working-tree changes), success or failure, so the exact behavior
-#     is always auditable.
-# Steps:
-#   1. Idempotent carátulas compile fix (the missing CaratulasTransitionBox import in
-#      NowPlayingScreen.kt — root cause of the 6 red CI checks on e607d75).
-#   2. Real two-parent merge of upstream master into configuracion-mas-transiciones:
-#      no force push, nothing discarded (the one known conflict, StashPlaybackService.kt,
-#      is resolved keeping BOTH sides), no writes to the upstream repo.
-#   3. Stages the fork-master sync (upstream-only merge, no features) on
-#      sync/master-merge-20261225; it reaches master via a fork-internal PR. Non-fatal.
-#   4. Syncs the working tree to the new branch tip so the same CI run builds the
-#      synced code.
+# japonxdantetodo1423/Stash.
+#
+# v4 fixes v3's single failure: when merging by SHA, git writes the conflict's end
+# marker as the SHA, not "upstream/master"; the resolution regex now accepts any
+# marker text. The log() helper no longer tees (the Gradle hook already captures
+# stdout into the same report file, which duplicated every line).
+#
+# Behavior (unchanged from v3):
+#   * Upstream fetch without fork-scoped credentials (credential.helper and
+#     extraheader cleared), with a separate anonymous clone as fallback.
+#   * Every run persists its full report to ci/build-logs via git plumbing.
+#   * Idempotent carátulas compile fix (missing CaratulasTransitionBox import in
+#     NowPlayingScreen.kt — root cause of the 6 red CI checks on e607d75).
+#   * Real two-parent merge of upstream master into configuracion-mas-transiciones:
+#     no force push, nothing discarded (the known StashPlaybackService.kt conflict is
+#     resolved keeping BOTH sides), no writes to the upstream repository.
+#   * Stages the fork-master sync (upstream-only merge, no features) on
+#     sync/master-merge-20261225 for a later fork-internal PR. Non-fatal.
+#   * Syncs the working tree to the new branch tip so the same CI run builds the
+#     synced code.
 set -uo pipefail
 
 BRANCH="configuracion-mas-transiciones"
@@ -29,14 +31,14 @@ OUT=".sync-aid-out.log"
 : > "$OUT"
 REPORT_SENT=0
 
-log() { echo "[sync-aid] $*" | tee -a "$OUT"; }
+log() { echo "[sync-aid] $*"; }
 
 send_report() {
     RC=$?
     if [ "$REPORT_SENT" -eq 1 ]; then return 0; fi
     REPORT_SENT=1
     {
-        echo "sync-aid v3 report — exit rc=$RC — $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+        echo "sync-aid v4 report — exit rc=$RC — $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
         echo "HEAD=$(git rev-parse HEAD 2>/dev/null) ref=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo detached)"
         echo "--- script output ---"
         cat "$OUT" 2>/dev/null
@@ -53,14 +55,14 @@ send_report() {
     git update-index --add --cacheinfo "100644,$BLOB,ci-logs/sync-aid-report.txt" || return 0
     TREE="$(git write-tree)"
     if [ -n "$BASE" ]; then
-        COMMIT="$(git commit-tree "$TREE" -p "$BASE" -m "sync-aid v3 report rc=$RC (${GITHUB_RUN_ID:-local})")"
+        COMMIT="$(git commit-tree "$TREE" -p "$BASE" -m "sync-aid v4 report rc=$RC (${GITHUB_RUN_ID:-local})")"
     else
-        COMMIT="$(git commit-tree "$TREE" -m "sync-aid v3 report rc=$RC (${GITHUB_RUN_ID:-local})")"
+        COMMIT="$(git commit-tree "$TREE" -m "sync-aid v4 report rc=$RC (${GITHUB_RUN_ID:-local})")"
     fi
     unset GIT_INDEX_FILE
     git push -q origin "$COMMIT:refs/heads/ci/build-logs" 2>>"$OUT" \
-        && echo "[sync-aid] report pushed to ci/build-logs" | tee -a "$OUT" \
-        || echo "[sync-aid] WARN: report push failed" | tee -a "$OUT"
+        && echo "[sync-aid] report pushed to ci/build-logs" \
+        || echo "[sync-aid] WARN: report push failed"
     return 0
 }
 trap send_report EXIT
@@ -73,7 +75,7 @@ git config user.email "japonxdantetodo1423@users.noreply.github.com"
 
 log "workspace HEAD = $(git rev-parse --short HEAD) ($(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo detached))"
 
-# ── Step 1: pending compile fixes (idempotent) ──────────────────────────────────────
+# ── Step 1: pending compile fixes (idempotent) ──────────────────────────────────
 if [ -f "$NP_FILE" ] && ! grep -qF "$NP_IMPORT" "$NP_FILE"; then
     python3 - "$NP_FILE" "$NP_IMPORT" <<'PYEOF'
 import sys
@@ -104,7 +106,7 @@ else
     log "step 1: import already present — skipped"
 fi
 
-# ── Step 2: upstream merge into the carátulas branch ────────────────────────────────
+# ── Step 2: upstream merge into the carátulas branch ────────────────────────
 git remote add upstream https://github.com/rawnaldclark/Stash.git 2>/dev/null || \
     git remote set-url upstream https://github.com/rawnaldclark/Stash.git
 
@@ -126,7 +128,6 @@ if [ -z "$UP" ]; then
 fi
 if [ -z "$UP" ]; then
     log "ERROR: could not fetch upstream master by any route"
-    cat "$OUT"
     exit 1
 fi
 git update-ref refs/remotes/upstream/master "$UP"
@@ -152,7 +153,8 @@ import re
 
 p = "core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt"
 s = open(p, encoding="utf-8").read()
-pat = re.compile(r"<<<<<<< HEAD\n(.*?)=======\n(.*?)>>>>>>> upstream/master\n", re.S)
+# v4: the end marker is the merged ref name (a SHA here), accept any text.
+pat = re.compile(r"<<<<<<< [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n", re.S)
 
 def resolve(m):
     ours, theirs = m.group(1), m.group(2)
@@ -184,11 +186,11 @@ else
     if [ "$(git rev-parse "origin/$BRANCH^{tree}")" = "$(git rev-parse HEAD^{tree})" ]; then
         log "a concurrent run already pushed an equivalent merge — continuing"
     else
-        log "ERROR: push failed:"; tail -5 "$OUT" | tee -a "$OUT"; exit 1
+        log "ERROR: push failed:"; tail -5 "$OUT"; exit 1
     fi
 fi
 
-# ── Step 3: master sync (non-fatal) ─────────────────────────────────────────────
+# ── Step 3: master sync (non-fatal) ────────────────────────────────────────
 git fetch -q origin master || log "WARN: fetch origin master failed — master sync skipped"
 if git rev-parse -q --verify "origin/master" >/dev/null; then
     git checkout -q -B syncwork "origin/master"
@@ -208,7 +210,7 @@ else
     log "WARN: origin/master unavailable — master sync skipped"
 fi
 
-# ── Step 4: back to the branch tip and sync the working tree ────────────────────
+# ── Step 4: back to the branch tip and sync the working tree ────────────────
 git fetch -q origin "$BRANCH"
 NEW="$(git rev-parse "origin/$BRANCH")"
 log "branch tip now $(git rev-parse --short "$NEW") — syncing working tree so the build uses the synced code"
