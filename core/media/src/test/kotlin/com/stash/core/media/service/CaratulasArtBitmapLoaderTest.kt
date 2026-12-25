@@ -13,14 +13,23 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * The MediaSession artwork hand-off's wait (rama `configuracion`), on its own: a changed URI
  * waits out the hold before the delegate is asked; the first artwork in the process, a repeat
  * of the URI on screen, and a null or zero hold never wait. The delegate's other paths
  * (in-line artwork data, decode) pass straight through.
+ *
+ * Runs on Robolectric (the module's other Android-environment harness, [com.stash.core.media.equalizer.EqStoreTest],
+ * does the same): on the plain JVM android.jar android.net.Uri and android.graphics.Bitmap are
+ * returnDefaultValues stubs, and every Uri.parse call died with "parse(...) must not be null"
+ * (run 51755852964, 2026-12-25 — the class first ran at all only once the full-suite job could
+ * finish inside its cap; it had been cancelled at 20 minutes since 2026-12-17).
  */
 @OptIn(UnstableApi::class)
+@RunWith(RobolectricTestRunner::class)
 class CaratulasArtBitmapLoaderTest {
 
     private class FakeLoader : BitmapLoader {
