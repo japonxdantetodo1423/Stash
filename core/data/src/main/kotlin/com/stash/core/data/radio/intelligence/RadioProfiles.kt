@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -275,12 +276,12 @@ class DataStoreRadioProfiles @Inject constructor(
     override suspend fun rebuild(): Int {
         val replayed = mutex.withLock {
             editUnlocked { state ->
-                val shared = ScopeState()
-                val global = ScopeState()
+                var shared = ScopeState()
+                var global = ScopeState()
                 for (event in state.events) {
                     when (event.scope) {
-                        RadioProfileScope.SHARED.key -> shared.replayFrom(event)
-                        RadioProfileScope.GLOBAL.key -> global.replayFrom(event)
+                        RadioProfileScope.SHARED.key -> shared = shared.replayFrom(event)
+                        RadioProfileScope.GLOBAL.key -> global = global.replayFrom(event)
                     }
                 }
                 state.copy(shared = shared, global = global)
@@ -453,10 +454,10 @@ class DataStoreRadioProfiles @Inject constructor(
     }
 }
 
-private fun ScopeState.replayFrom(event: RadioLearnEvent) {
-    artists[event.artistKey] = (artists[event.artistKey] ?: 0.0) + event.artistDelta
-    event.songKey?.let { songs[it] = (songs[it] ?: 0.0) + event.songDelta }
-}
+private fun ScopeState.replayFrom(event: RadioLearnEvent): ScopeState = ScopeState(
+    artists = artists.plus(event.artistKey to ((artists[event.artistKey] ?: 0.0) + event.artistDelta)),
+    songs = event.songKey?.let { songs.plus(it to ((songs[it] ?: 0.0) + event.songDelta)) } ?: songs,
+)
 
 /**
  * The same store, entirely in memory: what hand-built tests and a player without Hilt get, so the
@@ -511,12 +512,12 @@ class MemoryRadioProfiles : RadioProfiles {
     override suspend fun events(limit: Int): List<RadioLearnEvent> = mutex.withLock { state.events.takeLast(limit).reversed() }
 
     override suspend fun rebuild(): Int = mutex.withLock {
-        val shared = ScopeState()
-        val global = ScopeState()
+        var shared = ScopeState()
+        var global = ScopeState()
         for (event in state.events) {
             when (event.scope) {
-                RadioProfileScope.SHARED.key -> shared.replayFrom(event)
-                RadioProfileScope.GLOBAL.key -> global.replayFrom(event)
+                RadioProfileScope.SHARED.key -> shared = shared.replayFrom(event)
+                RadioProfileScope.GLOBAL.key -> global = global.replayFrom(event)
             }
         }
         state = state.copy(shared = shared, global = global)
