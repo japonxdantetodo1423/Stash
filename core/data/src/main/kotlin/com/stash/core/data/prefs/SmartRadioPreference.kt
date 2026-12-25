@@ -84,17 +84,17 @@ class SmartRadioPreferencesManager @Inject constructor(
 
     override val config: Flow<SmartRadioConfig> = context.smartRadioDataStore.data
         .map { prefs ->
-            val mode = RadioLearningMode.fromKey(prefs[learningKey]) ?: DEFAULT.learningMode
+            val mode = RadioLearningMode.fromKey(prefs[learningKey]) ?: SmartRadioPreference.DEFAULT.learningMode
             val policy = RadioProfilePolicy.parse(prefs[policyKey], mode)
             SmartRadioConfig(
                 learningMode = policy.mode(),
                 policy = policy,
-                queueSize = RadioQueueSizeMode.fromKey(prefs[queueSizeKey]) ?: DEFAULT.queueSize,
-                discovery = RadioDiscoveryLevel.fromKey(prefs[discoveryKey]) ?: DEFAULT.discovery,
+                queueSize = RadioQueueSizeMode.fromKey(prefs[queueSizeKey]) ?: SmartRadioPreference.DEFAULT.queueSize,
+                discovery = RadioDiscoveryLevel.fromKey(prefs[discoveryKey]) ?: SmartRadioPreference.DEFAULT.discovery,
             )
         }
         .distinctUntilChanged()
-        .catch { emit(DEFAULT) }
+        .catch { emit(SmartRadioPreference.DEFAULT) }
 
     override suspend fun current(): SmartRadioConfig = config.first()
 

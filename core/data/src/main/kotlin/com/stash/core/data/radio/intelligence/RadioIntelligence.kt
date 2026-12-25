@@ -210,6 +210,9 @@ object RadioLearningWeights {
     const val REPEAT_STEP = 0.4
     const val REPEAT_CAP = 2.2
 
+    /** The repetition that reaches [REPEAT_CAP]; from there on a repeat teaches nothing new. */
+    const val REPEAT_MAX = 5
+
     const val RETURNED_ARTIST = 0.5
     const val RETURNED_SONG = 0.5
 
@@ -249,7 +252,8 @@ object RadioLearningWeights {
     const val KNOWN_THRESHOLD = 0.35
 
     fun repeatGain(repetitions: Int): Double =
-        (REPEAT_BASE + (repetitions - 1) * REPEAT_STEP).coerceAtMost(REPEAT_CAP)
+        if (repetitions > REPEAT_MAX) 0.0
+        else (REPEAT_BASE + (repetitions - 1) * REPEAT_STEP).coerceAtMost(REPEAT_CAP)
 
     // ── Recommend more / less (design section 10) ─────────────────────
 
