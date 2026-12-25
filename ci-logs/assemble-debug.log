@@ -1,0 +1,27 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.12/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :
+e: file:///home/runner/work/Stash/Stash/build.gradle.kts:51:42: Unresolved reference: URL
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1798183474435.json
+
+FAILURE: Build failed with an exception.
+
+* Where:
+Build file '/home/runner/work/Stash/Stash/build.gradle.kts' line: 51
+
+* What went wrong:
+Script compilation error:
+
+  Line 51:                         val connection = URL(url).openConnection() as java.net.HttpURLConnection
+                                                    ^ Unresolved reference: URL
+
+1 error
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 12s

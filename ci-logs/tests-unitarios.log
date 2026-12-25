@@ -1,0 +1,38 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.12/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+[sync-aid] CI sync context detected — running .github/sync-aid.sh
+[sync-aid] workspace HEAD = 08578bff6 (configuracion-mas-transiciones)
+[sync-aid] step 1: import already present — skipped
+From https://github.com/rawnaldclark/Stash
+ * branch                master     -> FETCH_HEAD
+ * [new branch]          master     -> upstream/master
+[sync-aid] upstream fetched directly: 25c2aa8419216fae57329b37dad297a6d2ed47aa
+[sync-aid] upstream/master already merged — syncing working tree to branch tip
+[sync-aid] done (already synced at 08578bff6)
+[sync-aid] report pushed to ci/build-logs
+[sync-aid] sync step finished (exit 0)
+
+> Configure project :
+e: file:///home/runner/work/Stash/Stash/build.gradle.kts:51:42: Unresolved reference: URL
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798183430788.json
+
+FAILURE: Build failed with an exception.
+
+* Where:
+Build file '/home/runner/work/Stash/Stash/build.gradle.kts' line: 51
+
+* What went wrong:
+Script compilation error:
+
+  Line 51:                         val connection = URL(url).openConnection() as java.net.HttpURLConnection
+                                                    ^ Unresolved reference: URL
+
+1 error
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 19s
