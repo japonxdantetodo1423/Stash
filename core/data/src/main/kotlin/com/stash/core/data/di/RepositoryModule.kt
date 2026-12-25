@@ -4,6 +4,8 @@ import com.stash.core.data.audio.FFmpegBridge
 import com.stash.core.data.audio.FFmpegBridgeImpl
 import com.stash.core.data.prefs.AutoplayRadioPreference
 import com.stash.core.data.prefs.AutoplayRadioPreferencesManager
+import com.stash.core.data.prefs.CaratulasTransitionPreference
+import com.stash.core.data.prefs.CaratulasTransitionPreferencesManager
 import com.stash.core.data.prefs.CrossfadePreference
 import com.stash.core.data.prefs.CrossfadePreferencesManager
 import com.stash.core.data.prefs.HiResOutputPreference
@@ -56,7 +58,15 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
+    abstract fun bindCaratulasTransitionPreference(impl: CaratulasTransitionPreferencesManager): CaratulasTransitionPreference
+
+    @Binds
+    @Singleton
     abstract fun bindHiResOutputPreference(impl: HiResOutputPreferencesManager): HiResOutputPreference
+
+    @Binds
+    @Singleton
+    abstract fun bindDacLevelPreference(impl: com.stash.core.data.prefs.DacLevelPreferencesManager): com.stash.core.data.prefs.DacLevelPreference
 
     @Binds
     @Singleton
@@ -99,6 +109,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindHeadphonePreference(impl: com.stash.core.data.prefs.HeadphonePreferencesManager): com.stash.core.data.prefs.HeadphonePreference
+
+    @Binds
+    @Singleton
+    abstract fun bindOtherAppSoundPreference(impl: com.stash.core.data.prefs.OtherAppSoundPreferencesManager): com.stash.core.data.prefs.OtherAppSoundPreference
 
     @Binds
     @Singleton

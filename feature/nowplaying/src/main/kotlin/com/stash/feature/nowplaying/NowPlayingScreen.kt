@@ -75,7 +75,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.stash.core.ui.components.StashModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.FilterChip
@@ -123,6 +123,7 @@ import com.stash.feature.nowplaying.ui.GlowingProgressBar
 import com.stash.feature.nowplaying.ui.LiveLyricsBar
 import com.stash.feature.nowplaying.ui.WithAlbumChrome
 import com.stash.core.ui.ambient.LocalAlbumChrome
+import com.stash.core.ui.caratulas.CaratulasTransitionBox
 import com.stash.feature.nowplaying.ui.npInk
 import com.stash.feature.nowplaying.ui.QueueBottomSheet
 import com.stash.feature.nowplaying.ui.LoadedBackCover
@@ -170,8 +171,12 @@ fun NowPlayingScreen(
     onFixMatch: (trackId: Long) -> Unit,
     viewModel: NowPlayingViewModel = hiltViewModel(),
     sheet: PlayerSheetState? = null,
+    caratulas: CaratulasTransitionViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // The cover hand-over (rama `transiciones`): the global transition over the crossfade's own
+    // duration, running only while crossfade is on and the in-app switch allows it.
+    val caratulasRuntime by caratulas.state.collectAsStateWithLifecycle()
     val track = uiState.currentTrack
     // The album's back, once its image is in hand: a tap on the art turns the cover over to it, and
     // a swipe there turns through the pages inside.
@@ -303,6 +308,7 @@ fun NowPlayingScreen(
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     // Signal path (hi-res output): opened by tapping the quality line.
     var showSignalPath by remember { mutableStateOf(false) }
+    var showTidalApp by remember { mutableStateOf(false) }
     val signalPathViewModel: com.stash.feature.nowplaying.ui.SignalPathViewModel = hiltViewModel()
     val signalVerdict by signalPathViewModel.verdict.collectAsStateWithLifecycle()
     var showCustomTimerDialog by remember { mutableStateOf(false) }
@@ -338,6 +344,7 @@ fun NowPlayingScreen(
     val castConnection by castViewModel.connection.collectAsStateWithLifecycle()
     // Where the music plays: this phone, a speaker or a linked browser (Remote v2 §6).
     val playOn by castViewModel.playOn.collectAsStateWithLifecycle()
+    val inTidalApp by castViewModel.inTidalApp.collectAsStateWithLifecycle()
     val phoneOnlyIds by castViewModel.phoneOnly.collectAsStateWithLifecycle()
     // The receiver decodes (a speaker or a browser): speed is no longer the phone's.
     val casting = castConnection is com.stash.core.media.cast.CastConnection.Connected || playOn.onBrowser
@@ -555,6 +562,11 @@ fun NowPlayingScreen(
     val lyricsPosition = viewModel.currentPositionMs.collectAsStateWithLifecycle()
     val playerPosition = viewModel.positionMs.collectAsStateWithLifecycle()
     val liveLyricsEnabled by viewModel.liveLyricsBarEnabled.collectAsStateWithLifecycle()
+    // The live line over the cover (ui/CoverLyricsLine): timed lyrics with live lyrics on. Kept while it closes.
+    val coverLyrics = remember(lyricsState, liveLyricsEnabled) {
+        com.stash.feature.nowplaying.ui.liveBarModeFor(lyricsState, liveLyricsEnabled) as? com.stash.feature.nowplaying.ui.LiveBarMode.Live
+    }
+    val lastCoverLyrics = remember { mutableStateOf<com.stash.feature.nowplaying.ui.LiveBarMode.Live?>(null) }.also { if (coverLyrics != null) it.value = coverLyrics }.value
     val lyricsSyncOffsetMs by viewModel.lyricsSyncOffsetMs.collectAsStateWithLifecycle()
     val lyricsOutputOffset by viewModel.lyricsOutputOffset.collectAsStateWithLifecycle()
     val appleLyricsEnabled by viewModel.appleLyricsEnabled.collectAsStateWithLifecycle()
@@ -946,6 +958,16 @@ fun NowPlayingScreen(
         com.stash.feature.nowplaying.cast.CastSheet(
             viewModel = castViewModel,
             onDismiss = { showCastSheet = false },
+        )
+    }
+
+    if (showTidalApp) {
+        com.stash.feature.nowplaying.cast.TidalAppSheet(
+            onStop = {
+                castViewModel.stopUsingTidalApp()
+                showTidalApp = false
+            },
+            onDismiss = { showTidalApp = false },
         )
     }
 
@@ -1426,13 +1448,28 @@ fun NowPlayingScreen(
                                             },
                                         ) { faceModifier ->
                                             val front: @Composable (Modifier) -> Unit = { m ->
-                                                AlbumArtSection(
-                                                    // One cover: the one shown for the audio playing (shownArt).
-                                                    albumArtUrl = track?.shownArt,
-                                                    albumArtPath = null,
-                                                    zoom = pageZoom,
+                                                // The cover hand-over (rama `transiciones`): the big art
+                                                // hands the cover over with the global transition too —
+                                                // over the crossfade's own duration, while crossfade is
+                                                // on and the in-app switch allows it; otherwise the swap
+                                                // is the plain one, as before. The key carries both art
+                                                // sources, so a leaving face keeps the leaving song's
+                                                // cover through the blend.
+                                                CaratulasTransitionBox(
+                                                    target = CoverKey(track?.albumArtPath, track?.albumArtUrl),
+                                                    transition = caratulasRuntime.transition,
+                                                    durationMs = caratulasRuntime.durationMs,
+                                                    active = caratulasRuntime.active,
                                                     modifier = m,
-                                                )
+                                                ) { key ->
+                                                    val cover = key as? CoverKey
+                                                    AlbumArtSection(
+                                                        albumArtUrl = cover?.url,
+                                                        albumArtPath = cover?.path,
+                                                        zoom = pageZoom,
+                                                        modifier = Modifier,
+                                                    )
+                                                }
                                             }
                                             val loaded = backCover
                                             if (cycleAlbumArt && loaded != null) androidx.compose.runtime.key(backCoverKey) {
@@ -1488,6 +1525,30 @@ fun NowPlayingScreen(
                                     // crowded top icon row); symmetric horizontal padding keeps the
                                     // title/artist block optically centred under the album art.
                                     // Settings > Appearance > Button beside the title: the sleep timer,
+                                    // The live lyrics line, when it is on and the song's lyrics are timed: large, over the
+                                    // bottom of the cover and right above the title. It opens and closes with the lyrics,
+                                    // and the cover takes or gives the room.
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = coverLyrics != null,
+                                        enter = androidx.compose.animation.fadeIn(tween(350)) + androidx.compose.animation.expandVertically(tween(350)),
+                                        exit = androidx.compose.animation.fadeOut(tween(200)) + androidx.compose.animation.shrinkVertically(tween(250)),
+                                    ) {
+                                        val live = coverLyrics ?: lastCoverLyrics
+                                        if (live != null) {
+                                            Column {
+                                                com.stash.feature.nowplaying.ui.CoverLyricsLine(
+                                                    mode = live,
+                                                    currentPositionMs = { lyricsPosition.value },
+                                                    isPlaying = uiState.isPlaying && !uiState.isBuffering,
+                                                    playbackSpeed = playbackSpeed,
+                                                    ink = npInk(),
+                                                    alignStart = alignStart,
+                                                    onTap = viewModel::onShowLyrics,
+                                                )
+                                                Spacer(modifier = Modifier.height(10.dp))
+                                            }
+                                        }
+                                    }
                                     // nothing, or one of the actions (none while it can't be used here).
                                     val titleAction = titleButton.action?.takeIf { isActionAvailable(it, actionCtx) }
                                     TrackInfoBlock(
@@ -1532,7 +1593,16 @@ fun NowPlayingScreen(
                                     // the line so the user knows playback is using their connection.
                                     if (track != null) {
                                         val qualityText = trackQualityText(track)
-                                        if (qualityText != null) {
+                                        if (inTidalApp && !playOn.elsewhere) {
+                                            // Tidal makes the sound, and doesn't say in what quality.
+                                            Spacer(modifier = Modifier.height(spacing.artistToQuality.dp))
+                                            QualityLine(
+                                                qualityText = androidx.compose.ui.res.stringResource(R.string.tidal_playing_line),
+                                                isStreaming = true,
+                                                onClick = { showTidalApp = true },
+                                                alignStart = alignStart,
+                                            )
+                                        } else if (qualityText != null) {
                                             Spacer(modifier = Modifier.height(spacing.artistToQuality.dp))
                                             // The live verdict ("Bit-perfect", "Hi-Res") rides on the end;
                                             // tapping opens the full signal path, the only place that
@@ -1580,7 +1650,8 @@ fun NowPlayingScreen(
                                 // screens (the scaffold hides MiniPlayer on this route), directly
                                 // above the nav bar. Zero-height when Hidden, so the content
                                 // column keeps the full screen for lyric-less tracks.
-                                WithAlbumChrome { barChrome ->
+                                // Not with the live line over the cover: that is the lyrics, and a tap on it opens them.
+                                if (coverLyrics == null) WithAlbumChrome { barChrome ->
                                     LiveLyricsBar(
                                         state = lyricsState,
                                         currentPositionMs = { lyricsPosition.value },
@@ -2179,6 +2250,13 @@ private fun AlbumArtSection(
 }
 
 /**
+ * Identifies the playing cover for the hand-over (rama `transiciones`): the file path first
+ * (a downloaded song's), then its URL. Both ride the key, so a leaving face keeps rendering
+ * the leaving song's cover through the blend, instead of snapping to the incoming song's.
+ */
+private data class CoverKey(val path: String?, val url: String?)
+
+/**
  * The glow in the album accent behind a face of the art, filling its box. The colour is read in
  * the layer's draw block, so the album colour's crossfade redraws the shadow and never recomposes.
  */
@@ -2494,7 +2572,7 @@ private fun SleepTimerSheet(
     sheetState: androidx.compose.material3.SheetState,
 ) {
     val extendedColors = com.stash.core.ui.theme.StashTheme.extendedColors
-    ModalBottomSheet(
+    StashModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = extendedColors.elevatedSurface,
@@ -2621,7 +2699,7 @@ private fun SpeedSheet(
     outputTuningLine: OutputTuningLine? = null,
 ) {
     val extendedColors = com.stash.core.ui.theme.StashTheme.extendedColors
-    ModalBottomSheet(
+    StashModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = extendedColors.elevatedSurface,
