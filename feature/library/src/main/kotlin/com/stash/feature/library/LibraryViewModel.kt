@@ -207,7 +207,7 @@ class LibraryViewModel @Inject constructor(
 
     init {
         // What mirrors with Stash on the web, for the delete question (no network).
-        mirror?.let { m -> viewModelScope.launch { m.load() } }
+        mirror?.let { m -> if (m.status.value.config == null) viewModelScope.launch { m.load() } }
         // Seed the persisted sort/filter before anything downstream reads
         // _controls. uiState's initialValue still starts at ControlState()'s
         // hardcoded defaults for one frame — same tolerated flash pattern as
@@ -764,13 +764,13 @@ class LibraryViewModel @Inject constructor(
             }
             val index = playable.indexOfFirst { it.id == track.id }
             if (index >= 0) {
-                playerRepository.setQueue(playable, index, source = com.stash.core.model.PlaybackSource.Library)
+                playerRepository.playSongFromList(playable, index, source = com.stash.core.model.PlaybackSource.Library)
             } else {
                 // The tapped track isn't in the surrounding list (the Recently
                 // Added rail is its own query, so a streamable track can be absent
                 // from the Songs list). Play it on its own rather than no-op — a
                 // tap that does nothing is the bug being fixed here.
-                playerRepository.setQueue(listOf(track), 0, source = com.stash.core.model.PlaybackSource.Library)
+                playerRepository.playSongFromList(listOf(track), 0, source = com.stash.core.model.PlaybackSource.Library)
             }
         }
     }
@@ -1016,7 +1016,7 @@ class LibraryViewModel @Inject constructor(
      * playlist and songs" action. The earlier ad-hoc implementation fired
      * N separate `deleteTrack` statements in a loop; each invalidated
      * Room's InvalidationTracker, which retriggered the Library UI's
-     * live `getLibraryByDateAdded()` Flow mid-iteration, causing its
+     * live `getLibraryIdsByDateAdded()` Flow mid-iteration, causing its
      * CursorWindow to be recycled underneath the reader and crashing
      * the app with `IllegalStateException: Couldn't read row N, col 0
      * from CursorWindow`. The cascade path invalidates once at commit,

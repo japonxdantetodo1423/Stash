@@ -184,6 +184,15 @@ class StashApplication : Application(), Configuration.Provider {
     lateinit var qbdlxCredentialStore: com.stash.data.download.lossless.qbdlx.QbdlxCredentialStore
 
     @Inject
+    lateinit var lastFmSessionPreference: com.stash.core.data.lastfm.LastFmSessionPreference
+
+    @Inject
+    lateinit var listenBrainzPreference: com.stash.core.data.listenbrainz.ListenBrainzPreference
+
+    @Inject
+    lateinit var communityKeyStore: com.stash.core.data.community.CommunityKeyStore
+
+    @Inject
     lateinit var streamingPreference: com.stash.core.data.prefs.StreamingPreference
 
     @Inject
@@ -244,6 +253,10 @@ class StashApplication : Application(), Configuration.Provider {
 
     @Inject
     lateinit var webLinkInbox: com.stash.core.data.weblink.inbox.WebLinkInbox
+
+    /** What Stash Bot keeps of its playlists beside the library: gone when a playlist is, whichever way it was deleted. */
+    @Inject
+    lateinit var savedPlaylists: dagger.Lazy<com.stash.core.data.madeforyou.SavedPlaylists>
 
     /** Link Stash on the web's mirror: runs after a library change in a kind that mirrors, on foreground, and every 6 h. */
     @Inject
@@ -600,12 +613,21 @@ class StashApplication : Application(), Configuration.Provider {
             runCatching { spotifyExtraSignInCleanup.clearOrphans() }
                 .onFailure { Log.w("StashStartup", "clearing orphaned Spotify sign-ins failed", it) }
         }
+        // Logins an older version saved readable are sealed where they lie (LoginSeal). The supporter token and the
+        // Tidal pass seal their own when they load. A read each when there is nothing to do; never throws.
+        applicationScope.launch {
+            qbdlxCredentialStore.sealSaved()
+            lastFmSessionPreference.sealSaved()
+            listenBrainzPreference.sealSaved()
+            communityKeyStore.sealSaved()
+        }
         // A playlist delete cut short by the process dying: its playlist is hidden and half
         // emptied, so finish it (last look L-N1).
         applicationScope.launch {
             runCatching { musicRepository.finishInterruptedPlaylistDeletes() }
                 .onFailure { Log.w("StashStartup", "finishing interrupted playlist deletes failed", it) }
         }
+        applicationScope.launch { savedPlaylists.get().followLibrary() }
         applicationScope.launch {
             runCatching { musicRepository.ensureDownloadsMixSeeded() }
                 .onFailure { Log.w("StashStartup", "ensureDownloadsMixSeeded failed", it) }
