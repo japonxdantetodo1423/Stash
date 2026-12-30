@@ -59,6 +59,9 @@ import com.stash.core.data.db.entity.TrackEntity
 import com.stash.core.data.db.entity.TrackFts
 import com.stash.core.data.db.entity.TrackSkipEventEntity
 import com.stash.core.data.db.entity.TrackTagEntity
+import com.stash.core.data.db.entity.RadioInteractionEntity
+import com.stash.core.data.db.entity.RadioQueuedReasonEntity
+import com.stash.core.data.db.entity.RadioSessionEntity
 import com.stash.core.data.lastfm.LastFmLookupRules
 import com.stash.core.data.lastfm.LastFmTrackInfo
 import com.stash.core.data.lastfm.lastFmCacheKey
@@ -129,8 +132,11 @@ import kotlinx.serialization.json.Json
         com.stash.core.data.db.entity.DuplicateDismissalEntity::class,
         com.stash.core.data.db.entity.SpotifyAccountEntity::class,
         com.stash.core.data.db.entity.ArtistFamilyEntity::class,
+        com.stash.core.data.db.entity.RadioSessionEntity::class,
+        com.stash.core.data.db.entity.RadioInteractionEntity::class,
+        com.stash.core.data.db.entity.RadioQueuedReasonEntity::class,
     ],
-    version = 84,
+    version = 85,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -215,6 +221,8 @@ abstract class StashDatabase : RoomDatabase() {
     abstract fun artistFamilyDao(): com.stash.core.data.db.dao.ArtistFamilyDao
 
     abstract fun recsHistoryDao(): com.stash.core.data.db.dao.RecsHistoryDao
+
+    abstract fun radioIntelligenceDao(): com.stash.core.data.db.dao.RadioIntelligenceDao
 
     companion object {
         const val DATABASE_NAME = "stash.db"
@@ -2108,6 +2116,41 @@ abstract class StashDatabase : RoomDatabase() {
         }
 
         /**
+         * v84 -> v85, Smart Radio (design 2026-12-14/15): three new tables only — the station
+         * sessions, the interactions each one learnt from, and the reason each queued song was
+         * queued. Nothing existing is touched; the listener's global profile reads the history
+         * tables the rest of the app already writes (listening_events, track_skip_events, tracks).
+         */
+        val MIGRATION_84_85 = object : Migration(84, 85) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `radio_sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`seed_label` TEXT NOT NULL, `engine` TEXT NOT NULL, `learning_mode` TEXT NOT NULL, " +
+                        "`queue_size_mode` TEXT NOT NULL, `discovery_level` TEXT NOT NULL, " +
+                        "`started_at` INTEGER NOT NULL, `ended_at` INTEGER)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_radio_sessions_started_at` ON `radio_sessions` (`started_at`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `radio_interactions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`session_id` INTEGER NOT NULL, `track_id` INTEGER NOT NULL, `kind` TEXT NOT NULL, " +
+                        "`position_ratio` REAL, `artist_key` TEXT NOT NULL, `song_key` TEXT NOT NULL, `at` INTEGER NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_radio_interactions_session_id` ON `radio_interactions` (`session_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_radio_interactions_at` ON `radio_interactions` (`at`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_radio_interactions_track_id` ON `radio_interactions` (`track_id`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `radio_queued_reasons` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`session_id` INTEGER NOT NULL, `track_id` INTEGER NOT NULL, `copy` INTEGER NOT NULL, " +
+                        "`reason` TEXT NOT NULL, `at` INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_radio_queued_reasons_session_id_track_id_copy` " +
+                        "ON `radio_queued_reasons` (`session_id`, `track_id`, `copy`)",
+                )
+            }
+        }
+
+        /**
          * v81 -> v82, recommendations v2 (design 2026-12-04): the `artist_family` cache, and four columns on
          * `stash_mix_recipes`. Every existing recipe becomes `algo` 1 (the classic builder), so no mix changes
          * until it is edited. Nothing else is touched.
@@ -2314,6 +2357,7 @@ abstract class StashDatabase : RoomDatabase() {
                 MIGRATION_81_82,
                 MIGRATION_82_83,
                 MIGRATION_83_84,
+                MIGRATION_84_85,
             )
         }
     }
