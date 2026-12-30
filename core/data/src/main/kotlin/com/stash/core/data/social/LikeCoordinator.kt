@@ -69,6 +69,8 @@ class LikeCoordinator internal constructor(
     scope: CoroutineScope,
     private val minGapMs: Long,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Told every local heart change; the Smart Radio learns from it. A no-op by default (tests). */
+    private val onLikeChanged: (Long, Boolean) -> Unit = { _, _ -> },
 ) {
     @Inject constructor(
         stashLikedRepository: StashLikedPlaylistRepository,
@@ -78,6 +80,7 @@ class LikeCoordinator internal constructor(
         crossPlatformResolver: CrossPlatformLikeResolver,
         outbox: LikeOutbox,
         scheduler: WorkManagerLikeMirrorScheduler,
+        smartRadio: com.stash.core.data.radio.intelligence.StashRadioIntelligenceEngine,
     ) : this(
         stashLikedRepository,
         likePreferences,
@@ -88,6 +91,7 @@ class LikeCoordinator internal constructor(
         scheduler,
         CoroutineScope(SupervisorJob() + Dispatchers.IO),
         MIN_GAP_MS_DEFAULT,
+        onLikeChanged = { trackId, liked -> smartRadio.observedLike(trackId, liked) },
     )
 
     /** Wakes the in-process sender: a new heart, a "tap to retry", a connection back. Conflated: one wake covers many. */
@@ -120,6 +124,7 @@ class LikeCoordinator internal constructor(
      */
     suspend fun setLiked(trackId: Long, liked: Boolean) {
         if (liked) stashLikedRepository.add(trackId) else stashLikedRepository.remove(trackId)
+        onLikeChanged(trackId, liked)
         queueMirror(trackId, liked)
     }
 
