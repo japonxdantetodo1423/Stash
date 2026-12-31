@@ -49,6 +49,15 @@ jobs:
       - name: Unit tests (the modules the radio touches)
         run: ./gradlew :core:data:testDebugUnitTest :core:media:testDebugUnitTest :feature:settings:testDebugUnitTest :feature:nowplaying:testDebugUnitTest --continue --no-daemon
 
+      - name: Upload test results (always, for diagnostics)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-results-${{ github.ref_name }}-${{ github.sha }}
+          path: '**/build/test-results/**/TEST-*.xml'
+          retention-days: 14
+          if-no-files-found: warn
+
       - name: Build debug APK (arm64-v8a only)
         run: ./gradlew :app:assembleDebug -Pstash.mornye.abis=arm64-v8a --no-daemon "-Dorg.gradle.jvmargs=-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
 
