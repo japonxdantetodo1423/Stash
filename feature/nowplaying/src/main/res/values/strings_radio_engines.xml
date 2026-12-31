@@ -3,4 +3,6 @@
      the main strings file; Android merges every values file). -->
 <resources>
     <string name="radio_engine_smart">Smart Radio</string>
+    <!-- The Smart station's own unavailable reason (2026-12-31): never another engine's. -->
+    <string name="radio_engine_smart_unavailable">Add songs to your library first — this station only plays what you already have</string>
 </resources>

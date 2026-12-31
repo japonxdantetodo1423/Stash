@@ -29,9 +29,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stash.core.common.constants.StashConstants
 import com.stash.core.data.radio.RadioEngineId
-import com.stash.core.data.radio.intelligence.RadioDiscoveryLevel
-import com.stash.core.data.radio.intelligence.RadioLearningMode
-import com.stash.core.data.radio.intelligence.RadioQueueSizeMode
 import com.stash.core.data.radio.v2.RadioDepth
 import com.stash.core.media.R as MediaR
 import com.stash.core.ui.R as UiR
@@ -56,6 +53,10 @@ import kotlin.math.roundToInt
  * streaming toggles (cellular, plus the debug-only test switches). This is a
  * behavior-preserving relocation + restyle — every control calls the SAME
  * [SettingsViewModel] method the old screen used; no logic is changed.
+ *
+ * 2026-12-31: the Smart Radio's rows left the Playing card for a section of their own
+ * ([SmartRadioSection] right below it) — the master switch carries them, and the learning
+ * summary, the sources and the privacy join them there.
  */
 @Composable
 fun SettingsPlaybackScreen(
@@ -89,11 +90,8 @@ fun SettingsPlaybackScreen(
     // build with one engine has only Stash's, whatever an older choice says.
     val reachApplies = radioEngine == RadioEngineId.STASH || radioEngineOptions.size <= 1
     val smartRadioLearning by viewModel.smartRadioLearning.collectAsStateWithLifecycle()
-    var smartLearningSheetOpen by remember { mutableStateOf(false) }
     val smartRadioQueueSize by viewModel.smartRadioQueueSize.collectAsStateWithLifecycle()
-    var smartQueueSizeSheetOpen by remember { mutableStateOf(false) }
     val smartRadioDiscovery by viewModel.smartRadioDiscovery.collectAsStateWithLifecycle()
-    var smartDiscoverySheetOpen by remember { mutableStateOf(false) }
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
     val crossfadeDurationMs by viewModel.crossfadeDurationMs.collectAsStateWithLifecycle()
     val headphoneResumeOnReconnect by viewModel.headphoneResumeOnReconnect.collectAsStateWithLifecycle()
@@ -233,32 +231,6 @@ fun SettingsPlaybackScreen(
                         )
                     }
                 }
-                // The Smart Radio (learning + the dynamic queue): a station takes this snapshot as it
-                // starts, so a change applies to the next station, never mid-song.
-                add {
-                    SettingsValueRow(
-                        title = stringResource(R.string.settings_smart_radio_learning_title),
-                        subtitle = stringResource(R.string.settings_smart_radio_learning_desc),
-                        value = stringResource(smartRadioLearning.labelRes()),
-                        onClick = { smartLearningSheetOpen = true },
-                    )
-                }
-                add {
-                    SettingsValueRow(
-                        title = stringResource(R.string.settings_smart_radio_queue_size_title),
-                        subtitle = stringResource(R.string.settings_smart_radio_queue_size_desc),
-                        value = stringResource(smartRadioQueueSize.labelRes()),
-                        onClick = { smartQueueSizeSheetOpen = true },
-                    )
-                }
-                add {
-                    SettingsValueRow(
-                        title = stringResource(R.string.settings_smart_radio_discovery_title),
-                        subtitle = stringResource(R.string.settings_smart_radio_discovery_desc),
-                        value = stringResource(smartRadioDiscovery.labelRes()),
-                        onClick = { smartDiscoverySheetOpen = true },
-                    )
-                }
                 add {
                     SettingsToggleRow(
                         title = stringResource(R.string.settings_crossfade_title),
@@ -277,6 +249,19 @@ fun SettingsPlaybackScreen(
                     }
                 }
             },
+        )
+
+        // The Smart Radio's own section (2026-12-31): the master switch, the two intelligence
+        // switches, the station's learning/discovery/queue rows, and the summary, sources and
+        // privacy that had nowhere to live. The rows are the same controls the Playing card
+        // held; the master decides whether they exist at all.
+        SmartRadioSection(
+            learning = smartRadioLearning,
+            queueSize = smartRadioQueueSize,
+            discovery = smartRadioDiscovery,
+            onLearningChange = viewModel::onSmartRadioLearningChange,
+            onQueueSizeChange = viewModel::onSmartRadioQueueSizeChange,
+            onDiscoveryChange = viewModel::onSmartRadioDiscoveryChange,
         )
 
         SettingsSectionLabel(stringResource(R.string.settings_headphones_section))
@@ -349,15 +334,18 @@ fun SettingsPlaybackScreen(
             // Only the engines this build has: a build without the YouTube Music module has
             // nothing to offer here. An engine that can't serve yet stays listed but can't be
             // picked, with the reason on the row — a listener looking for it needs to know why
-            // it isn't there rather than wonder whether they imagined it.
+            // it isn't there rather than wonder whether they imagined it. The reason is the
+            // engine's own (2026-12-31): YouTube Music without an account says so, and the
+            // Smart station without a library says THAT — one reason never shown for another.
             choices = radioEngineOptions.map { option ->
                 SettingsChoice(
                     value = option.id,
                     title = stringResource(option.id.labelRes()),
-                    subtitle = if (option.available) {
-                        stringResource(option.id.descriptionRes())
-                    } else {
-                        stringResource(R.string.settings_radio_engine_connect_first)
+                    subtitle = when {
+                        option.available -> stringResource(option.id.descriptionRes())
+                        option.id == RadioEngineId.SMART ->
+                            stringResource(R.string.settings_radio_engine_smart_unavailable)
+                        else -> stringResource(R.string.settings_radio_engine_connect_first)
                     },
                     enabled = option.available,
                 )
@@ -380,42 +368,6 @@ fun SettingsPlaybackScreen(
             onDismiss = { radioReachSheetOpen = false },
         )
     }
-
-    if (smartLearningSheetOpen) {
-        SettingsChoiceSheet(
-            title = stringResource(R.string.settings_smart_radio_learning_title),
-            choices = RadioLearningMode.entries.map { mode ->
-                SettingsChoice(value = mode, title = stringResource(mode.labelRes()), subtitle = stringResource(mode.noteRes()))
-            },
-            selected = smartRadioLearning,
-            onSelect = viewModel::onSmartRadioLearningChange,
-            onDismiss = { smartLearningSheetOpen = false },
-        )
-    }
-
-    if (smartQueueSizeSheetOpen) {
-        SettingsChoiceSheet(
-            title = stringResource(R.string.settings_smart_radio_queue_size_title),
-            choices = RadioQueueSizeMode.entries.map { size ->
-                SettingsChoice(value = size, title = stringResource(size.labelRes()), subtitle = stringResource(size.noteRes()))
-            },
-            selected = smartRadioQueueSize,
-            onSelect = viewModel::onSmartRadioQueueSizeChange,
-            onDismiss = { smartQueueSizeSheetOpen = false },
-        )
-    }
-
-    if (smartDiscoverySheetOpen) {
-        SettingsChoiceSheet(
-            title = stringResource(R.string.settings_smart_radio_discovery_title),
-            choices = RadioDiscoveryLevel.entries.map { level ->
-                SettingsChoice(value = level, title = stringResource(level.labelRes()), subtitle = stringResource(level.noteRes()))
-            },
-            selected = smartRadioDiscovery,
-            onSelect = viewModel::onSmartRadioDiscoveryChange,
-            onDismiss = { smartDiscoverySheetOpen = false },
-        )
-    }
 }
 
 @StringRes
@@ -431,43 +383,6 @@ private fun RadioDepth.noteRes(): Int = when (this) {
     RadioDepth.MIXED -> MediaR.string.radio_depth_mixed_note
     RadioDepth.FAR -> MediaR.string.radio_depth_far_note
 }
-
-@StringRes
-private fun RadioLearningMode.labelRes(): Int = when (this) {
-    RadioLearningMode.OFF -> R.string.settings_smart_radio_learning_off
-    RadioLearningMode.INDEPENDENT -> R.string.settings_smart_radio_learning_independent
-    RadioLearningMode.GLOBAL -> R.string.settings_smart_radio_learning_global
-}
-
-@StringRes
-private fun RadioLearningMode.noteRes(): Int = when (this) {
-    RadioLearningMode.OFF -> R.string.settings_smart_radio_learning_off_note
-    RadioLearningMode.INDEPENDENT -> R.string.settings_smart_radio_learning_independent_note
-    RadioLearningMode.GLOBAL -> R.string.settings_smart_radio_learning_global_note
-}
-
-@StringRes
-private fun RadioQueueSizeMode.labelRes(): Int = when (this) {
-    RadioQueueSizeMode.FIFTY -> R.string.settings_smart_radio_queue_size_50
-    RadioQueueSizeMode.SEVENTY_FIVE -> R.string.settings_smart_radio_queue_size_75
-    RadioQueueSizeMode.HUNDRED -> R.string.settings_smart_radio_queue_size_100
-    RadioQueueSizeMode.UNLIMITED -> R.string.settings_smart_radio_queue_size_unlimited
-}
-
-@StringRes
-private fun RadioQueueSizeMode.noteRes(): Int = R.string.settings_smart_radio_queue_size_note
-
-@StringRes
-private fun RadioDiscoveryLevel.labelRes(): Int = when (this) {
-    RadioDiscoveryLevel.ONLY_KNOWN -> R.string.settings_smart_radio_discovery_known
-    RadioDiscoveryLevel.MOSTLY_KNOWN -> R.string.settings_smart_radio_discovery_mostly_known
-    RadioDiscoveryLevel.BALANCED -> R.string.settings_smart_radio_discovery_balanced
-    RadioDiscoveryLevel.MOSTLY_DISCOVERY -> R.string.settings_smart_radio_discovery_mostly_discovery
-    RadioDiscoveryLevel.FULL_DISCOVERY -> R.string.settings_smart_radio_discovery_full
-}
-
-@StringRes
-private fun RadioDiscoveryLevel.noteRes(): Int = R.string.settings_smart_radio_discovery_note
 
 @StringRes
 private fun RadioEngineId.labelRes(): Int = when (this) {

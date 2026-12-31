@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Español de la fila de la cuarta radio (2026-12-31): la estación, su descripción y su propio
+     motivo cuando no puede servir — nunca el de otro motor. -->
+<resources>
+    <string name="settings_radio_engine_smart">Radio inteligente</string>
+    <string name="settings_radio_engine_smart_desc">La cuarta estación propia de Stash: solo las canciones ya en tu biblioteca, ordenadas por lo que reproduces y te gusta. Sin búsquedas en red, sin pedirle a otro motor.</string>
+    <string name="settings_radio_engine_smart_unavailable">Añade canciones a tu biblioteca primero: esta estación solo reproduce lo que ya tienes</string>
+    <string name="settings_radio_engine_connect_first">Conecta YouTube Music en Cuentas para usar esto</string>
+</resources>

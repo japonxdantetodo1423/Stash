@@ -465,9 +465,17 @@ private fun EngineRow(state: StartRadioState, onEngine: (RadioEngineId) -> Unit)
                 ) { onEngine(choice.id) }
             }
         }
-        if (state.engines.any { !it.available }) {
+        // One reason per engine that can't serve (2026-12-31), each its own: YouTube Music
+        // without an account says connect, the Smart station without a library says THAT —
+        // one engine's reason never shows under another's row.
+        state.engines.filter { !it.available }.forEach { choice ->
             Text(
-                stringResource(R.string.radio_engine_connect_first),
+                text = stringResource(
+                    when (choice.id) {
+                        RadioEngineId.SMART -> R.string.radio_engine_smart_unavailable
+                        else -> R.string.radio_engine_connect_first
+                    }
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),

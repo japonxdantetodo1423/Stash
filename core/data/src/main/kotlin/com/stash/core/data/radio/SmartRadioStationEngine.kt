@@ -16,12 +16,15 @@ import kotlinx.coroutines.flow.first
  * Last.fm or YouTube Music for anything: no network lookups at all, so with no account linked
  * and no connection the station still plays.
  *
- * The plan: the seed's own songs first (the station opens with the seed the listener tapped,
- * its library row carrying the real id the queue, the likes and the scrobbles all know), then
- * the listener's most-present artists ([TrackDao.getTopArtistsByTrackCount] — the same proxy of
- * "what they care about" the Discover seeding uses), each artist's songs most-played first and
- * rotated per draw, with the v2 engine's spacing between artists and no song twice in a station.
- * An artist with nothing left is passed over and never blocks the station.
+ * The library is what the Library's Songs tab lists: every downloaded song, plus the streamed
+ * library rows a synced playlist holds (2026-12-31 — a listener who streams everything through
+ * a connected account is as much a library owner as one who downloads; the station serves both,
+ * downloaded first). The seed's own songs open the station (its library row carrying the real id
+ * the queue, the likes and the scrobbles all know), then the listener's most-present artists
+ * ([TrackDao.getTopArtistsInLibrary] — the same proxy of "what they care about" the Discover
+ * seeding uses), each artist's songs most-played first and rotated per draw, with the v2 engine's
+ * spacing between artists and no song twice in a station. An artist with nothing left is passed
+ * over and never blocks the station.
  *
  * Independence is the whole point; intelligence rides on top like on any engine: with the Smart
  * Radio's learning on, the layer scores, re-ranks and explains this station's future too — and
@@ -34,9 +37,9 @@ class SmartRadioStationEngine @Inject constructor(
 
     override val id: RadioEngineId = RadioEngineId.SMART
 
-    /** The library has songs to play; an empty library is Sin datos disponibles, never a crash. */
+    /** The library has songs to serve; an empty library is Sin datos disponibles, never a crash. */
     override suspend fun available(): Boolean = try {
-        tracks.getCount() > 0
+        tracks.getInLibraryCount() > 0
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -71,7 +74,7 @@ class SmartRadioStationEngine @Inject constructor(
                 is RadioSeed.Many -> (s.songs.map { it.artist.primaryArtist() } + s.artists.map { it.name.primaryArtist() }).distinct()
             }.filter { it.isNotBlank() }.take(MAX_SEED_ARTISTS)
             val top = try {
-                tracks.getTopArtistsByTrackCount(TOP_ARTISTS)
+                tracks.getTopArtistsInLibrary(TOP_ARTISTS)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -86,13 +89,18 @@ class SmartRadioStationEngine @Inject constructor(
             if (seedLoaded) return
             seedLoaded = true
             val s = seed as? RadioSeed.Song ?: return
-            seedRow = try {
-                tracks.findAllByExactWords(s.title, s.artist).firstOrNull { it.isDownloaded }?.let(::toTrack)
+            val rows = try {
+                tracks.findAllByExactWords(s.title, s.artist)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                null
+                emptyList()
             }
+            // Downloaded first (it plays without the network); a streamed row is just as good an opener.
+            seedRow = (
+                rows.firstOrNull { it.isDownloaded }
+                    ?: rows.firstOrNull { it.isStreamable || !it.youtubeId.isNullOrBlank() }
+                )?.let(::toTrack)
         }
 
         suspend fun next(size: Int): List<Track> {
@@ -133,18 +141,23 @@ class SmartRadioStationEngine @Inject constructor(
             return out
         }
 
-        /** One of [name]'s songs, its most played first, rotated per draw; null when none is left. */
+        /**
+         * One of [name]'s songs, its most played first, rotated per draw; null when none is left.
+         * The rows are the library's own (downloaded or streamed members a synced playlist holds),
+         * and only ones the queue can actually play leave here.
+         */
         private suspend fun songOf(name: String): Track? {
             val rows = try {
-                tracks.getByArtist(name, includeNotDownloaded = false, libraryOnly = false).first()
+                tracks.getByArtist(name, includeNotDownloaded = true, libraryOnly = true).first()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 return null
             }
             val fresh = rows.filter { row ->
-                row.isDownloaded && row.title.isNotBlank() && row.artist.isNotBlank() &&
-                    SongKey.of(row.artist, row.title) !in emitted
+                row.title.isNotBlank() && row.artist.isNotBlank() &&
+                    SongKey.of(row.artist, row.title) !in emitted &&
+                    (row.isDownloaded || row.isStreamable || !row.youtubeId.isNullOrBlank())
             }
             if (fresh.isEmpty()) return null
             val ranked = fresh.sortedByDescending { it.playCount }

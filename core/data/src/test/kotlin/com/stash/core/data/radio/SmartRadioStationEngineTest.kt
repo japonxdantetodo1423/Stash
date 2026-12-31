@@ -28,8 +28,8 @@ class SmartRadioStationEngineTest {
 
     @Test
     fun `the station opens with the seed's own song, then the listener's artists`() = runTest {
-        coEvery { tracks.getCount() } returns 3
-        coEvery { tracks.getTopArtistsByTrackCount(any()) } returns listOf("Slowdive", "Duster")
+        coEvery { tracks.getInLibraryCount() } returns 3
+        coEvery { tracks.getTopArtistsInLibrary(any()) } returns listOf("Slowdive", "Duster")
         coEvery { tracks.findAllByExactWords("Fade Into You", "Mazzy Star") } returns
             listOf(entity(1, "Fade Into You", "Mazzy Star"))
         library("Mazzy Star", listOf(entity(1, "Fade Into You", "Mazzy Star")))
@@ -45,8 +45,8 @@ class SmartRadioStationEngineTest {
 
     @Test
     fun `an artist with nothing left is passed over, never a blocker`() = runTest {
-        coEvery { tracks.getCount() } returns 2
-        coEvery { tracks.getTopArtistsByTrackCount(any()) } returns listOf("Slowdive", "Ghost")
+        coEvery { tracks.getInLibraryCount() } returns 2
+        coEvery { tracks.getTopArtistsInLibrary(any()) } returns listOf("Slowdive", "Ghost")
         coEvery { tracks.findAllByExactWords(any(), any()) } returns emptyList()
         library("Slowdive", listOf(entity(2, "Alison", "Slowdive")))
         library("Ghost", emptyList())
@@ -58,8 +58,8 @@ class SmartRadioStationEngineTest {
 
     @Test
     fun `no song plays twice, however long the station grows`() = runTest {
-        coEvery { tracks.getCount() } returns 4
-        coEvery { tracks.getTopArtistsByTrackCount(any()) } returns listOf("Slowdive", "Duster")
+        coEvery { tracks.getInLibraryCount() } returns 4
+        coEvery { tracks.getTopArtistsInLibrary(any()) } returns listOf("Slowdive", "Duster")
         coEvery { tracks.findAllByExactWords(any(), any()) } returns emptyList()
         library("Slowdive", listOf(entity(2, "Alison", "Slowdive"), entity(4, "Souls", "Slowdive")))
         library("Duster", listOf(entity(3, "Inside Out", "Duster"), entity(5, "Gold", "Duster")))
@@ -73,7 +73,7 @@ class SmartRadioStationEngineTest {
 
     @Test
     fun `an empty library is not available, and never a crash`() = runTest {
-        coEvery { tracks.getCount() } returns 0
+        coEvery { tracks.getInLibraryCount() } returns 0
 
         assertThat(engine().available()).isFalse()
     }

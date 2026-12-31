@@ -2540,6 +2540,33 @@ interface TrackDao {
     @Query("SELECT COUNT(*) FROM tracks WHERE is_downloaded = 1")
     suspend fun getCount(): Int
 
+    /**
+     * The Smart station's own count (2026-12-31): the songs the Library's Songs tab lists in
+     * Online ([IN_LIBRARY]) — every downloaded song plus the streamed library rows (a synced
+     * playlist's members the user never dismissed). A listener who streams everything is not
+     * excluded from the fourth radio: their synced playlists ARE their library.
+     */
+    @Query("SELECT COUNT(*) FROM tracks t WHERE " + IN_LIBRARY)
+    suspend fun getInLibraryCount(): Int
+
+    /**
+     * The listener's most-present artists over the same rows [getInLibraryCount] counts, the same
+     * ranking [getTopArtistsByTrackCount] holds over downloads: a streaming listener's synced
+     * playlists are as good a proxy of "what they care about" as a downloaded library is.
+     */
+    @Query(
+        """
+        SELECT t.artist
+        FROM tracks t
+        WHERE """ + IN_LIBRARY + """
+          AND t.artist != ''
+        GROUP BY LOWER(t.artist)
+        ORDER BY COUNT(*) DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getTopArtistsInLibrary(limit: Int): List<String>
+
     /** Sum of all downloaded track file sizes in bytes (reactive). */
     @Query("SELECT COALESCE(SUM(file_size_bytes), 0) FROM tracks WHERE is_downloaded = 1")
     fun getTotalStorageBytes(): Flow<Long>

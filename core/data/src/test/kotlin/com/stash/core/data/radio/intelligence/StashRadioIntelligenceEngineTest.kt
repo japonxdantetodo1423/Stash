@@ -35,7 +35,7 @@ class StashRadioIntelligenceEngineTest {
         learning = RadioLearningManager(),
         analyzer = RadioPreferenceAnalyzer(history),
         recommender = RadioRecommendationEngine(),
-        preference = object : SmartRadioPreference {
+        preference = object : SmartRadioPreference by SmartRadioPreference.Default {
             override val config: kotlinx.coroutines.flow.Flow<SmartRadioConfig> =
                 kotlinx.coroutines.flow.flow { emit(chosen) }
             override suspend fun current(): SmartRadioConfig = chosen

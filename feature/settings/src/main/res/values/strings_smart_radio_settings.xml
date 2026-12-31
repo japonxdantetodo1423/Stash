@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Smart Radio section's own strings (2026-12-31): the master toggle that carries the
+     section, the two intelligence switches, and the summary, sources and privacy sheets. A file
+     of its own so the section lands without touching the main strings file. -->
+<resources>
+    <string name="settings_smart_radio_section_title">Smart radio</string>
+
+    <string name="settings_smart_radio_master_title">Smart Radio</string>
+    <string name="settings_smart_radio_master_desc">The station that learns from what you listen to. Turn it off and its options disappear; stations run exactly as they always did.</string>
+
+    <string name="settings_smart_radio_personalization_title">Personalization</string>
+    <string name="settings_smart_radio_personalization_desc">What the Smart Radio learned may shape a station\'s queue.</string>
+
+    <string name="settings_smart_radio_collection_title">Learning collection</string>
+    <string name="settings_smart_radio_collection_desc">Collect listening events, analyze habits and update the learned profiles.</string>
+
+    <string name="settings_smart_radio_summary_title">Learning summary</string>
+    <string name="settings_smart_radio_summary_desc">What the radio has learned and stored about you.</string>
+    <string name="settings_smart_radio_summary_empty">Nothing learned yet. Play, skip or like something with the Smart Radio on, and the lessons start counting here.</string>
+    <string name="settings_smart_radio_summary_events">Listening events registered</string>
+    <string name="settings_smart_radio_summary_artists">Artists identified</string>
+    <string name="settings_smart_radio_summary_songs">Songs analyzed</string>
+    <string name="settings_smart_radio_summary_feedback">Deliberate feedback</string>
+    <string name="settings_smart_radio_summary_ratings">Station ratings</string>
+    <string name="settings_smart_radio_summary_shared">Shared profile</string>
+    <string name="settings_smart_radio_summary_global">Global profile</string>
+    <string name="settings_smart_radio_summary_profile_counts">%1$d artists · %2$d songs</string>
+    <string name="settings_smart_radio_summary_top_artists">Artists with the highest affinity</string>
+    <string name="settings_smart_radio_summary_favorite_songs">Favorite songs identified</string>
+    <string name="settings_smart_radio_summary_changes">Recent changes</string>
+
+    <string name="settings_smart_radio_sources_title">Sources and connectors</string>
+    <string name="settings_smart_radio_sources_desc">What each source can teach the Smart Radio, and its own switch. A switched-off source is never read again until you switch it back on.</string>
+    <string name="settings_smart_radio_sources_empty">No sources in this build yet.</string>
+    <string name="settings_smart_radio_source_status_connected">Connected</string>
+    <string name="settings_smart_radio_source_status_disconnected">Not connected</string>
+    <string name="settings_smart_radio_source_status_no_permissions">No permissions</string>
+    <string name="settings_smart_radio_source_status_no_data">Connected, no data yet</string>
+    <string name="settings_smart_radio_source_status_sync_error">Sync error</string>
+    <string name="settings_smart_radio_source_status_unsupported">Not supported in this build</string>
+
+    <string name="settings_smart_radio_privacy_title">Privacy and data</string>
+    <string name="settings_smart_radio_privacy_desc">Review, correct and delete what the Smart Radio stored.</string>
+    <string name="settings_smart_radio_privacy_note">Deleting learning never deletes your listening history, your likes or your downloads — those are the app\'s own records and this screen cannot touch them.</string>
+    <string name="settings_smart_radio_privacy_rebuild">Rebuild the profiles from the original events</string>
+    <string name="settings_smart_radio_privacy_delete_shared">Delete the shared profile</string>
+    <string name="settings_smart_radio_privacy_delete_global">Delete the global profile</string>
+    <string name="settings_smart_radio_privacy_delete_sources">Reset the connected sources</string>
+    <string name="settings_smart_radio_privacy_delete_all">Delete everything the Smart Radio learned</string>
+    <string name="settings_smart_radio_privacy_delete_all_confirm_title">Delete everything?</string>
+    <string name="settings_smart_radio_privacy_delete_all_confirm_body">Every lesson, feedback entry, rating and source switch goes. Your listening history, likes and downloads are never touched. This cannot be undone.</string>
+    <string name="settings_smart_radio_privacy_export">Export everything as JSON</string>
+</resources>

@@ -4,4 +4,8 @@
 <resources>
     <string name="settings_radio_engine_smart">Smart Radio</string>
     <string name="settings_radio_engine_smart_desc">Stash\'s own fourth station: only the songs already in your library, ordered by what you play and like. No network lookups, no other engine asked.</string>
+    <!-- The Smart station's own unavailable reason (2026-12-31): never another engine's. A
+         listener whose library is only streamed syncs playlists into it, so "add songs to your
+         library" is the honest ask — not connecting an account the station never touches. -->
+    <string name="settings_radio_engine_smart_unavailable">Add songs to your library first — this station only plays what you already have</string>
 </resources>
