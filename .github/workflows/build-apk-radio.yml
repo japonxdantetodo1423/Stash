@@ -46,6 +46,46 @@ jobs:
       - name: Set up Rust for Mornye
         uses: ./.github/actions/setup-mornye-rust
 
+      # Robolectric downloads its Android jars while the tests run, the second one after it has made Conscrypt the JVM's
+      # security provider. When that is the JVM's first TLS connection it crashes and the module's tests fail. With the
+      # jars already in ~/.m2 it opens no connection. The same mechanism as tests.yml (upstream's), verbatim.
+      - name: Robolectric's Android jars, kept from an earlier run
+        id: kept-jars
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-i6-sdk-26-27-33-34-i7-sdk-26-33
+          restore-keys: robolectric-4.13-i6-sdk-26-27-33-34
+
+      # A stalled download is dropped after 15 s and retried. If it can't be done in 5 minutes the tests run anyway and
+      # Robolectric fetches the jars itself, as before.
+      - name: Download Robolectric's Android jars
+        id: download-jars
+        if: steps.kept-jars.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          get() { curl -fsSL --connect-timeout 10 --speed-limit 100000 --speed-time 15 --retry 5 --retry-all-errors "$@"; }
+          for v in 8.0.0_r4-robolectric-r1-i6 8.1.0-robolectric-4611349-i6 13-robolectric-9030017-i6 14-robolectric-10818077-i6 \
+                   8.0.0_r4-robolectric-r1-i7 13-robolectric-9030017-i7; do
+            dir="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$v"
+            jar="android-all-instrumented-$v.jar"
+            [ -s "$dir/$jar" ] && continue
+            url="https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/$jar"
+            mkdir -p "$dir"
+            get -o "$RUNNER_TEMP/$jar" "$url"
+            echo "$(get --max-time 30 "$url.sha512" | cut -c1-128)  $RUNNER_TEMP/$jar" | sha512sum -c -
+            mv "$RUNNER_TEMP/$jar" "$dir/$jar"
+          done
+
+      # Only a whole set: `outcome` is what the download came to before continue-on-error.
+      - name: Keep them for the next run
+        if: steps.download-jars.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-i6-sdk-26-27-33-34-i7-sdk-26-33
+
       - name: Unit tests (the modules the radio touches)
         run: ./gradlew :core:data:testDebugUnitTest :core:media:testDebugUnitTest :feature:settings:testDebugUnitTest :feature:nowplaying:testDebugUnitTest --continue --no-daemon
 

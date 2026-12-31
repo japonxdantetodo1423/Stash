@@ -2738,7 +2738,7 @@ class PlayerRepositoryImpl @Inject constructor(
         controller.replaceMediaItems(rangeStart, rangeEnd + 1, newRange)
         // The logical queue: the same permutation, track for track, in the same step.
         val logical = currentQueueTracks.toMutableList()
-        val oldTracks = slots.map { ordinal -> logical[logicalSlots.getValue(ordinal)] }
+        val oldTracks = slots.indices.map { ordinal -> logical[logicalSlots.getValue(ordinal)] }
         for (o in plan.newOrder.indices) {
             val sourceOrdinal = byKey.getValue("${plan.newOrder[o].id}#${plan.newOrder[o].copy}")
             logical[logicalSlots.getValue(o)] = oldTracks[sourceOrdinal]
