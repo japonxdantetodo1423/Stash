@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La sección de la Radio inteligente (2026-12-31): el interruptor maestro que lleva la sección,
+     los dos interruptores de inteligencia, y las hojas de resumen, fuentes y privacidad. -->
+<resources>
+    <string name="settings_smart_radio_section_title">Radio inteligente</string>
+
+    <string name="settings_smart_radio_master_title">Radio inteligente</string>
+    <string name="settings_smart_radio_master_desc">La estación que aprende de lo que escuchas. Al apagarla, sus opciones desaparecen y las estaciones funcionan igual que siempre.</string>
+
+    <string name="settings_smart_radio_personalization_title">Personalización</string>
+    <string name="settings_smart_radio_personalization_desc">Lo que la radio inteligente aprendió puede dar forma a la cola de una estación.</string>
+
+    <string name="settings_smart_radio_collection_title">Recolección y aprendizaje</string>
+    <string name="settings_smart_radio_collection_desc">Recolectar eventos de escucha, analizar hábitos y actualizar los perfiles aprendidos.</string>
+
+    <string name="settings_smart_radio_summary_title">Resumen de aprendizaje</string>
+    <string name="settings_smart_radio_summary_desc">Lo que la radio ha aprendido y guardado de ti.</string>
+    <string name="settings_smart_radio_summary_empty">Todavía no ha aprendido nada. Reproduce, salta o marca con un corazón algo con la radio inteligente activada, y las lecciones empiezan a contarse aquí.</string>
+    <string name="settings_smart_radio_summary_events">Eventos de escucha registrados</string>
+    <string name="settings_smart_radio_summary_artists">Artistas identificados</string>
+    <string name="settings_smart_radio_summary_songs">Canciones analizadas</string>
+    <string name="settings_smart_radio_summary_feedback">Feedback deliberado</string>
+    <string name="settings_smart_radio_summary_ratings">Calificaciones de estaciones</string>
+    <string name="settings_smart_radio_summary_shared">Perfil compartido</string>
+    <string name="settings_smart_radio_summary_global">Perfil global</string>
+    <string name="settings_smart_radio_summary_profile_counts">%1$d artistas · %2$d canciones</string>
+    <string name="settings_smart_radio_summary_top_artists">Artistas con mayor afinidad</string>
+    <string name="settings_smart_radio_summary_favorite_songs">Canciones favoritas identificadas</string>
+    <string name="settings_smart_radio_summary_changes">Cambios recientes</string>
+
+    <string name="settings_smart_radio_sources_title">Fuentes y conectores</string>
+    <string name="settings_smart_radio_sources_desc">Qué puede enseñarle cada fuente a la radio inteligente, y su propio interruptor. Una fuente apagada no se vuelve a leer hasta que la enciendas.</string>
+    <string name="settings_smart_radio_sources_empty">Todavía no hay fuentes en esta versión.</string>
+    <string name="settings_smart_radio_source_status_connected">Conectada</string>
+    <string name="settings_smart_radio_source_status_disconnected">Sin conectar</string>
+    <string name="settings_smart_radio_source_status_no_permissions">Sin permisos</string>
+    <string name="settings_smart_radio_source_status_no_data">Conectada, aún sin datos</string>
+    <string name="settings_smart_radio_source_status_sync_error">Error de sincronización</string>
+    <string name="settings_smart_radio_source_status_unsupported">No compatible con esta versión</string>
+
+    <string name="settings_smart_radio_privacy_title">Privacidad y datos</string>
+    <string name="settings_smart_radio_privacy_desc">Revisar, corregir y eliminar lo que la radio inteligente guardó.</string>
+    <string name="settings_smart_radio_privacy_note">Eliminar el aprendizaje nunca borra tu historial de escucha, tus me gusta ni tus descargas: esos son los registros propios de la app y esta pantalla no los toca.</string>
+    <string name="settings_smart_radio_privacy_rebuild">Reconstruir los perfiles desde los eventos originales</string>
+    <string name="settings_smart_radio_privacy_delete_shared">Eliminar el perfil compartido</string>
+    <string name="settings_smart_radio_privacy_delete_global">Eliminar el perfil global</string>
+    <string name="settings_smart_radio_privacy_delete_sources">Restablecer las fuentes conectadas</string>
+    <string name="settings_smart_radio_privacy_delete_all">Eliminar todo lo que la radio inteligente aprendió</string>
+    <string name="settings_smart_radio_privacy_delete_all_confirm_title">¿Eliminar todo?</string>
+    <string name="settings_smart_radio_privacy_delete_all_confirm_body">Se van todas las lecciones, el feedback, las calificaciones y los interruptores de fuentes. Tu historial de escucha, tus me gusta y tus descargas nunca se tocan. Esto no se puede deshacer.</string>
+    <string name="settings_smart_radio_privacy_export">Exportar todo como JSON</string>
+</resources>

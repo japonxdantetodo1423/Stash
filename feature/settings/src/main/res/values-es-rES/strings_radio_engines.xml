@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Español del motivo del motor no disponible (2026-12-31): solo YouTube Music puede pedir
+     conectar una cuenta en esta rama. -->
+<resources>
+    <string name="settings_radio_engine_connect_first">Conecta YouTube Music en Cuentas para usar esto</string>
+</resources>
