@@ -48,6 +48,13 @@ object DatabaseModule {
     @Provides
     fun provideTrackDao(db: StashDatabase): TrackDao = db.trackDao()
 
+    // The Smart Radio's learning tables (DB v85): provided since 2026-12-31, when the settings
+    // section's sources sheet became the first injection chain to ask for it (RadioSourceManager
+    // reads its status counts through this DAO). Before that nothing requested it, so the missing
+    // @Provides never surfaced.
+    @Provides
+    fun provideRadioIntelligenceDao(db: StashDatabase): com.stash.core.data.db.dao.RadioIntelligenceDao = db.radioIntelligenceDao()
+
     @Provides
     fun provideCloudDao(db: StashDatabase): com.stash.core.data.db.dao.CloudDao = db.cloudDao()
 
