@@ -2508,8 +2508,10 @@ class PlayerRepositoryImpl @Inject constructor(
                     val ratio = pending?.takeIf { it.trackId == previous.id }?.ratio ?: 0.5f
                     engine.observed(previous.id, previous.artist, previous.title, RadioObservation.SKIPPED, ratio)
                 } else {
-                    val track = newItem.toTrack()
-                    if (track.id != 0L) engine.observed(track.id, track.artist, track.title, RadioObservation.RETURNED_TO)
+                    // newItem is nullable (the sync-aid v6 merge took upstream's wider signature);
+                    // the safe call keeps the RETURNED_TO lesson for the times it really is there.
+                    val track = newItem?.toTrack()
+                    if (track != null && track.id != 0L) engine.observed(track.id, track.artist, track.title, RadioObservation.RETURNED_TO)
                 }
             }
         }
