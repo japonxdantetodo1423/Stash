@@ -190,4 +190,9 @@ object DatabaseModule {
     /** Your record's taste and the songs put back into mixes (`record_taste`, `record_taste_songs`, `record_taste_keep`). */
     @Provides
     fun provideRecordTasteDao(db: StashDatabase): com.stash.core.data.db.dao.RecordTasteDao = db.recordTasteDao()
+
+    /** The Smart Radio's own history (DB v85: `radio_sessions`, `radio_interactions`, `radio_queued_reasons`). */
+    @Provides
+    fun provideRadioIntelligenceDao(db: StashDatabase): com.stash.core.data.db.dao.RadioIntelligenceDao =
+        db.radioIntelligenceDao()
 }
