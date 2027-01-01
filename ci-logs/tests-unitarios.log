@@ -1,0 +1,1641 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.12/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :build-logic:convention:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:convention:pluginDescriptors
+> Task :build-logic:convention:processResources
+> Task :build-logic:convention:compileKotlin
+> Task :build-logic:convention:compileJava NO-SOURCE
+> Task :build-logic:convention:classes
+> Task :build-logic:convention:jar
+> Task :core:network:preBuild UP-TO-DATE
+> Task :core:auth:preBuild UP-TO-DATE
+> Task :core:auth:preDebugBuild UP-TO-DATE
+> Task :core:common:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:auth:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:common:preBuild UP-TO-DATE
+> Task :core:common:preDebugBuild UP-TO-DATE
+> Task :core:network:preDebugBuild UP-TO-DATE
+> Task :core:common:generateDebugResValues
+> Task :core:auth:generateDebugResValues
+> Task :core:network:generateDebugResValues
+> Task :core:auth:generateDebugResources
+> Task :core:common:generateDebugResources
+> Task :core:network:generateDebugResources
+> Task :core:auth:packageDebugResources
+> Task :core:common:packageDebugResources
+> Task :core:network:packageDebugResources
+> Task :core:common:parseDebugLocalResources
+> Task :core:network:parseDebugLocalResources
+> Task :core:auth:parseDebugLocalResources
+> Task :core:auth:generateDebugRFile
+> Task :core:network:generateDebugRFile
+> Task :core:common:generateDebugRFile
+> Task :core:network:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :data:soundcloud:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :data:soundcloud:preBuild UP-TO-DATE
+> Task :data:soundcloud:preDebugBuild UP-TO-DATE
+> Task :core:network:generateDebugBuildConfig
+> Task :data:soundcloud:generateDebugResValues FROM-CACHE
+> Task :data:soundcloud:generateDebugResources FROM-CACHE
+> Task :data:soundcloud:packageDebugResources
+> Task :fetchRobolectricJars
+> Task :data:soundcloud:parseDebugLocalResources FROM-CACHE
+> Task :data:soundcloud:generateDebugRFile
+> Task :core:auth:javaPreCompileDebug
+> Task :core:data:preBuild UP-TO-DATE
+> Task :core:data:preDebugBuild UP-TO-DATE
+> Task :core:data:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:network:javaPreCompileDebug
+> Task :core:model:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:model:preBuild UP-TO-DATE
+> Task :core:model:preDebugBuild UP-TO-DATE
+> Task :core:model:generateDebugResValues FROM-CACHE
+> Task :core:model:generateDebugResources FROM-CACHE
+> Task :core:data:generateDebugResValues FROM-CACHE
+> Task :core:data:generateDebugResources
+> Task :core:model:packageDebugResources
+> Task :core:model:parseDebugLocalResources FROM-CACHE
+> Task :core:data:packageDebugResources
+> Task :core:model:generateDebugRFile
+> Task :core:data:parseDebugLocalResources
+> Task :core:data:generateDebugRFile
+> Task :data:spotify:preBuild UP-TO-DATE
+> Task :data:spotify:preDebugBuild UP-TO-DATE
+> Task :data:spotify:generateDebugResValues FROM-CACHE
+> Task :data:spotify:generateDebugResources FROM-CACHE
+> Task :data:spotify:packageDebugResources
+> Task :data:spotify:parseDebugLocalResources FROM-CACHE
+> Task :data:spotify:generateDebugRFile
+> Task :data:spotify:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :data:spotify:javaPreCompileDebug FROM-CACHE
+> Task :data:ytmusic:preBuild UP-TO-DATE
+> Task :data:ytmusic:preDebugBuild UP-TO-DATE
+> Task :data:ytmusic:generateDebugResValues FROM-CACHE
+> Task :data:ytmusic:generateDebugResources FROM-CACHE
+> Task :data:ytmusic:packageDebugResources
+> Task :data:ytmusic:parseDebugLocalResources FROM-CACHE
+> Task :data:ytmusic:generateDebugRFile
+> Task :data:ytmusic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :data:ytmusic:javaPreCompileDebug FROM-CACHE
+> Task :core:data:javaPreCompileDebug
+> Task :core:auth:mergeDebugShaders
+> Task :core:auth:compileDebugShaders NO-SOURCE
+> Task :core:auth:generateDebugAssets UP-TO-DATE
+> Task :core:auth:mergeDebugAssets
+> Task :core:data:generateDebugUnitTestAssets UP-TO-DATE
+> Task :core:data:mergeDebugShaders
+> Task :core:data:compileDebugShaders NO-SOURCE
+> Task :core:data:generateDebugAssets UP-TO-DATE
+> Task :core:data:mergeDebugAssets
+> Task :core:data:preDebugUnitTestBuild UP-TO-DATE
+> Task :core:network:mergeDebugShaders
+> Task :core:common:javaPreCompileDebug
+> Task :data:soundcloud:javaPreCompileDebug FROM-CACHE
+> Task :core:model:javaPreCompileDebug FROM-CACHE
+> Task :core:common:mergeDebugShaders
+> Task :core:common:compileDebugShaders NO-SOURCE
+> Task :core:common:generateDebugAssets UP-TO-DATE
+> Task :core:common:mergeDebugAssets
+> Task :core:model:mergeDebugShaders
+> Task :core:model:compileDebugShaders NO-SOURCE
+> Task :core:model:generateDebugAssets UP-TO-DATE
+> Task :core:model:mergeDebugAssets
+> Task :core:network:compileDebugShaders NO-SOURCE
+> Task :core:network:generateDebugAssets UP-TO-DATE
+> Task :core:network:mergeDebugAssets
+> Task :core:testing:preBuild UP-TO-DATE
+> Task :core:testing:preDebugBuild UP-TO-DATE
+> Task :core:testing:mergeDebugShaders
+> Task :core:testing:compileDebugShaders NO-SOURCE
+> Task :core:testing:generateDebugAssets UP-TO-DATE
+> Task :core:testing:mergeDebugAssets
+> Task :data:soundcloud:mergeDebugShaders
+> Task :data:soundcloud:compileDebugShaders NO-SOURCE
+> Task :data:soundcloud:generateDebugAssets UP-TO-DATE
+> Task :data:soundcloud:mergeDebugAssets
+> Task :data:spotify:mergeDebugShaders
+> Task :data:spotify:compileDebugShaders NO-SOURCE
+> Task :data:spotify:generateDebugAssets UP-TO-DATE
+> Task :data:spotify:mergeDebugAssets
+> Task :data:ytmusic:mergeDebugShaders
+> Task :data:ytmusic:compileDebugShaders NO-SOURCE
+> Task :data:ytmusic:generateDebugAssets UP-TO-DATE
+> Task :data:ytmusic:mergeDebugAssets
+> Task :core:data:mergeDebugUnitTestAssets
+> Task :core:auth:compileDebugLibraryResources
+> Task :core:common:compileDebugLibraryResources FROM-CACHE
+> Task :core:auth:writeDebugAarMetadata
+> Task :core:common:writeDebugAarMetadata
+> Task :core:data:writeDebugAarMetadata
+> Task :core:model:writeDebugAarMetadata
+> Task :core:network:writeDebugAarMetadata
+> Task :core:testing:writeDebugAarMetadata
+> Task :data:soundcloud:writeDebugAarMetadata
+> Task :data:spotify:writeDebugAarMetadata
+> Task :data:ytmusic:writeDebugAarMetadata
+> Task :core:data:checkDebugUnitTestAarMetadata
+> Task :core:data:compileDebugLibraryResources
+> Task :core:data:generateDebugUnitTestResValues FROM-CACHE
+> Task :core:testing:generateDebugResValues FROM-CACHE
+> Task :core:testing:generateDebugResources FROM-CACHE
+> Task :core:testing:packageDebugResources
+> Task :core:data:mapDebugUnitTestSourceSetPaths
+> Task :core:data:generateDebugUnitTestResources
+> Task :core:data:mergeDebugUnitTestResources
+> Task :core:auth:extractDeepLinksDebug
+> Task :core:auth:processDebugManifest
+> Task :core:common:extractDeepLinksDebug FROM-CACHE
+> Task :core:common:processDebugManifest
+> Task :core:data:extractDeepLinksDebug FROM-CACHE
+> Task :core:data:processDebugManifest
+> Task :core:model:extractDeepLinksDebug FROM-CACHE
+> Task :core:model:processDebugManifest
+> Task :core:network:extractDeepLinksDebug FROM-CACHE
+> Task :core:network:processDebugManifest
+> Task :core:testing:extractDeepLinksDebug FROM-CACHE
+> Task :core:testing:processDebugManifest
+> Task :data:soundcloud:extractDeepLinksDebug FROM-CACHE
+> Task :data:soundcloud:processDebugManifest
+> Task :data:spotify:extractDeepLinksDebug FROM-CACHE
+> Task :data:spotify:processDebugManifest
+> Task :data:ytmusic:extractDeepLinksDebug FROM-CACHE
+> Task :data:ytmusic:processDebugManifest
+> Task :data:soundcloud:compileDebugKotlin
+> Task :data:soundcloud:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:common:compileDebugKotlin
+> Task :core:common:compileDebugJavaWithJavac NO-SOURCE
+> Task :data:soundcloud:bundleLibCompileToJarDebug
+> Task :core:common:bundleLibCompileToJarDebug
+> Task :data:soundcloud:bundleLibRuntimeToJarDebug
+> Task :core:common:bundleLibRuntimeToJarDebug
+> Task :core:data:processDebugUnitTestManifest
+> Task :core:model:compileDebugLibraryResources FROM-CACHE
+> Task :core:testing:compileDebugLibraryResources FROM-CACHE
+> Task :core:testing:parseDebugLocalResources FROM-CACHE
+> Task :core:common:processDebugJavaRes
+> Task :data:soundcloud:compileDebugLibraryResources FROM-CACHE
+> Task :core:testing:generateDebugRFile
+> Task :data:spotify:compileDebugLibraryResources FROM-CACHE
+> Task :core:testing:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :data:ytmusic:compileDebugLibraryResources FROM-CACHE
+> Task :data:soundcloud:processDebugJavaRes
+> Task :data:soundcloud:createFullJarDebug
+> Task :core:common:createFullJarDebug
+> Task :core:data:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :core:ui:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:ui:preBuild UP-TO-DATE
+> Task :core:ui:preDebugBuild UP-TO-DATE
+> Task :core:ui:generateDebugResValues FROM-CACHE
+> Task :core:testing:javaPreCompileDebug FROM-CACHE
+> Task :core:ui:generateDebugResources
+> Task :core:ui:packageDebugResources
+> Task :core:testing:compileDebugKotlin
+> Task :core:testing:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:ui:parseDebugLocalResources
+> Task :core:testing:bundleLibRuntimeToJarDebug
+> Task :core:ui:generateDebugRFile
+> Task :core:testing:processDebugJavaRes
+> Task :core:ui:javaPreCompileDebug FROM-CACHE
+> Task :core:ui:preDebugUnitTestBuild UP-TO-DATE
+> Task :core:testing:createFullJarDebug
+> Task :core:ui:writeDebugAarMetadata
+> Task :core:addons:preBuild UP-TO-DATE
+> Task :core:addons:preDebugBuild UP-TO-DATE
+> Task :core:addons:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:addons:generateDebugResValues FROM-CACHE
+> Task :core:addons:generateDebugResources FROM-CACHE
+> Task :core:addons:packageDebugResources
+> Task :core:addons:parseDebugLocalResources FROM-CACHE
+> Task :core:addons:generateDebugRFile
+> Task :core:network:compileDebugLibraryResources FROM-CACHE
+> Task :core:data:processDebugUnitTestResources
+> Task :core:data:packageDebugUnitTestForUnitTest
+> Task :core:data:generateDebugUnitTestConfig
+> Task :core:mornye:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:mornye:preBuild UP-TO-DATE
+> Task :core:mornye:preDebugBuild UP-TO-DATE
+> Task :core:mornye:generateDebugResValues FROM-CACHE
+> Task :core:mornye:generateDebugResources FROM-CACHE
+> Task :core:mornye:packageDebugResources
+> Task :core:mornye:parseDebugLocalResources FROM-CACHE
+> Task :core:mornye:generateDebugRFile
+> Task :core:model:compileDebugKotlin
+> Task :core:ui:checkDebugUnitTestAarMetadata
+> Task :core:ui:compileDebugLibraryResources
+> Task :core:ui:generateDebugUnitTestResValues FROM-CACHE
+> Task :core:ui:mapDebugUnitTestSourceSetPaths
+> Task :core:ui:generateDebugUnitTestResources FROM-CACHE
+> Task :core:model:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:model:bundleLibCompileToJarDebug
+> Task :core:model:bundleLibRuntimeToJarDebug
+> Task :core:model:processDebugJavaRes
+> Task :core:model:createFullJarDebug
+> Task :core:mornye:javaPreCompileDebug FROM-CACHE
+> Task :core:addons:javaPreCompileDebug FROM-CACHE
+> Task :core:media:preBuild UP-TO-DATE
+> Task :core:media:preDebugBuild UP-TO-DATE
+> Task :core:media:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:media:generateDebugResValues FROM-CACHE
+> Task :core:media:generateDebugResources
+> Task :core:mornye:compileDebugKotlin
+> Task :core:mornye:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:mornye:bundleLibCompileToJarDebug
+> Task :core:ui:mergeDebugUnitTestResources
+> Task :core:mornye:bundleLibRuntimeToJarDebug
+> Task :core:media:packageDebugResources
+> Task :core:network:kspDebugKotlin
+> Task :core:media:parseDebugLocalResources
+> Task :core:media:generateDebugRFile
+> Task :core:usbaudio:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:usbaudio:preBuild UP-TO-DATE
+> Task :core:usbaudio:preDebugBuild UP-TO-DATE
+> Task :core:usbaudio:generateDebugResValues FROM-CACHE
+> Task :core:usbaudio:generateDebugResources FROM-CACHE
+> Task :core:usbaudio:packageDebugResources
+> Task :core:usbaudio:parseDebugLocalResources FROM-CACHE
+> Task :core:usbaudio:generateDebugRFile
+> Task :core:network:compileDebugKotlin
+> Task :core:usbaudio:compileDebugKotlin
+> Task :core:usbaudio:javaPreCompileDebug FROM-CACHE
+> Task :core:usbaudio:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:usbaudio:bundleLibCompileToJarDebug
+> Task :data:cloud:preBuild UP-TO-DATE
+> Task :data:cloud:preDebugBuild UP-TO-DATE
+> Task :data:cloud:generateDebugResValues FROM-CACHE
+> Task :data:cloud:generateDebugResources FROM-CACHE
+> Task :data:cloud:packageDebugResources
+> Task :data:cloud:parseDebugLocalResources FROM-CACHE
+> Task :data:cloud:generateDebugRFile
+> Task :data:cloud:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :data:cloud:javaPreCompileDebug
+> Task :data:download:preBuild UP-TO-DATE
+> Task :data:download:preDebugBuild UP-TO-DATE
+> Task :data:download:generateDebugResValues FROM-CACHE
+> Task :data:download:generateDebugResources FROM-CACHE
+> Task :data:download:packageDebugResources
+> Task :core:ui:extractDeepLinksDebug FROM-CACHE
+> Task :core:ui:processDebugManifest
+> Task :core:ui:processDebugUnitTestManifest
+> Task :core:ui:processDebugUnitTestResources
+> Task :core:ui:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :core:ui:generateDebugUnitTestAssets UP-TO-DATE
+> Task :core:ui:mergeDebugShaders
+> Task :core:ui:compileDebugShaders NO-SOURCE
+> Task :core:ui:generateDebugAssets UP-TO-DATE
+> Task :core:ui:mergeDebugAssets
+> Task :core:ui:mergeDebugUnitTestAssets
+> Task :core:ui:packageDebugUnitTestForUnitTest
+> Task :core:ui:generateDebugUnitTestConfig
+> Task :data:download:parseDebugLocalResources FROM-CACHE
+> Task :data:download:generateDebugRFile
+> Task :data:download:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :data:download:generateDebugBuildConfig
+> Task :data:download:javaPreCompileDebug FROM-CACHE
+> Task :core:media:javaPreCompileDebug FROM-CACHE
+> Task :core:usbaudio:bundleLibRuntimeToJarDebug
+> Task :core:mornye:processDebugJavaRes
+> Task :core:usbaudio:processDebugJavaRes
+> Task :data:lyrics:preBuild UP-TO-DATE
+> Task :data:lyrics:preDebugBuild UP-TO-DATE
+> Task :data:lyrics:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :data:lyrics:generateDebugBuildConfig
+> Task :data:lyrics:generateDebugResValues FROM-CACHE
+> Task :data:lyrics:generateDebugResources FROM-CACHE
+> Task :data:lyrics:packageDebugResources
+> Task :data:lyrics:parseDebugLocalResources FROM-CACHE
+> Task :data:lyrics:generateDebugRFile
+> Task :data:lyrics:javaPreCompileDebug FROM-CACHE
+> Task :feature:settings:preBuild UP-TO-DATE
+> Task :feature:settings:preDebugBuild UP-TO-DATE
+> Task :feature:settings:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :feature:settings:generateDebugResValues FROM-CACHE
+> Task :feature:settings:generateDebugResources
+> Task :core:network:compileDebugJavaWithJavac
+> Task :feature:settings:packageDebugResources
+> Task :feature:settings:parseDebugLocalResources
+> Task :core:network:transformDebugClassesWithAsm
+> Task :feature:settings:generateDebugRFile
+> Task :core:network:bundleLibCompileToJarDebug
+> Task :feature:settings:javaPreCompileDebug FROM-CACHE
+> Task :core:network:bundleLibRuntimeToJarDebug
+> Task :core:network:processDebugJavaRes
+> Task :core:network:createFullJarDebug
+> Task :core:addons:kspDebugKotlin
+> Task :core:addons:mergeDebugShaders
+> Task :core:media:mergeDebugShaders
+> Task :core:media:compileDebugShaders NO-SOURCE
+> Task :core:media:generateDebugAssets UP-TO-DATE
+> Task :core:media:mergeDebugAssets
+> Task :core:mornye:mergeDebugShaders
+> Task :core:mornye:compileDebugShaders NO-SOURCE
+> Task :core:mornye:generateDebugAssets UP-TO-DATE
+> Task :core:mornye:mergeDebugAssets
+> Task :core:usbaudio:mergeDebugShaders
+> Task :core:usbaudio:compileDebugShaders NO-SOURCE
+> Task :core:usbaudio:generateDebugAssets UP-TO-DATE
+> Task :core:usbaudio:mergeDebugAssets
+> Task :data:cloud:mergeDebugShaders
+> Task :data:cloud:compileDebugShaders NO-SOURCE
+> Task :data:cloud:generateDebugAssets UP-TO-DATE
+> Task :data:cloud:mergeDebugAssets
+> Task :data:download:mergeDebugShaders
+> Task :core:addons:compileDebugShaders NO-SOURCE
+> Task :core:addons:generateDebugAssets UP-TO-DATE
+> Task :core:addons:mergeDebugAssets
+> Task :data:download:compileDebugShaders NO-SOURCE
+> Task :data:download:generateDebugAssets UP-TO-DATE
+> Task :data:download:mergeDebugAssets
+> Task :data:lyrics:mergeDebugShaders
+> Task :data:lyrics:compileDebugShaders NO-SOURCE
+> Task :data:lyrics:generateDebugAssets UP-TO-DATE
+> Task :data:lyrics:mergeDebugAssets
+> Task :feature:settings:generateDebugUnitTestAssets UP-TO-DATE
+> Task :feature:settings:mergeDebugShaders
+> Task :feature:settings:compileDebugShaders NO-SOURCE
+> Task :feature:settings:generateDebugAssets UP-TO-DATE
+> Task :feature:settings:mergeDebugAssets
+> Task :feature:settings:preDebugUnitTestBuild UP-TO-DATE
+> Task :core:auth:kspDebugKotlin
+> Task :feature:settings:mergeDebugUnitTestAssets
+> Task :core:addons:compileDebugLibraryResources FROM-CACHE
+> Task :core:media:compileDebugLibraryResources
+> Task :core:mornye:compileDebugLibraryResources FROM-CACHE
+> Task :core:usbaudio:compileDebugLibraryResources FROM-CACHE
+> Task :data:cloud:compileDebugLibraryResources FROM-CACHE
+> Task :data:download:compileDebugLibraryResources FROM-CACHE
+> Task :data:lyrics:compileDebugLibraryResources FROM-CACHE
+> Task :core:addons:writeDebugAarMetadata
+> Task :core:media:writeDebugAarMetadata
+> Task :core:mornye:writeDebugAarMetadata
+> Task :core:usbaudio:writeDebugAarMetadata
+> Task :data:cloud:writeDebugAarMetadata
+> Task :data:download:writeDebugAarMetadata
+> Task :data:lyrics:writeDebugAarMetadata
+> Task :feature:settings:writeDebugAarMetadata
+> Task :feature:settings:checkDebugUnitTestAarMetadata
+> Task :feature:settings:compileDebugLibraryResources
+> Task :feature:settings:generateDebugUnitTestResValues FROM-CACHE
+> Task :feature:settings:mapDebugUnitTestSourceSetPaths
+> Task :feature:settings:generateDebugUnitTestResources FROM-CACHE
+> Task :feature:settings:mergeDebugUnitTestResources
+> Task :core:addons:extractDeepLinksDebug FROM-CACHE
+> Task :core:addons:processDebugManifest
+> Task :core:media:extractDeepLinksDebug FROM-CACHE
+> Task :core:media:processDebugManifest
+> Task :core:mornye:extractDeepLinksDebug FROM-CACHE
+> Task :core:mornye:processDebugManifest
+> Task :core:usbaudio:extractDeepLinksDebug FROM-CACHE
+> Task :core:usbaudio:processDebugManifest
+> Task :data:cloud:extractDeepLinksDebug FROM-CACHE
+> Task :data:cloud:processDebugManifest
+> Task :data:download:extractDeepLinksDebug FROM-CACHE
+> Task :data:download:processDebugManifest
+> Task :data:lyrics:extractDeepLinksDebug FROM-CACHE
+> Task :data:lyrics:processDebugManifest
+> Task :feature:settings:extractDeepLinksDebug FROM-CACHE
+> Task :feature:settings:processDebugManifest
+> Task :feature:settings:processDebugUnitTestManifest
+> Task :core:ui:compileDebugKotlin
+
+warn: removing resource com.stash.feature.settings.test:string/settings_search_stream_or_download without required default value.
+
+
+> Task :core:auth:compileDebugKotlin
+w: file:///home/runner/work/Stash/Stash/core/auth/src/main/kotlin/com/stash/core/auth/crypto/TinkEncryptionManager.kt:32:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :feature:settings:processDebugUnitTestResources
+> Task :core:auth:compileDebugJavaWithJavac
+> Task :feature:settings:packageDebugUnitTestForUnitTest
+> Task :core:auth:processDebugJavaRes
+> Task :feature:settings:generateDebugUnitTestConfig
+> Task :core:mornye:createFullJarDebug
+> Task :core:usbaudio:createFullJarDebug
+> Task :feature:settings:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :feature:nowplaying:preBuild UP-TO-DATE
+> Task :feature:nowplaying:preDebugBuild UP-TO-DATE
+> Task :feature:nowplaying:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :feature:nowplaying:generateDebugBuildConfig
+> Task :feature:nowplaying:generateDebugResValues FROM-CACHE
+> Task :core:auth:transformDebugClassesWithAsm
+> Task :core:auth:bundleLibRuntimeToJarDebug
+> Task :feature:nowplaying:generateDebugResources
+> Task :core:auth:bundleLibCompileToJarDebug
+> Task :core:auth:createFullJarDebug
+> Task :feature:nowplaying:packageDebugResources
+> Task :data:spotify:kspDebugKotlin
+> Task :data:ytmusic:kspDebugKotlin
+
+> Task :core:addons:compileDebugKotlin
+w: file:///home/runner/work/Stash/Stash/core/addons/src/main/kotlin/com/stash/core/addons/HttpAddonClient.kt:727:90 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Stash/Stash/core/addons/src/main/kotlin/com/stash/core/addons/HttpAddonClient.kt:771:40 Condition is always 'false'.
+w: file:///home/runner/work/Stash/Stash/core/addons/src/main/kotlin/com/stash/core/addons/MornyeRunOut.kt:76:42 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :core:addons:compileDebugJavaWithJavac
+> Task :core:addons:transformDebugClassesWithAsm
+> Task :core:addons:bundleLibRuntimeToJarDebug
+> Task :core:addons:processDebugJavaRes
+> Task :core:addons:bundleLibCompileToJarDebug
+> Task :core:addons:createFullJarDebug
+> Task :feature:nowplaying:parseDebugLocalResources
+> Task :feature:nowplaying:generateDebugRFile
+> Task :feature:nowplaying:javaPreCompileDebug FROM-CACHE
+> Task :feature:nowplaying:generateDebugUnitTestAssets UP-TO-DATE
+> Task :feature:nowplaying:mergeDebugShaders
+> Task :feature:nowplaying:compileDebugShaders NO-SOURCE
+> Task :feature:nowplaying:generateDebugAssets UP-TO-DATE
+> Task :feature:nowplaying:mergeDebugAssets
+> Task :feature:nowplaying:preDebugUnitTestBuild UP-TO-DATE
+> Task :feature:nowplaying:mergeDebugUnitTestAssets
+> Task :feature:nowplaying:writeDebugAarMetadata
+> Task :feature:nowplaying:checkDebugUnitTestAarMetadata
+> Task :feature:nowplaying:compileDebugLibraryResources
+> Task :feature:nowplaying:generateDebugUnitTestResValues FROM-CACHE
+> Task :feature:nowplaying:mapDebugUnitTestSourceSetPaths
+> Task :feature:nowplaying:generateDebugUnitTestResources FROM-CACHE
+> Task :feature:nowplaying:mergeDebugUnitTestResources
+> Task :feature:nowplaying:extractDeepLinksDebug FROM-CACHE
+> Task :feature:nowplaying:processDebugManifest
+> Task :feature:nowplaying:processDebugUnitTestManifest
+> Task :feature:nowplaying:processDebugUnitTestResources
+
+> Task :data:spotify:compileDebugKotlin
+w: file:///home/runner/work/Stash/Stash/data/spotify/src/main/kotlin/com/stash/data/spotify/SpotifyApiClient.kt:1236:33 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Stash/Stash/data/spotify/src/main/kotlin/com/stash/data/spotify/SpotifySavedAlbumsParser.kt:152:36 No cast needed.
+
+> Task :feature:nowplaying:packageDebugUnitTestForUnitTest
+> Task :feature:nowplaying:generateDebugUnitTestConfig
+> Task :feature:nowplaying:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :data:spotify:compileDebugJavaWithJavac
+> Task :data:spotify:processDebugJavaRes
+
+> Task :core:ui:compileDebugKotlin
+w: file:///home/runner/work/Stash/Stash/core/ui/src/main/kotlin/com/stash/core/ui/components/SaveToPlaylistSheet.kt:183:53 'val Icons.Filled.PlaylistAdd: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.PlaylistAdd.
+w: file:///home/runner/work/Stash/Stash/core/ui/src/main/kotlin/com/stash/core/ui/components/TrackOptionsSheet.kt:169:38 'val Icons.Filled.PlaylistPlay: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.PlaylistPlay.
+w: file:///home/runner/work/Stash/Stash/core/ui/src/main/kotlin/com/stash/core/ui/components/TrackOptionsSheet.kt:178:38 'val Icons.Filled.PlaylistAdd: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.PlaylistAdd.
+w: file:///home/runner/work/Stash/Stash/core/ui/src/main/kotlin/com/stash/core/ui/theme/Theme.kt:147:20 'var statusBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/ui/src/main/kotlin/com/stash/core/ui/theme/Theme.kt:148:20 'var navigationBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/ui/src/main/kotlin/com/stash/core/ui/util/SearchFilter.kt:35:10 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+
+> Task :data:spotify:transformDebugClassesWithAsm
+> Task :data:spotify:bundleLibCompileToJarDebug
+> Task :data:spotify:bundleLibRuntimeToJarDebug
+> Task :data:spotify:createFullJarDebug
+> Task :core:ui:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:ui:processDebugJavaRes
+> Task :core:ui:bundleLibRuntimeToJarDebug
+> Task :core:ui:bundleLibCompileToJarDebug
+> Task :core:ui:createFullJarDebug
+
+> Task :data:ytmusic:compileDebugKotlin
+w: file:///home/runner/work/Stash/Stash/data/ytmusic/src/main/kotlin/com/stash/data/ytmusic/InnerTubeClient.kt:1157:50 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Stash/Stash/data/ytmusic/src/main/kotlin/com/stash/data/ytmusic/InnerTubeClient.kt:1158:52 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Stash/Stash/data/ytmusic/src/main/kotlin/com/stash/data/ytmusic/potoken/BotGuardPoTokenMinter.kt:64:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :data:ytmusic:compileDebugJavaWithJavac
+> Task :data:ytmusic:processDebugJavaRes
+> Task :data:ytmusic:transformDebugClassesWithAsm
+> Task :data:ytmusic:bundleLibCompileToJarDebug
+> Task :data:ytmusic:bundleLibRuntimeToJarDebug
+> Task :data:ytmusic:createFullJarDebug
+
+> Task :core:ui:compileDebugUnitTestKotlin
+w: file:///home/runner/work/Stash/Stash/core/ui/src/test/kotlin/com/stash/core/ui/util/ArtSizeInterceptorTest.kt:200:80 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/ui/src/test/kotlin/com/stash/core/ui/util/ArtSizeInterceptorTest.kt:236:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/ui/src/test/kotlin/com/stash/core/ui/util/ArtSizeInterceptorTest.kt:237:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+
+> Task :core:ui:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :core:ui:processDebugUnitTestJavaRes
+> Task :core:data:kspDebugKotlin
+> Task :core:ui:testDebugUnitTest
+
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+
+> Task :core:data:compileDebugKotlin
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/audio/AudioDurationExtractor.kt:36:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/audio/ChargingMonitor.kt:34:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/audio/FFmpegBridge.kt:94:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/audio/PickedFolderFiles.kt:23:45 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/backup/AutoBackups.kt:40:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/backup/BackupFolders.kt:23:46 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/community/CommunityKeyStore.kt:40:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/db/DatabaseBackupManager.kt:322:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/diagnostics/BackgroundWorkDiagnosticsContributor.kt:44:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/diagnostics/CrashFileStore.kt:37:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/diagnostics/CrashReporter.kt:22:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/diagnostics/DiagnosticsBundleBuilder.kt:59:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/diagnostics/LogcatCapture.kt:24:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/files/LocalFileOps.kt:48:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/files/SongLyricsFiles.kt:27:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/home/BecauseYouLikeRepository.kt:163:40 Unnecessary non-null assertion (!!) on a non-null receiver of type 'BecauseFile'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/home/NewFromArtistsRepository.kt:208:27 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SavedArtist'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/home/NewFromArtistsRepository.kt:209:27 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SavedArtist'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/home/NewFromArtistsRepository.kt:209:74 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/lastfm/LastFmApiClient.kt:884:49 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/lastfm/LastFmApiClient.kt:889:53 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/lastfm/LastFmSessionPreference.kt:38:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/lastfm/LastFmSourcePreference.kt:44:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/lastfm/recap/LastFmRecapAccount.kt:47:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/listen/RecapStore.kt:44:38 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/listenbrainz/ListenBrainzPreference.kt:47:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/listening/ListeningHistoryPreference.kt:39:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/listening/RecapPreference.kt:30:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/lossless/FlacUpgradeSweeper.kt:44:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/madeforyou/BotRun.kt:35:34 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/mix/LastFmRecommendationSource.kt:81:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/mix/MixGenerator.kt:397:34 Unnecessary non-null assertion (!!) on a non-null receiver of type 'MixTaste'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/playlistfile/PlaylistFileExport.kt:33:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/playlistfile/PlaylistFileImport.kt:55:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/AutoFlacUpgradePreference.kt:32:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/AutoplayRadioPreferencesManager.kt:25:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/BluetoothCodecPreferencesManager.kt:34:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/CaratulasTransitionPreferencesManager.kt:74:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/CatalogueTagsPreference.kt:31:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/CrossfadePreferencesManager.kt:34:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/DacLevelPreference.kt:34:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/DownloadNetworkPreference.kt:39:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/HeadphonePreferencesManager.kt:26:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/HiResOutputPreferencesManager.kt:27:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/HomeDiscoveryPreference.kt:35:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/HomeMixRotationPreference.kt:49:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/HomeSectionsPreference.kt:289:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/LibraryScopePreference.kt:37:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/LikePreferences.kt:43:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/LyricsPreference.kt:52:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/MirrorLikesPreference.kt:31:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/NowPlayingPreference.kt:118:48 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/OtherAppSoundPreferencesManager.kt:27:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/OwnFilesPreference.kt:29:46 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/RadioEnginePreferencesManager.kt:41:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/StashMixPreference.kt:47:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/StoragePreferencesManager.kt:32:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/StreamCacheLimitPreference.kt:31:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/StreamingPreference.kt:47:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/ThemePreferencesManager.kt:38:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/TidalAppPreference.kt:25:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/TuningPreferencesManager.kt:28:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/prefs/YouTubeHistoryPreference.kt:50:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/repository/MusicRepositoryImpl.kt:70:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/share/SharePreference.kt:30:43 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/share/SharedMixRepository.kt:61:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/social/LikeCoordinator.kt:249:21 'when' is exhaustive so 'else' is redundant here.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/social/LikeMirrorWorker.kt:79:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/sync/DownloadCancellationController.kt:15:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/sync/DownloadQueueResumer.kt:102:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/sync/DownloadQueueResumer.kt:303:54 Unnecessary safe call on a non-null receiver of type 'ConnectivityManager'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/sync/DownloadQueueState.kt:42:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/sync/FlacUpgradeEnqueuer.kt:24:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/sync/SingleTrackDownloadEnqueuer.kt:49:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/sync/SyncNotificationManager.kt:26:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/sync/SyncPreferencesManager.kt:91:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/sync/SyncScheduler.kt:50:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/sync/workers/DataSaverBackgroundWork.kt:61:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/sync/workers/PlaylistFetchWorker.kt:1080:110 Unnecessary safe call on a non-null receiver of type 'SpotifyPlaylistTracks'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/tipjar/DonationGoalRepository.kt:179:39 Condition is always 'true'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/tipjar/TipJarRepository.kt:57:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/tipjar/TipJarRepository.kt:59:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to property.
+- To opt in to applying to both value parameter and property, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/update/ReleaseNotes.kt:144:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ReleaseNotesParser.NoteBuilder'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/weblibrary/WebLibraryExporter.kt:82:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/weblink/mirror/MirrorCovers.kt:185:25 Unnecessary non-null assertion (!!) on a non-null receiver of type 'CoverRec'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/weblink/mirror/MirrorSyncWorker.kt:125:54 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/data/src/main/kotlin/com/stash/core/data/youtube/YouTubeScrobblerState.kt:47:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :core:data:compileDebugJavaWithJavac
+> Task :core:data:processDebugJavaRes
+> Task :core:data:transformDebugClassesWithAsm
+> Task :core:data:bundleLibCompileToJarDebug
+> Task :core:data:bundleLibRuntimeToJarDebug
+> Task :core:data:createFullJarDebug
+> Task :data:cloud:kspDebugKotlin
+> Task :core:data:kspDebugUnitTestKotlin
+
+> Task :data:cloud:compileDebugKotlin
+w: file:///home/runner/work/Stash/Stash/data/cloud/src/main/kotlin/com/stash/data/cloud/CloudLibrary.kt:57:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/cloud/src/main/kotlin/com/stash/data/cloud/auth/CloudAuthCoordinator.kt:38:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/cloud/src/main/kotlin/com/stash/data/cloud/provider/gdrive/GoogleAuthorizer.kt:76:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/cloud/src/main/kotlin/com/stash/data/cloud/provider/gdrive/GoogleAuthorizer.kt:141:73 'fun get(p0: String!): Any?' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/data/cloud/src/main/kotlin/com/stash/data/cloud/provider/gdrive/GooglePickStore.kt:34:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/cloud/src/main/kotlin/com/stash/data/cloud/scan/CloudFiles.kt:67:41 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/cloud/src/main/kotlin/com/stash/data/cloud/scan/CloudScanWorker.kt:108:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/cloud/src/main/kotlin/com/stash/data/cloud/upload/CloudUploadSettings.kt:62:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/cloud/src/main/kotlin/com/stash/data/cloud/upload/CloudUploadWorker.kt:166:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/cloud/src/main/kotlin/com/stash/data/cloud/upload/UploadSupport.kt:85:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :data:cloud:compileDebugJavaWithJavac
+> Task :data:cloud:processDebugJavaRes
+> Task :data:cloud:transformDebugClassesWithAsm
+> Task :data:cloud:bundleLibCompileToJarDebug
+> Task :data:cloud:bundleLibRuntimeToJarDebug
+> Task :data:cloud:createFullJarDebug
+> Task :data:download:kspDebugKotlin
+> Task :core:data:compileDebugUnitTestKotlin
+
+> Task :data:download:compileDebugKotlin
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/DownloadExecutor.kt:55:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/SoundCloudDownloads.kt:44:61 Unnecessary non-null assertion (!!) on a non-null receiver of type 'File'.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/SoundCloudDownloads.kt:46:48 Unnecessary non-null assertion (!!) on a non-null receiver of type 'File'.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/SoundCloudDownloads.kt:50:72 Unnecessary non-null assertion (!!) on a non-null receiver of type 'File'.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/SoundCloudDownloads.kt:52:71 Unnecessary non-null assertion (!!) on a non-null receiver of type 'File'.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/SoundCloudDownloads.kt:55:63 Unnecessary non-null assertion (!!) on a non-null receiver of type 'File'.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/SoundCloudDownloads.kt:56:87 Unnecessary non-null assertion (!!) on a non-null receiver of type 'File'.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/backfill/BackfillVersionTracker.kt:44:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/backfill/MetadataBackfillScheduler.kt:50:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/backfill/MetadataBackfillState.kt:52:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/clips/FlacTailReader.kt:29:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/files/FileOrganizer.kt:51:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/files/LocalImportCoordinator.kt:87:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/files/MetadataEmbedder.kt:53:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/files/MetadataEmbedder.kt:598:66 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ExtraTags'.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/files/MoveLibraryCoordinator.kt:75:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/files/ReorganizeLibraryCoordinator.kt:71:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/files/SendToComputerCoordinator.kt:141:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/files/SongFileWriter.kt:55:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/files/SquarePicture.kt:30:46 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/files/SwapJournal.kt:26:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/lossless/LosslessRetryScheduler.kt:63:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/lossless/LosslessSourcePreferences.kt:48:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/lossless/LosslessUpgraderImpl.kt:47:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/lossless/addon/AddonOverview.kt:457:79 Unnecessary safe call on a non-null receiver of type 'AddonEntryState'.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/lossless/addon/AddonOverview.kt:458:76 Unnecessary safe call on a non-null receiver of type 'AddonEntryState'.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/lossless/diagnostics/LosslessDiagnosticsContributor.kt:51:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/lossless/qbdlx/QbdlxCredentialStore.kt:65:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/lossless/relay/LosslessConfigFetcher.kt:160:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/matching/SpotifySearchScorer.kt:68:68 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Long'.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/matching/YtLibraryCanonicalizer.kt:165:36 Unnecessary safe call on a non-null receiver of type 'SongEdits'.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/prefs/QualityPreferencesManager.kt:36:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/prefs/StreamingQualityPreferences.kt:50:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/preview/PreviewUrlExtractor.kt:84:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/search/SearchDownloadCoordinator.kt:99:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/download/src/main/kotlin/com/stash/data/download/ytdlp/YtDlpManager.kt:30:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :data:download:compileDebugJavaWithJavac
+> Task :data:download:processDebugJavaRes
+> Task :data:download:transformDebugClassesWithAsm
+> Task :data:download:bundleLibCompileToJarDebug
+> Task :data:download:bundleLibRuntimeToJarDebug
+> Task :data:download:createFullJarDebug
+> Task :data:lyrics:kspDebugKotlin
+> Task :core:media:kspDebugKotlin
+
+> Task :data:lyrics:compileDebugKotlin
+w: file:///home/runner/work/Stash/Stash/data/lyrics/src/main/kotlin/com/stash/data/lyrics/sidecar/LyricsSidecarWriter.kt:43:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/lyrics/src/main/kotlin/com/stash/data/lyrics/source/LrclibLyricsSource.kt:25:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to property.
+- To opt in to applying to both value parameter and property, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/lyrics/src/main/kotlin/com/stash/data/lyrics/translate/LyricsTranslator.kt:50:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/lyrics/src/main/kotlin/com/stash/data/lyrics/translate/TranslationEngine.kt:49:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/data/lyrics/src/main/kotlin/com/stash/data/lyrics/worker/WorkManagerLyricsUpgradeTrigger.kt:31:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :data:lyrics:compileDebugJavaWithJavac
+> Task :data:lyrics:processDebugJavaRes
+> Task :data:lyrics:transformDebugClassesWithAsm
+> Task :data:lyrics:bundleLibCompileToJarDebug
+> Task :data:lyrics:bundleLibRuntimeToJarDebug
+> Task :data:lyrics:createFullJarDebug
+
+> Task :core:media:compileDebugKotlin
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/PlayerRepositoryImpl.kt:123:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/PlayerRepositoryImpl.kt:4988:31 Unnecessary safe call on a non-null receiver of type 'MediaController'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/PlayerRepositoryImpl.kt:4990:38 Unnecessary safe call on a non-null receiver of type 'MediaController'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/RadioStarter.kt:56:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/bluetooth/BluetoothCodecAccess.kt:79:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/bluetooth/BluetoothCodecAccess.kt:92:29 This class is not recommended for use in Kotlin. Use 'kotlin.Any' instead.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/bluetooth/BluetoothCodecAccess.kt:110:36 No cast needed.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/bluetooth/BluetoothCodecAccess.kt:110:39 This class is not recommended for use in Kotlin. Use 'kotlin.Any' instead.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/bluetooth/BluetoothCodecAccess.kt:262:28 No cast needed.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/bluetooth/BluetoothCodecAccess.kt:262:31 This class is not recommended for use in Kotlin. Use 'kotlin.Any' instead.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/bluetooth/BluetoothCodecAccess.kt:419:25 'fun setCodecType(p0: Int): BluetoothCodecConfig.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/bluetooth/BluetoothCodecAccess.kt:454:29 'val codecType: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/bluetooth/BluetoothCodecController.kt:61:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/bluetooth/CompanionDeviceAssociation.kt:48:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/bluetooth/CompanionDeviceAssociation.kt:176:22 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/diagnostics/PlaybackDiagnosticsContributor.kt:43:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/equalizer/EqMath.kt:232:9 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'LongArray?'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/equalizer/EqMath.kt:308:51 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'LongArray?'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/equalizer/LegacyEqualizerStoreImpl.kt:27:3 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/handoff/HandoffPublisher.kt:339:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/listen/ListenTogetherController.kt:111:52 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/listen/ListenTogetherSession.kt:1077:63 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SharedTrack'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/output/SignalPath.kt:184:52 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Float'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/output/SignalPath.kt:219:76 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Int'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/output/SignalPath.kt:256:126 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Float'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/output/SongTaps.kt:46:40 Unnecessary safe call on a non-null receiver of type 'Uri'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/output/SongTaps.kt:47:35 Unnecessary safe call on a non-null receiver of type 'Uri'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/output/usb/AndroidDacHost.kt:39:42 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/preview/PreviewPlayer.kt:88:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/recap/RecapPreviewEngine.kt:89:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/recap/RecapSource.kt:69:95 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:1216:13 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:1517:27 Unnecessary safe call on a non-null receiver of type 'ExoPlayer'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:1521:47 Unnecessary safe call on a non-null receiver of type 'ExoPlayer'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:1522:31 Unnecessary safe call on a non-null receiver of type 'ExoPlayer'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:1606:28 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ComputerLive'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:2649:22 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:2692:95 'constructor(): CommandButton.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:2694:10 'fun setIconResId(p0: Int): CommandButton.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:2700:30 'constructor(): CommandButton.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:2702:14 'fun setIconResId(p0: Int): CommandButton.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:2722:30 'constructor(): CommandButton.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:2724:14 'fun setIconResId(p0: Int): CommandButton.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:2743:30 'constructor(): CommandButton.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/service/StashPlaybackService.kt:2745:14 'fun setIconResId(p0: Int): CommandButton.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/streaming/ConnectivityMonitor.kt:48:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/streaming/StreamCacheController.kt:16:8 Annotation 'androidx.media3.common.util.UnstableApi' is not annotated with '@RequiresOptIn'. '@OptIn' has no effect.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/streaming/StreamCacheController.kt:19:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to property.
+- To opt in to applying to both value parameter and property, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/streaming/StreamSourceRegistry.kt:172:26 Unnecessary safe call on a non-null receiver of type 'StreamQualityPolicy'.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/streaming/StreamingMediaSourceFactory.kt:65:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to property.
+- To opt in to applying to both value parameter and property, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/tidal/TidalApp.kt:59:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/core/media/src/main/kotlin/com/stash/core/media/tidal/TidalAppRemote.kt:130:44 Unnecessary non-null assertion (!!) on a non-null receiver of type 'TidalNow'.
+
+> Task :core:media:compileDebugJavaWithJavac
+> Task :core:media:processDebugJavaRes
+> Task :core:media:transformDebugClassesWithAsm
+> Task :core:media:bundleLibRuntimeToJarDebug
+> Task :core:media:createFullJarDebug
+> Task :core:media:bundleLibCompileToJarDebug
+
+> Task :core:data:compileDebugUnitTestKotlin
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/audio/ChargingMonitorTest.kt:33:17 'fun sendStickyBroadcast(p0: Intent!): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/backcover/AlbumBackCoverRepositoryTest.kt:297:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/cache/ArtistAboutEnricherTest.kt:134:20 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/cache/ArtistAboutEnricherTest.kt:156:20 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/cache/ArtistAboutEnricherTest.kt:169:20 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/discord/DiscordNowPlayingTest.kt:75:32 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/home/MoodsRepositoryTest.kt:242:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/home/MoodsRepositoryTest.kt:263:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/home/MoodsRepositoryTest.kt:266:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/home/MoodsRepositoryTest.kt:284:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/home/MoodsRepositoryTest.kt:286:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/home/MoodsRepositoryTest.kt:289:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/lastfm/LastFmScrobblerBackoffTest.kt:205:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/mix/v2/MixPoolTest.kt:321:37 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/mix/v2/MixPoolTest.kt:326:105 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/mix/v2/MixPoolTest.kt:328:64 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/musicbrainz/MusicBrainzLookupCallsTest.kt:61:35 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/musicbrainz/MusicBrainzLookupCallsTest.kt:64:34 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/musicbrainz/MusicBrainzLookupCallsTest.kt:68:33 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/musicbrainz/MusicBrainzLookupCallsTest.kt:70:34 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/playlistfile/PlaylistFileParserTest.kt:39:15 Name contains character(s) that can cause problems on Windows: "
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/radio/RadioStationGeneratorSongTest.kt:87:42 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/radio/RadioStationGeneratorSongTest.kt:87:74 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/repository/MusicRepositoryLibraryScopeTest.kt:113:26 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/repository/MusicRepositoryLibraryScopeTest.kt:197:26 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/sync/DownloadJobRegistryTest.kt:46:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/sync/DownloadJobRegistryTest.kt:49:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/sync/workers/DiscoveryDownloadWorkerTest.kt:229:79 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/tipjar/TipJarAnnouncementsTest.kt:26:35 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<TickerAnnouncement>'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/tipjar/TipJarAnnouncementsTest.kt:27:35 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<TickerAnnouncement>'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/tipjar/TipJarOneLineTest.kt:66:35 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<TickerAnnouncement>'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/update/ReleaseNotesTest.kt:167:9 Name contains character(s) that can cause problems on Windows: "
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/SyncCryptoTest.kt:189:34 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SyncKeys.SpaceGrant'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/account/AccountRepositoryTest.kt:614:78 The corresponding parameter in the supertype 'SyncApi' is named 'seq'. This may cause problems when calling this function with named arguments.
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/account/AccountRepositoryTest.kt:1418:36 Unnecessary non-null assertion (!!) on a non-null receiver of type 'PendingKey'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/account/AccountRepositoryTest.kt:1419:36 Unnecessary non-null assertion (!!) on a non-null receiver of type 'PendingKey'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/merge/PlaylistConvergenceTest.kt:58:49 Unnecessary non-null assertion (!!) on a non-null receiver of type 'PlVersion<WireSong>'.
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:143:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:156:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:159:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:172:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:194:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:207:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:219:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:221:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:225:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:227:23 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:228:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:232:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:234:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:238:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:240:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:244:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:257:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:260:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:271:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:279:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:288:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:299:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:313:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:318:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:329:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:332:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:337:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:355:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:359:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:362:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:370:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:373:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:376:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:380:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:388:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:391:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:395:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:399:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:403:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:412:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:414:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:416:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:425:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:427:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:430:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:435:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:438:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:446:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:449:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:453:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:476:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:479:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:491:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:494:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:498:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:502:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:510:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:513:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:517:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:527:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:531:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:544:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:548:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:559:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:562:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:569:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:573:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:580:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:584:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:586:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:597:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:604:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:610:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:620:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:624:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:635:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:637:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:643:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:655:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:658:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:662:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:669:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:677:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:680:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:682:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:686:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:693:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:701:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:704:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:707:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:709:23 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:710:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:713:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:714:23 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/core/data/src/test/kotlin/com/stash/core/data/weblink/remote/WebRemoteTest.kt:715:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+
+> Task :feature:nowplaying:kspDebugKotlin
+> Task :core:data:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :feature:settings:kspDebugKotlin
+> Task :core:data:hiltAggregateDepsDebugUnitTest
+> Task :core:data:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :core:data:processDebugUnitTestJavaRes
+> Task :core:data:transformDebugUnitTestClassesWithAsm
+> Task :feature:nowplaying:compileDebugKotlin
+
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+
+> Task :feature:settings:compileDebugKotlin
+
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+
+> Task :feature:nowplaying:compileDebugKotlin
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/main/kotlin/com/stash/feature/nowplaying/NowPlayingScreen.kt:2062:42 Unnecessary safe call on a non-null receiver of type 'ComposableFunction1<Modifier, Unit>'.
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/main/kotlin/com/stash/feature/nowplaying/NowPlayingScreen.kt:2075:42 Unnecessary safe call on a non-null receiver of type 'ComposableFunction1<Modifier, Unit>'.
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/main/kotlin/com/stash/feature/nowplaying/NowPlayingViewModel.kt:108:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/main/kotlin/com/stash/feature/nowplaying/TrackQualityText.kt:29:71 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/main/kotlin/com/stash/feature/nowplaying/TrackQualityText.kt:30:56 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/main/kotlin/com/stash/feature/nowplaying/cast/CastViewModel.kt:188:31 Unnecessary safe call on a non-null receiver of type 'PlayerRepository'.
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/main/kotlin/com/stash/feature/nowplaying/listen/JoinSessionScreen.kt:222:63 No cast needed.
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/main/kotlin/com/stash/feature/nowplaying/radio/StartRadioViewModel.kt:117:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/main/kotlin/com/stash/feature/nowplaying/ui/LyricsMode.kt:649:36 Condition is always 'true'.
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/main/kotlin/com/stash/feature/nowplaying/ui/LyricsSelection.kt:132:70 Unnecessary safe call on a non-null receiver of type 'LyricsSelection'.
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/main/kotlin/com/stash/feature/nowplaying/ui/NpSpacingOverrides.kt:44:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :feature:nowplaying:compileDebugJavaWithJavac
+> Task :feature:nowplaying:processDebugJavaRes
+> Task :feature:nowplaying:transformDebugClassesWithAsm
+
+> Task :feature:settings:compileDebugKotlin
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/AutoBackupRows.kt:57:22 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/CatalogueTagsViewModel.kt:24:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/SettingsViewModel.kt:131:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/StreamCacheViewModel.kt:33:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/SupporterViewModel.kt:61:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/addons/AddFromLinkScreen.kt:108:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/addons/MornyeExtensionsViewModel.kt:48:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/components/DonateSheet.kt:59:31 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/components/YouTubeLoginWebView.kt:165:29 'var databaseEnabled: Boolean' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/diagnostics/DiagnosticsPreviewScreen.kt:61:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/libraryhealth/LibraryHealthViewModel.kt:39:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/weblink/InboxPrompt.kt:60:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/main/kotlin/com/stash/feature/settings/weblink/YourStashScreen.kt:241:35 Condition is always 'true'.
+
+> Task :feature:nowplaying:bundleLibCompileToJarDebug
+> Task :feature:nowplaying:bundleLibRuntimeToJarDebug
+> Task :feature:nowplaying:createFullJarDebug
+> Task :feature:nowplaying:kspDebugUnitTestKotlin
+> Task :feature:settings:compileDebugJavaWithJavac
+> Task :feature:settings:processDebugJavaRes
+> Task :feature:settings:transformDebugClassesWithAsm
+> Task :feature:settings:bundleLibCompileToJarDebug
+> Task :feature:settings:bundleLibRuntimeToJarDebug
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+> Task :feature:settings:createFullJarDebug
+> Task :core:data:testDebugUnitTest
+> Task :feature:settings:kspDebugUnitTestKotlin
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+
+> Task :feature:nowplaying:compileDebugUnitTestKotlin
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:76:15 Name contains character(s) that can cause problems on Windows: "
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:80:15 Name contains character(s) that can cause problems on Windows: "
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:84:15 Name contains character(s) that can cause problems on Windows: "
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:782:30 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:784:39 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:785:41 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:829:13 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:835:17 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:844:17 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:853:17 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:862:17 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:871:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/NowPlayingViewModelTest.kt:880:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetNavigationTest.kt:32:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetNavigationTest.kt:33:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:35:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:36:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:76:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:77:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:90:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:91:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:170:13 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:171:13 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:193:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:194:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:198:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:199:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:281:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:282:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:285:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:286:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:288:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:289:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:297:23 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:297:46 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:298:21 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:298:44 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:308:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:309:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:311:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:312:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:321:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:322:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:326:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/sheet/PlayerSheetStateTest.kt:327:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/ui/FullArtStateTest.kt:254:22 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/ui/FullArtStateTest.kt:256:26 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/ui/FullArtStateTest.kt:344:22 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/ui/FullArtStateTest.kt:346:64 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/ui/FullArtStateTest.kt:356:22 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/ui/FullArtStateTest.kt:358:26 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/ui/FullArtStateTest.kt:367:22 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/ui/FullArtStateTest.kt:369:37 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/ui/FullArtStateTest.kt:373:25 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/nowplaying/src/test/kotlin/com/stash/feature/nowplaying/ui/FullArtStateTest.kt:375:37 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+
+> Task :feature:nowplaying:compileDebugUnitTestJavaWithJavac NO-SOURCE
+
+> Task :feature:settings:compileDebugUnitTestKotlin
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/test/kotlin/com/stash/feature/settings/LyricsSettingsRecheckTest.kt:26:39 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/test/kotlin/com/stash/feature/settings/LyricsSettingsRecheckTest.kt:26:47 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/test/kotlin/com/stash/feature/settings/LyricsSettingsRecheckTest.kt:27:41 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/test/kotlin/com/stash/feature/settings/LyricsSettingsRecheckTest.kt:58:26 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/test/kotlin/com/stash/feature/settings/weblink/JoinedStringSpacesTest.kt:93:47 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'File?'.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/test/kotlin/com/stash/feature/settings/weblink/JoinedStringSpacesTest.kt:107:47 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'File?'.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/test/kotlin/com/stash/feature/settings/weblink/JoinedStringSpacesTest.kt:113:97 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'File?'.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/test/kotlin/com/stash/feature/settings/weblink/JoinedStringSpacesTest.kt:153:40 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'File?'.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/test/kotlin/com/stash/feature/settings/weblink/JoinedStringSpacesTest.kt:153:40 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'File?'.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/test/kotlin/com/stash/feature/settings/weblink/JoinedStringSpacesTest.kt:153:40 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'File?'.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/test/kotlin/com/stash/feature/settings/weblink/JoinedStringSpacesTest.kt:153:40 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'File?'.
+w: file:///home/runner/work/Stash/Stash/feature/settings/src/test/kotlin/com/stash/feature/settings/weblink/JoinedStringSpacesTest.kt:153:40 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'File?'.
+
+> Task :feature:settings:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :feature:settings:hiltAggregateDepsDebugUnitTest
+> Task :feature:settings:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :feature:settings:processDebugUnitTestJavaRes
+> Task :feature:nowplaying:hiltAggregateDepsDebugUnitTest
+> Task :feature:nowplaying:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :feature:nowplaying:processDebugUnitTestJavaRes
+> Task :feature:settings:transformDebugUnitTestClassesWithAsm
+> Task :feature:nowplaying:transformDebugUnitTestClassesWithAsm
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+> Task :feature:settings:testDebugUnitTest
+> Task :feature:nowplaying:testDebugUnitTest
+
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+
+> Task :feature:nowplaying:testDebugUnitTest
+::error::FAILED com.stash.feature.nowplaying.ui.FullArtBlendSweepTest > the mask follows the growing art's foot, stop for stop — expected:<0.1> but was:<0.9>
+
+FullArtBlendSweepTest > the mask follows the growing art's foot, stop for stop FAILED
+    java.lang.AssertionError at FullArtBlendSweepTest.kt:56
+::error::SUITE Gradle Test Run :feature:nowplaying:testDebugUnitTest: 1 fallidos de 748 tests
+
+748 tests completed, 1 failed
+
+> Task :feature:nowplaying:testDebugUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798764263660.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':feature:nowplaying:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/Stash/Stash/feature/nowplaying/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights.
+
+BUILD FAILED in 14m 29s
+432 actionable tasks: 338 executed, 94 from cache
