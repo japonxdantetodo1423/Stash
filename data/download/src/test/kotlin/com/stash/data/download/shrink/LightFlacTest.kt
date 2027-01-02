@@ -86,6 +86,15 @@ class LightFlacTest {
         for (i in loud.indices) assertThat(abs(loud[i] - after[i])).isLessThan(1 shl 12)
     }
 
+    @Test fun `the rounding stays 6 dB under the quietest part of the music`() {
+        for (power in listOf(0.5, 3.0, 100.0, 12_345.0, 1e6)) {
+            val bits = LightFlac.bitsToDrop(power)
+            if (bits > 0) assertThat(Math.pow(4.0, bits.toDouble()) / 12).isAtMost(power / 4)
+            // And one bit more would be too much.
+            assertThat(Math.pow(4.0, bits + 1.0) / 12).isGreaterThan(power / 4)
+        }
+    }
+
     @Test fun `a louder floor allows more bits, up to twelve`() {
         val bits = (-4..40).map { LightFlac.bitsToDrop(Math.pow(10.0, it / 2.0)) }
         assertThat(bits).isInOrder()

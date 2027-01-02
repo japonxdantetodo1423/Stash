@@ -602,7 +602,7 @@
     <string name="settings_lossless_tier_cd">CD (16-bit/44.1 kHz)</string>
     <string name="settings_lossless_tier_cd_hint">~28 MB / 4 min</string>
     <!-- Under "Light FLAC" and "Opus 192", the two smallest choices for new downloads. -->
-    <string name="settings_lossless_light_hint">~20 MB / 4 min, minus what is too quiet to hear</string>
+    <string name="settings_lossless_light_hint">~23 MB / 4 min, minus what is too quiet to hear</string>
     <string name="settings_lossless_opus">Opus 192</string>
     <string name="settings_lossless_opus_hint">~6 MB / 4 min, close to the original</string>
     <!-- Settings > Audio & Quality > Downloads > FLAC quality, above the choices while a USB DAC is plugged in.
