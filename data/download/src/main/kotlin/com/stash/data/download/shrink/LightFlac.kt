@@ -9,12 +9,13 @@ import kotlin.math.sin
 /**
  * Makes a light FLAC of 16-bit sound: in each piece of 512 samples it rounds off the lowest bits that are quieter than
  * the quietest part of the music around it, between 20 Hz and 16 kHz. FLAC then stores the emptied bits for nothing (it
- * counts a block's always-zero bits once), which takes about a quarter off a CD-quality song and 60% off a 24-bit one.
+ * counts a block's always-zero bits once), which takes close to a fifth off a CD-quality song and over half off a 24-bit one.
  *
  * Rounding to steps of `2^b` adds noise of power `4^b / 12`, spread evenly over the spectrum. The music's power is
  * measured in long windows (1024 samples, for the tone of it) and short ones (64, for the gaps around a drum hit), and
- * `b` is the most whose noise stays at or under the lowest of it. A piece with silence in it keeps every bit, and so
- * does a fade's end. Nothing is filtered or resampled. The idea is lossyWAV's.
+ * `b` is the most whose noise stays 6 dB under the lowest of it: at the very level of it a careful listener thought they
+ * could just hear it (January 2027), and the one bit this keeps costs a ninth more space. A piece with silence in it
+ * keeps every bit, and so does a fade's end. Nothing is filtered or resampled. The idea is lossyWAV's.
  *
  * Feed it interleaved little-endian samples with [feed], then [finish]; what comes out, in order, goes to [out]. Uses a
  * fixed amount of memory whatever the song's length. One or two channels.
@@ -241,9 +242,9 @@ internal class LightFlac(
         private const val CHUNK = 64 * BLOCK
         private const val MOST_BITS = 12
 
-        /** The most bits whose rounding noise (`4^b / 12`) is no more than [power]. */
+        /** The most bits whose rounding noise (`4^b / 12`) is no more than a quarter of [power]. */
         internal fun bitsToDrop(power: Double): Int {
-            val room = 12 * power
+            val room = 3 * power
             return if (room < 1) 0 else min(MOST_BITS, Math.getExponent(room) shr 1)
         }
     }

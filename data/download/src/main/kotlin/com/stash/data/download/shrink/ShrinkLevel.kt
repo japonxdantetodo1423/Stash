@@ -78,7 +78,8 @@ internal sealed interface ShrinkGoal {
 /**
  * How big a song will be, before anything is converted. From 74 songs of every kind, each converted at every level
  * (1 January 2027): FLAC's size follows how deep and how wide the recording is far more than its style, so one share
- * per format is within a few percent over a library, though not for each song.
+ * per format is within a few percent over a library, though not for each song. Light FLAC again from 80 songs, when it
+ * became gentler (2 January).
  */
 internal object ShrinkEstimate {
     /** A file must lose at least this share of its size, or it is left as it is. */
@@ -87,15 +88,15 @@ internal object ShrinkEstimate {
     /** The share of its size a song keeps at 96 kHz, 48 kHz, CD and light FLAC. */
     private class Shares(val khz96: Double, val khz48: Double, val cd: Double, val light: Double)
 
-    private val DEEP_44 = Shares(1.0, 1.0, 0.557, 0.383)
-    private val DEEP_48 = Shares(1.0, 1.0, 0.496, 0.395)
-    private val DEEP_88 = Shares(1.0, 0.541, 0.260, 0.234)
-    private val DEEP_96 = Shares(1.0, 0.593, 0.296, 0.235)
-    private val DEEP_192 = Shares(0.540, 0.296, 0.163, 0.117)
-    private val CD_44 = Shares(1.0, 1.0, 1.0, 0.739)
-    private val CD_48 = Shares(1.0, 1.0, 0.93, 0.739)
-    private val CD_96 = Shares(1.0, 0.55, 0.51, 0.41)
-    private val CD_192 = Shares(0.54, 0.30, 0.28, 0.22)
+    private val DEEP_44 = Shares(1.0, 1.0, 0.557, 0.427)
+    private val DEEP_48 = Shares(1.0, 1.0, 0.496, 0.436)
+    private val DEEP_88 = Shares(1.0, 0.541, 0.260, 0.252)
+    private val DEEP_96 = Shares(1.0, 0.593, 0.296, 0.260)
+    private val DEEP_192 = Shares(0.540, 0.296, 0.163, 0.133)
+    private val CD_44 = Shares(1.0, 1.0, 1.0, 0.817)
+    private val CD_48 = Shares(1.0, 1.0, 0.93, 0.817)
+    private val CD_96 = Shares(1.0, 0.55, 0.51, 0.45)
+    private val CD_192 = Shares(0.54, 0.30, 0.28, 0.25)
 
     private fun sharesOf(rateHz: Int, bits: Int): Shares = if (bits > 16) {
         when {
