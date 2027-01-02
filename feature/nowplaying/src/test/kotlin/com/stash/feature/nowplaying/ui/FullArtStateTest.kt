@@ -52,6 +52,45 @@ class FullArtStateTest {
     }
 
     @Test
+    fun `a new cover for the song on screen fades in at once, not at the page's next turn`() {
+        val state = FullArtState()
+        state.song = "a"
+        state.show(listOf(page("front:a")))
+        state.open(now = 1_000L, position = 0L, start = 0)
+        state.tick(1_016L, 0L, playing = true, failed = emptySet(), still = false)
+
+        state.show(listOf(page("front:mine")))
+        state.tick(2_016L, 1_000L, playing = true, failed = emptySet(), still = false)
+        assertEquals("front:mine", state.shown.last().page.key)
+        assertEquals(300L, state.shown.last().fadeMs)
+
+        // Paused, and with a page more: the same.
+        state.show(listOf(page("front:again"), page("back:a")))
+        state.tick(3_016L, 2_000L, playing = false, failed = emptySet(), still = true)
+        assertEquals("front:again", state.shown.last().page.key)
+        val before = state.shown.map { it.page.key }
+        state.tick(3_516L, 2_000L, playing = false, failed = emptySet(), still = true)
+        assertEquals("and once", before.last(), state.shown.last().page.key)
+    }
+
+    @Test
+    fun `the next song's pages, there before the song changes, don't count as a new cover`() {
+        val state = FullArtState()
+        state.song = "a"
+        state.show(listOf(page("front:a"), page("back:a")))
+        state.open(now = 1_000L, position = 0L, start = 0)
+        state.tick(1_016L, 0L, playing = true, failed = emptySet(), still = false)
+
+        state.song = "b"
+        state.show(listOf(page("front:b"), page("back:b")))
+        state.tick(1_032L, 16L, playing = true, failed = emptySet(), still = false)
+        assertEquals("front:a", state.shown.last().page.key)
+        state.newSong(1_048L)
+        state.tick(1_064L, 0L, playing = true, failed = emptySet(), still = false)
+        assertEquals("front:b", state.shown.last().page.key)
+    }
+
+    @Test
     fun `a new song with no pages yet doesn't crash, and its front fades in once they come`() {
         val state = FullArtState()
         state.show(listOf(page("front:a"), page("back:a")))
@@ -99,6 +138,29 @@ class FullArtStateTest {
         state.tick(now + 32L, 16L, playing = true, failed = emptySet(), still = false)
         assertEquals("front:b", state.shown.last().page.key)
         assertEquals("the new song's quick fade, not the 2.2 s page fade", 300L, state.shown.last().fadeMs)
+    }
+
+    @Test
+    fun `Discogs' credit is up as long as a picture from there is still fading out`() {
+        val state = FullArtState()
+        val fromDiscogs = FullArtPage("back:a", ImageRequest.Builder(context).data("back:a").build(), "Back cover", DISCOGS)
+        state.show(listOf(page("front:a"), fromDiscogs))
+        state.open(now = 1_000L, position = 0L, start = 0)
+        state.tick(1_016L, 0L, playing = true, failed = emptySet(), still = false)
+        assertEquals(null, discogsOnScreen(state.shown))
+
+        state.turn(1)
+        state.tick(1_032L, 16L, playing = true, failed = emptySet(), still = false)
+        assertEquals(DISCOGS, discogsOnScreen(state.shown))
+
+        // Round to the front: the back is still seen under it for 2.2 s.
+        state.tick(5_000L, 3_984L, playing = true, failed = emptySet(), still = false)
+        state.turn(1)
+        state.tick(5_016L, 4_000L, playing = true, failed = emptySet(), still = false)
+        assertEquals("front:a", state.shown.last().page.key)
+        assertEquals(DISCOGS, discogsOnScreen(state.shown))
+        state.tick(7_300L, 6_284L, playing = true, failed = emptySet(), still = false)
+        assertEquals(null, discogsOnScreen(state.shown))
     }
 
     @Test
@@ -491,5 +553,78 @@ class FullArtStateTest {
     fun `leaving the top of the sheet snaps the art back into the square, ready or not`() {
         assertEquals(0f, fullArtGrowTo(target = false, visible = false, ready = true))
         assertEquals(0f, fullArtGrowTo(target = false, visible = false, ready = false))
+    }
+
+    private companion object {
+        const val DISCOGS = "https://www.discogs.com/release/1"
+    }
+
+    private val cube = ArtSweep(com.stash.core.model.CoverTransition.CUBE, on = true)
+
+    /** Showing [first]'s front, the next song [next]'s coming in with [cube] since 2_016. */
+    private fun sweeping(first: String, next: String): FullArtState {
+        val state = FullArtState()
+        state.show(listOf(page("front:$first")))
+        state.open(now = 1_000L, position = 0L, start = 0)
+        state.tick(1_016L, 0L, playing = true, failed = emptySet(), still = false)
+        state.show(listOf(page("front:$next")))
+        state.newSong(2_000L, cube)
+        state.tick(2_016L, 0L, playing = true, failed = emptySet(), still = false)
+        return state
+    }
+
+    @Test
+    fun `with a cover animation the front comes in over its second, and the last page is then let go`() {
+        val state = sweeping("a", "b")
+        assertEquals(cube, state.shown.last().sweep)
+        assertEquals(1_000L, state.shown.last().fadeMs)
+        // Paused, it still plays to its end.
+        assertTrue(state.tick(2_500L, 0L, playing = false, failed = emptySet(), still = false))
+        assertEquals(listOf("front:a", "front:b"), state.shown.map { it.page.key })
+        state.tick(3_050L, 0L, playing = false, failed = emptySet(), still = false)
+        assertEquals(listOf("front:b"), state.shown.map { it.page.key })
+    }
+
+    @Test
+    fun `another skip during the animation changes the cover, not the movement`() {
+        val state = sweeping("a", "b")
+        state.show(listOf(page("front:c")))
+        state.newSong(2_400L, cube)
+        state.tick(2_416L, 0L, playing = true, failed = emptySet(), still = false)
+        assertEquals(listOf("front:a", "front:c"), state.shown.map { it.page.key })
+        assertEquals(2_016L, state.shown.last().bornMs)
+    }
+
+    @Test
+    fun `back to the song before during the animation turns it round from where it is`() {
+        val state = sweeping("a", "b")
+        state.show(listOf(page("front:a")))
+        state.newSong(2_300L, cube.copy(on = false))
+        state.tick(2_316L, 0L, playing = true, failed = emptySet(), still = false)
+        assertEquals(listOf("front:b", "front:a"), state.shown.map { it.page.key })
+        val top = state.shown.last()
+        assertFalse(top.sweep!!.on)
+        // 300 ms of the second had gone by: as many are left.
+        assertEquals(2_316L - 700L, top.bornMs)
+    }
+
+    @Test
+    fun `with motion off, and for pages within a song, there is no cover animation`() {
+        val still = FullArtState()
+        still.show(listOf(page("front:a")))
+        still.open(now = 1_000L, position = 0L, start = 0)
+        still.tick(1_016L, 0L, playing = true, failed = emptySet(), still = true)
+        still.show(listOf(page("front:b")))
+        still.newSong(2_000L, cube)
+        still.tick(2_016L, 0L, playing = true, failed = emptySet(), still = true)
+        assertEquals(null, still.shown.last().sweep)
+
+        val turned = FullArtState()
+        turned.show(listOf(page("front:a"), page("back:a")))
+        turned.open(now = 1_000L, position = 0L, start = 0)
+        turned.tick(1_016L, 0L, playing = true, failed = emptySet(), still = false)
+        turned.turn(1)
+        turned.tick(1_032L, 0L, playing = true, failed = emptySet(), still = false)
+        assertEquals(null, turned.shown.last().sweep)
     }
 }

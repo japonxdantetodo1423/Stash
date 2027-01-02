@@ -21,6 +21,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -51,16 +52,44 @@ data class DiscogsRelease(
 /** One version (release) of a Discogs master, from its versions list. */
 data class DiscogsVersion(val id: Long, val formats: List<String>, val accepted: Boolean, val inCollection: Int)
 
+/**
+ * One album a Discogs search found: a master, or a release on its own or of [masterId]. [title] is
+ * the artist's name and the album's in one, "Redshape - Square".
+ */
+data class DiscogsHit(val id: Long, val isMaster: Boolean, val masterId: Long?, val title: String)
+
 /** A decoded image as ARGB pixels, row by row. */
 class Pixels(val width: Int, val height: Int, val argb: IntArray)
 
 /**
- * Discogs' database (api.discogs.com). A master's versions and a release's images need no key, nor
- * do the image URLs on i.discogs.com (measured 2026-10-24). Search does, so the lookup reaches
- * Discogs only through MusicBrainz's links: a release group's to its Discogs master, else a
- * release's to its Discogs release.
+ * Where a lookup is signed before Discogs is asked: Stash's own server (infra/discogs-proxy), which
+ * holds the key's secret. Since 2026-12-01 Discogs refuses every call without a key, and a secret
+ * inside the app could be read by anyone. Blank in a build without a server: Discogs isn't asked at
+ * all.
+ */
+data class DiscogsServer(val url: String)
+
+/**
+ * Discogs turned Stash away: no server to sign with, or a key it doesn't take (a 401 or 403).
+ * Not a bad moment, so asking again soon is no use.
+ */
+class DiscogsRefused : Exception()
+
+/**
+ * Discogs' database (api.discogs.com), each call signed by [DiscogsServer]. The image URLs on
+ * i.discogs.com need no key. The lookup reaches Discogs through MusicBrainz's links where there are
+ * any: a release group's to its Discogs master, else a release's to its Discogs release. Without
+ * one, by [search].
+ *
+ * [search], [versions] and [release] throw [DiscogsRefused].
  */
 interface DiscogsClient {
+    /**
+     * The albums by [artist] titled like [title], best first; empty when there are none, or while
+     * the server doesn't sign searches. Null on failure.
+     */
+    suspend fun search(artist: String, title: String): List<DiscogsHit>? = emptyList()
+
     /** The first 100 versions of a master in [format] ("Vinyl", "CD"); empty when it has none, null on failure. */
     suspend fun versions(masterId: Long, format: String): List<DiscogsVersion>?
 
@@ -74,21 +103,32 @@ interface DiscogsClient {
 @Singleton
 class DiscogsClientImpl @Inject constructor(
     okHttpClient: OkHttpClient,
+    private val server: DiscogsServer,
 ) : DiscogsClient {
     private val http: OkHttpClient = okHttpClient.newBuilder()
         .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
+    /** A signature is good for its one address, so a redirect isn't followed with it. */
+    private val signedHttp: OkHttpClient = http.newBuilder().followRedirects(false).build()
+
     private val json = Json { ignoreUnknownKeys = true }
     private val rateGate = Mutex()
     @Volatile private var lastCallMs = 0L
 
-    /** Test seams: the server and the gap between calls. */
-    internal var base: String = BASE
+    /** Test seams: Discogs, and the gap between calls. */
+    internal var discogs: String = DISCOGS
     internal var minIntervalMs: Long = MIN_INTERVAL_MS
 
+    override suspend fun search(artist: String, title: String): List<DiscogsHit>? =
+        api("search?artist=${encode(artist)}&title=${encode(title)}", unsigned = emptyList()) { body ->
+            if (body == null) emptyList() else parseDiscogsSearch(body)
+        }
+
+    private fun encode(text: String): String = URLEncoder.encode(text, "UTF-8")
+
     override suspend fun versions(masterId: Long, format: String): List<DiscogsVersion>? =
-        api("masters/$masterId/versions?format=$format&per_page=100") { body ->
+        api("masters/$masterId/versions?format=$format") { body ->
             if (body == null) emptyList() else parseDiscogsVersions(body)
         }
 
@@ -96,25 +136,52 @@ class DiscogsClientImpl @Inject constructor(
         api("releases/$id") { body -> body?.let(::parseDiscogsRelease) }
 
     /**
-     * GET [path] on the API and [read] its body (null on a 404). Null on any other failure: a 429
-     * (over the per-IP limit) or a 503 fails this lookup softly, to be tried again after the
-     * repository's backoff, rather than waiting out Discogs' minute here. The call cancels with its
-     * caller ([await]); a cancellation is rethrown.
+     * Has [path] signed, GETs it from Discogs and [read]s its body (null on a 404). Null on any other
+     * failure: a 429 (over the per-IP limit) or a 503 fails this lookup softly, to be tried again
+     * after the repository's backoff, rather than waiting out Discogs' minute here. A 401 or 403,
+     * from either, is thrown as [DiscogsRefused]. The call cancels with its caller ([await]); a
+     * cancellation is rethrown. [unsigned] is the answer when the server knows no such lookup.
      */
-    private suspend fun <T> api(path: String, read: (JsonObject?) -> T?): T? = try {
+    private suspend fun <T> api(path: String, unsigned: T? = null, read: (JsonObject?) -> T?): T? = try {
+        if (server.url.isBlank()) throw DiscogsRefused()
         throttle()
-        val req = Request.Builder().url("$base$path").header("User-Agent", USER_AGENT).build()
-        http.newCall(req).await { code, body ->
-            when {
-                code == 404 -> read(null)
-                code !in 200..299 -> null
-                else -> read(json.parseToJsonElement(body).jsonObject)
+        signed(path)?.let { req ->
+            signedHttp.newCall(req).await { code, body ->
+                when {
+                    code == 401 || code == 403 -> throw DiscogsRefused()
+                    code == 404 -> read(null)
+                    code !in 200..299 -> null
+                    else -> read(json.parseToJsonElement(body).jsonObject)
+                }
             }
         }
     } catch (e: CancellationException) {
         throw e
+    } catch (e: DiscogsRefused) {
+        throw e
+    } catch (e: NoSuchLookup) {
+        unsigned
     } catch (e: Exception) {
         null
+    }
+
+    /** The server doesn't sign this lookup (a 404). */
+    private class NoSuchLookup : Exception()
+
+    /** The request for [path], as the server signed it; null when it couldn't, or for an address that isn't Discogs'. */
+    private suspend fun signed(path: String): Request? {
+        val ask = Request.Builder().url("${server.url.trimEnd('/')}/sign/$path").header("User-Agent", USER_AGENT).build()
+        val answer = http.newCall(ask).await { code, body ->
+            when {
+                code == 401 || code == 403 -> throw DiscogsRefused()
+                code == 404 -> throw NoSuchLookup()
+                code !in 200..299 -> null
+                else -> json.parseToJsonElement(body).jsonObject
+            }
+        } ?: return null
+        val url = answer.string("url")?.takeIf { it.startsWith(discogs) } ?: return null
+        val authorization = answer.string("authorization") ?: return null
+        return Request.Builder().url(url).header("User-Agent", USER_AGENT).header("Authorization", authorization).build()
     }
 
     /** The image CDN isn't the API: its calls aren't counted against the rate limit, nor gated. */
@@ -152,11 +219,12 @@ class DiscogsClientImpl @Inject constructor(
     }
 
     private companion object {
-        const val BASE = "https://api.discogs.com/"
         const val CALL_TIMEOUT_SECONDS = 10L
         const val USER_AGENT = "Stash/1.0 ( https://github.com/rawnaldclark/Stash )"
 
-        /** Unauthenticated, Discogs allows 25 calls a minute per IP (x-discogs-ratelimit, 2026-10-24). */
+        const val DISCOGS = "https://api.discogs.com/"
+
+        /** Discogs allows 60 calls a minute, counted by IP (2026-12-27): a home's phones share them. */
         const val MIN_INTERVAL_MS = 2_500L
     }
 }
@@ -186,6 +254,19 @@ internal fun parseDiscogsRelease(body: JsonObject): DiscogsRelease? {
         masterId = (body["master_id"] as? JsonPrimitive)?.longOrNull?.takeIf { it > 0 },
     )
 }
+
+/** A search's albums, in Discogs' order; what isn't a master or a release (an artist, a label) is left out. */
+internal fun parseDiscogsSearch(body: JsonObject): List<DiscogsHit> =
+    (body["results"] as? JsonArray).orEmpty().mapNotNull { el ->
+        val hit = el as? JsonObject ?: return@mapNotNull null
+        val type = hit.string("type")?.takeIf { it == "master" || it == "release" } ?: return@mapNotNull null
+        DiscogsHit(
+            id = (hit["id"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null,
+            isMaster = type == "master",
+            masterId = (hit["master_id"] as? JsonPrimitive)?.longOrNull?.takeIf { it > 0 },
+            title = hit.string("title") ?: return@mapNotNull null,
+        )
+    }
 
 /** A master's versions list. */
 internal fun parseDiscogsVersions(body: JsonObject): List<DiscogsVersion> =

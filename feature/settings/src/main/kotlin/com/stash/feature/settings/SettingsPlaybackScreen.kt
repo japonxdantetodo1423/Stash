@@ -1,5 +1,6 @@
 package com.stash.feature.settings
 
+import com.stash.core.ui.components.tvSliderNavigation
 import com.stash.feature.settings.components.settingsTarget
 import com.stash.feature.settings.components.SettingsKey
 import androidx.annotation.StringRes
@@ -29,6 +30,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stash.core.common.constants.StashConstants
 import com.stash.core.data.radio.RadioEngineId
+import com.stash.core.data.prefs.OtherAppSound
 import com.stash.core.data.radio.v2.RadioDepth
 import com.stash.core.media.R as MediaR
 import com.stash.core.ui.R as UiR
@@ -60,7 +62,10 @@ fun SettingsPlaybackScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
     lyricsViewModel: LyricsSettingsViewModel = hiltViewModel(),
+    translationViewModel: LyricsTranslationSettingsViewModel = hiltViewModel(),
 ) {
+    val lyricsTranslation by translationViewModel.state.collectAsStateWithLifecycle()
+    var translateIntoSheetOpen by remember { mutableStateOf(false) }
     val lyricsSourcePreference by lyricsViewModel.sourcePreference.collectAsStateWithLifecycle()
     val lyricsRecheckState by lyricsViewModel.recheckState.collectAsStateWithLifecycle()
     val streamingEnabled by viewModel.streamingEnabled.collectAsStateWithLifecycle()
@@ -75,6 +80,7 @@ fun SettingsPlaybackScreen(
     val isDebuggableBuild = remember(context) {
         context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
     }
+    val songTapRadio by viewModel.songTapRadio.collectAsStateWithLifecycle()
     val autoplayRadioEnabled by viewModel.autoplayRadioEnabled.collectAsStateWithLifecycle()
     val radioEngine by viewModel.radioEngine.collectAsStateWithLifecycle()
     val radioEngineOptions by viewModel.radioEngineOptions.collectAsStateWithLifecycle()
@@ -88,6 +94,8 @@ fun SettingsPlaybackScreen(
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
     val crossfadeDurationMs by viewModel.crossfadeDurationMs.collectAsStateWithLifecycle()
     val headphoneResumeOnReconnect by viewModel.headphoneResumeOnReconnect.collectAsStateWithLifecycle()
+    val otherAppSound by viewModel.otherAppSound.collectAsStateWithLifecycle()
+    var otherAppSoundSheetOpen by remember { mutableStateOf(false) }
 
     SettingsScaffold(title = stringResource(R.string.settings_playback_title), onBack = onBack, modifier = modifier) {
         if (StashConstants.STREAMING_ENGINE_ENABLED) {
@@ -187,6 +195,15 @@ fun SettingsPlaybackScreen(
                         onCheckedChange = viewModel::onAutoplayRadioToggle,
                     )
                 }
+                add {
+                    SettingsToggleRow(
+                        title = stringResource(R.string.settings_song_tap_radio_title),
+                        modifier = Modifier.settingsTarget(SettingsKey.SONG_TAP_RADIO),
+                        subtitle = stringResource(R.string.settings_song_tap_radio_desc),
+                        checked = songTapRadio,
+                        onCheckedChange = viewModel::onSongTapRadioToggle,
+                    )
+                }
                 // Which engine "Start radio" and autoplay use. Sits with autoplay because it
                 // shapes exactly the stations autoplay builds; absent when this build has only
                 // one engine, since there would be nothing to choose.
@@ -244,6 +261,19 @@ fun SettingsPlaybackScreen(
             },
         )
 
+        SettingsSectionLabel(stringResource(R.string.settings_other_apps_section))
+        SettingsGroupCard(
+            rows = listOf {
+                SettingsValueRow(
+                    title = stringResource(R.string.settings_other_app_sound_title),
+                    modifier = Modifier.settingsTarget(SettingsKey.OTHER_APP_SOUND),
+                    subtitle = stringResource(R.string.settings_other_app_sound_desc),
+                    value = stringResource(otherAppSound.labelRes()),
+                    onClick = { otherAppSoundSheetOpen = true },
+                )
+            },
+        )
+
         SettingsSectionLabel(stringResource(R.string.settings_headphones_section))
         SettingsGroupCard(
             rows = listOf {
@@ -296,6 +326,14 @@ fun SettingsPlaybackScreen(
                         )
                     }
                 }
+                addAll(
+                    lyricsTranslationRows(
+                        state = lyricsTranslation,
+                        onTurn = translationViewModel::turn,
+                        onPickLanguage = { translateIntoSheetOpen = true },
+                        onRemove = translationViewModel::remove,
+                    ),
+                )
             },
         )
 
@@ -305,6 +343,14 @@ fun SettingsPlaybackScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.settingsTarget(SettingsKey.BATTERY_SAVER).padding(start = 4.dp, end = 4.dp, top = 12.dp),
+        )
+    }
+
+    if (translateIntoSheetOpen) {
+        LyricsTranslationLanguageSheet(
+            state = lyricsTranslation,
+            onPick = translationViewModel::setInto,
+            onDismiss = { translateIntoSheetOpen = false },
         )
     }
 
@@ -330,6 +376,18 @@ fun SettingsPlaybackScreen(
             selected = radioEngine,
             onSelect = viewModel::onRadioEngineChange,
             onDismiss = { radioEngineSheetOpen = false },
+        )
+    }
+
+    if (otherAppSoundSheetOpen) {
+        SettingsChoiceSheet(
+            title = stringResource(R.string.settings_other_app_sound_title),
+            choices = OtherAppSound.entries.map { choice ->
+                SettingsChoice(value = choice, title = stringResource(choice.labelRes()), subtitle = stringResource(choice.noteRes()))
+            },
+            selected = otherAppSound,
+            onSelect = viewModel::onOtherAppSoundChange,
+            onDismiss = { otherAppSoundSheetOpen = false },
         )
     }
 
@@ -411,6 +469,7 @@ private fun CrossfadeDurationRow(
             onValueChange = { onSecondsChange(it.roundToInt()) },
             valueRange = 1f..12f,
             steps = 10,
+            modifier = Modifier.tvSliderNavigation(),
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,
                 activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -418,4 +477,18 @@ private fun CrossfadeDurationRow(
             ),
         )
     }
+}
+
+@StringRes
+private fun OtherAppSound.labelRes(): Int = when (this) {
+    OtherAppSound.LOWER -> R.string.settings_other_app_sound_lower
+    OtherAppSound.PAUSE -> R.string.settings_other_app_sound_pause
+    OtherAppSound.KEEP -> R.string.settings_other_app_sound_keep
+}
+
+@StringRes
+private fun OtherAppSound.noteRes(): Int = when (this) {
+    OtherAppSound.LOWER -> R.string.settings_other_app_sound_lower_desc
+    OtherAppSound.PAUSE -> R.string.settings_other_app_sound_pause_desc
+    OtherAppSound.KEEP -> R.string.settings_other_app_sound_keep_desc
 }

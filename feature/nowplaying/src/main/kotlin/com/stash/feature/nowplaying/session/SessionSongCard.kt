@@ -19,7 +19,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.stash.core.ui.components.StashModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.stash.core.ui.components.MinTouch
+import com.stash.core.ui.components.tvFocusRingAround
 import com.stash.core.ui.theme.StashTheme
 import com.stash.feature.nowplaying.R
 
@@ -65,7 +66,8 @@ internal fun SongCardSheet(
 ) {
     val ground = StashTheme.extendedColors.elevatedSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    ModalBottomSheet(
+    StashModalBottomSheet(
+        tvScrolls = true,
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = ground,
@@ -117,6 +119,7 @@ private fun CardAction(icon: ImageVector, label: String, enabled: Boolean, onCli
         Modifier
             .fillMaxWidth()
             .heightIn(min = MinTouch)
+            .tvFocusRingAround(above = 0.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 4.dp),

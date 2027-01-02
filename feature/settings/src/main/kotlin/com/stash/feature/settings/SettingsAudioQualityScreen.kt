@@ -2,6 +2,8 @@ package com.stash.feature.settings
 
 import com.stash.feature.settings.components.settingsTarget
 import com.stash.feature.settings.components.SettingsKey
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,8 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.stash.core.media.output.SignalPathExplainer
 import com.stash.core.model.DownloadMode
 import com.stash.core.model.QualityTier
+import com.stash.data.download.shrink.ShrinkLevel
 import com.stash.data.download.lossless.LosslessQualityTier
 import com.stash.feature.settings.components.SettingsChoice
 import com.stash.feature.settings.components.SettingsChoiceSheet
@@ -35,21 +39,27 @@ private enum class QualitySheet { WIFI, CELLULAR, DOWNLOAD_MODE, FLAC_TIER, YOUT
  *    Data saver, Prefer Tidal AAC.
  *  - Downloads: the format, and only the switches that format uses, and whether missing tags
  *    are filled in from Apple's catalogue.
- *  - Output: Hi-Res output, Tuning and the Equalizer.
+ *  - Output: Hi-Res output, Bluetooth codec, Tuning, the Equalizer, Volume boost and Loudness normalization,
+ *    with a switch of its own for streamed songs.
  *
  * Every control calls the same [SettingsViewModel] method as before.
  */
 @Composable
 fun SettingsAudioQualityScreen(
     onBack: () -> Unit,
+    onNavigateToBluetoothCodec: () -> Unit = {},
     onNavigateToEqualizer: () -> Unit,
+    onNavigateToVolumeBoost: () -> Unit,
     onNavigateToLosslessSources: () -> Unit,
+    onNavigateToTidalApp: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val qbdlxExpired by viewModel.qbdlxExpired.collectAsStateWithLifecycle()
     val tidalAacFallback by viewModel.tidalAacFallback.collectAsStateWithLifecycle()
+    val flacQualityPicked by viewModel.losslessQualityTierPicked.collectAsStateWithLifecycle()
+    val smallerDownloads by viewModel.smallerDownloads.collectAsStateWithLifecycle()
     val preferTidalAacStreaming by viewModel.preferTidalAacStreaming.collectAsStateWithLifecycle()
     val preferCloudCopies by viewModel.preferCloudCopies.collectAsStateWithLifecycle()
     // Only offered once there's a cloud account to have copies in.
@@ -99,6 +109,16 @@ fun SettingsAudioQualityScreen(
                     onClick = onNavigateToLosslessSources,
                 )
             }
+        }
+        streaming += {
+            val tidalApp: com.stash.feature.settings.tidal.TidalAppViewModel = hiltViewModel()
+            val tidalSetup by tidalApp.setup.collectAsStateWithLifecycle()
+            SettingsNavRow(
+                title = stringResource(R.string.tidal_app_row),
+                modifier = Modifier.settingsTarget(SettingsKey.TIDAL_APP),
+                subtitle = stringResource(if (tidalSetup.ready) R.string.tidal_app_row_on else R.string.tidal_app_row_off),
+                onClick = onNavigateToTidalApp,
+            )
         }
         if (lossless) {
             // Data saver only acts on mobile data (a metered network): Wi-Fi keeps its tier, and
@@ -166,6 +186,17 @@ fun SettingsAudioQualityScreen(
                 streaming += { TidalAacFallbackRow(tidalAacFallback, viewModel::onTidalAacFallbackChanged) }
             }
         }
+        streaming += {
+            val ownFiles: OwnFilesSettingsViewModel = hiltViewModel()
+            val playOwnFilesFirst by ownFiles.playFirst.collectAsStateWithLifecycle()
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_play_own_files_first_title),
+                modifier = Modifier.settingsTarget(SettingsKey.PLAY_OWN_FILES),
+                subtitle = stringResource(R.string.settings_play_own_files_first_subtitle),
+                checked = playOwnFilesFirst,
+                onCheckedChange = ownFiles::setPlayFirst,
+            )
+        }
         SettingsGroupCard(rows = streaming)
 
         // -- Downloads ---------------------------------------------------------
@@ -184,7 +215,7 @@ fun SettingsAudioQualityScreen(
                 SettingsValueRow(
                     title = stringResource(R.string.settings_flac_quality_title),
                     modifier = Modifier.settingsTarget(SettingsKey.FLAC_QUALITY),
-                    value = uiState.losslessQualityTier.shortLabel(),
+                    value = smallerDownloads?.downloadsLabel() ?: uiState.losslessQualityTier.shortLabel(),
                     onClick = { sheet = QualitySheet.FLAC_TIER },
                 )
             }
@@ -243,6 +274,7 @@ fun SettingsAudioQualityScreen(
         SettingsGroupCard(
             rows = listOf(
                 { HiResOutputRow() },
+                { BluetoothCodecRow(onClick = onNavigateToBluetoothCodec) },
                 { TuningRow() },
                 {
                     // Opens the Sound sheet over this screen.
@@ -252,12 +284,15 @@ fun SettingsAudioQualityScreen(
                         modifier = Modifier.settingsTarget(SettingsKey.EQUALIZER),
                     )
                 },
+                { com.stash.feature.settings.equalizer.VolumeBoostRow(onClick = onNavigateToVolumeBoost) },
                 { com.stash.feature.settings.equalizer.LoudnessRow() },
+                { com.stash.feature.settings.equalizer.StreamLoudnessRow() },
             ),
         )
     }
 
-    val tiers = listOf(LosslessQualityTier.MAX, LosslessQualityTier.HI_RES, LosslessQualityTier.CD)
+    // Streaming asks a source once, so it can't hold 48 kHz (see LosslessQualityTier): only downloads offer it.
+    val tiers = LosslessQualityTier.entries.sortedDescending().filter { it != LosslessQualityTier.HI_RES_48 }
         .map { SettingsChoice(it, it.displayLabel(), it.sizeHint()) }
     val dismiss = { sheet = null }
     when (sheet) {
@@ -284,11 +319,12 @@ fun SettingsAudioQualityScreen(
             onSelect = viewModel::onDownloadModeChanged,
             onDismiss = dismiss,
         )
-        QualitySheet.FLAC_TIER -> SettingsChoiceSheet(
-            title = stringResource(R.string.settings_flac_quality_title),
-            choices = tiers,
-            selected = uiState.losslessQualityTier,
-            onSelect = viewModel::onLosslessQualityTierChanged,
+        QualitySheet.FLAC_TIER -> FlacQualitySheet(
+            tier = uiState.losslessQualityTier,
+            smaller = smallerDownloads,
+            picked = flacQualityPicked,
+            onTier = viewModel::onLosslessQualityTierChanged,
+            onSmaller = viewModel::onSmallerDownloadsChanged,
             onDismiss = dismiss,
         )
         QualitySheet.YOUTUBE -> SettingsChoiceSheet(
@@ -303,10 +339,63 @@ fun SettingsAudioQualityScreen(
             selected = uiState.audioQuality,
             onSelect = viewModel::onQualityChanged,
             onDismiss = dismiss,
-            footer = stringResource(R.string.settings_download_quality_rates_desc),
+            // Opus is YouTube only, so JioSaavn's rates are nothing to it.
+            footer = if (mode == DownloadMode.OPUS) null else stringResource(R.string.settings_download_quality_rates_desc),
         )
         null -> Unit
     }
+}
+
+/**
+ * The downloads' FLAC quality: each choice is the highest sample rate a download may have, and a
+ * plugged-in USB DAC says which one matches it. The last two are smaller than any limit: the song is converted once it is
+ * here, as Shrink my library would.
+ *
+ * @param picked Whether the listener picked [tier]. The default one limits nothing until they
+ *   do, which the note says, as it is marked all the same.
+ */
+@Composable
+private fun FlacQualitySheet(
+    tier: LosslessQualityTier,
+    smaller: ShrinkLevel?,
+    picked: Boolean,
+    onTier: (LosslessQualityTier) -> Unit,
+    onSmaller: (ShrinkLevel) -> Unit,
+    onDismiss: () -> Unit,
+    output: HiResOutputViewModel = hiltViewModel(),
+) {
+    val dac by output.dacRates.collectAsStateWithLifecycle()
+    val match = dac?.let {
+        stringResource(
+            R.string.settings_flac_quality_dac,
+            it.name,
+            SignalPathExplainer.khz(it.maxRateHz),
+            LosslessQualityTier.forDac(it.maxRateHz).displayLabel(),
+        )
+    }
+    SettingsChoiceSheet(
+        title = stringResource(R.string.settings_flac_quality_title),
+        header = if (match == null) null else {
+            @Composable {
+                Text(
+                    text = match,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        choices = LosslessQualityTier.entries.sortedDescending().map { SettingsChoice<Enum<*>>(it, it.displayLabel(), it.sizeHint()) } +
+            SettingsChoice<Enum<*>>(ShrinkLevel.LIGHT, ShrinkLevel.LIGHT.downloadsLabel(), stringResource(R.string.settings_lossless_light_hint)) +
+            SettingsChoice<Enum<*>>(ShrinkLevel.OPUS, ShrinkLevel.OPUS.downloadsLabel(), stringResource(R.string.settings_lossless_opus_hint)),
+        selected = smaller ?: tier,
+        onSelect = { if (it is ShrinkLevel) onSmaller(it) else onTier(it as LosslessQualityTier) },
+        onDismiss = onDismiss,
+        footer = listOfNotNull(
+            // MAX holds every rate, picked or not.
+            if (picked || smaller != null || tier == LosslessQualityTier.MAX) null else stringResource(R.string.settings_flac_quality_not_picked),
+            stringResource(R.string.settings_flac_quality_note),
+        ).joinToString("\n\n"),
+    )
 }
 
 @Composable
@@ -320,10 +409,19 @@ private fun TidalAacFallbackRow(checked: Boolean, onCheckedChange: (Boolean) -> 
     )
 }
 
+/** The two levels that are no tier, as a choice for new downloads. */
+@Composable
+private fun ShrinkLevel.downloadsLabel(): String = stringResource(downloadsLabelRes)
+
+/** The name of this level as a choice for new downloads. */
+internal val ShrinkLevel.downloadsLabelRes: Int
+    get() = if (this == ShrinkLevel.OPUS) R.string.settings_lossless_opus else R.string.shrink_level_light
+
 @Composable
 internal fun LosslessQualityTier.displayLabel(): String = when (this) {
     LosslessQualityTier.MAX -> stringResource(R.string.settings_lossless_tier_max)
     LosslessQualityTier.HI_RES -> stringResource(R.string.settings_lossless_tier_hires)
+    LosslessQualityTier.HI_RES_48 -> stringResource(R.string.settings_lossless_tier_hires_48)
     LosslessQualityTier.CD -> stringResource(R.string.settings_lossless_tier_cd)
 }
 
@@ -332,6 +430,7 @@ internal fun LosslessQualityTier.displayLabel(): String = when (this) {
 internal fun LosslessQualityTier.shortLabel(): String = when (this) {
     LosslessQualityTier.MAX -> stringResource(R.string.settings_lossless_tier_max_short)
     LosslessQualityTier.HI_RES -> stringResource(R.string.settings_lossless_tier_hires_short)
+    LosslessQualityTier.HI_RES_48 -> stringResource(R.string.settings_lossless_tier_hires_48_short)
     LosslessQualityTier.CD -> stringResource(R.string.settings_lossless_tier_cd_short)
 }
 
@@ -339,14 +438,13 @@ internal fun LosslessQualityTier.shortLabel(): String = when (this) {
 internal fun LosslessQualityTier.sizeHint(): String = when (this) {
     LosslessQualityTier.MAX -> stringResource(R.string.settings_lossless_tier_max_hint)
     LosslessQualityTier.HI_RES -> stringResource(R.string.settings_lossless_tier_hires_hint)
+    LosslessQualityTier.HI_RES_48 -> stringResource(R.string.settings_lossless_tier_hires_48_hint)
     LosslessQualityTier.CD -> stringResource(R.string.settings_lossless_tier_cd_hint)
 }
 
 @Composable
 private fun QualityTier.displayLabel(): String = when (this) {
     QualityTier.MAX -> stringResource(R.string.settings_quality_tier_max)
-    QualityTier.BEST -> stringResource(R.string.settings_quality_tier_best)
-    QualityTier.HIGH -> stringResource(R.string.settings_quality_tier_high)
     QualityTier.NORMAL -> stringResource(R.string.settings_quality_tier_normal)
     QualityTier.LOW -> stringResource(R.string.settings_quality_tier_low)
 }

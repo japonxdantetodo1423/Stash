@@ -1,6 +1,8 @@
 package com.stash.feature.library
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,22 +34,17 @@ import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import com.stash.core.ui.components.StashAlertDialog
+import com.stash.core.ui.components.StashMenuSheet
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,10 +67,16 @@ import com.stash.core.ui.components.SearchFilterBar
 import com.stash.core.ui.components.SourceIndicator
 import com.stash.core.ui.components.TrackOptionsSheet
 import com.stash.core.ui.components.LocalMusicPages
+import com.stash.core.ui.components.buttons.Button
+import com.stash.core.ui.components.buttons.IconButton
+import com.stash.core.ui.components.buttons.OutlinedButton
+import com.stash.core.ui.components.buttons.TextButton
+import com.stash.core.ui.components.tvFocusRing
 import com.stash.core.ui.components.viewAlbumOf
 import com.stash.core.ui.components.viewArtistOf
 import com.stash.core.ui.selection.RemoveDownloadsConfirmDialog
 import com.stash.core.ui.selection.SelectionAction
+import com.stash.core.ui.selection.downloadsToRemove
 import com.stash.core.ui.selection.removeDownloadsNeedsConfirm
 import com.stash.core.ui.selection.SelectionScaffoldOverlay
 import com.stash.core.ui.selection.rememberSelectionState
@@ -109,7 +112,6 @@ fun LikedSongsDetailScreen(
     var selectedTrack by remember { mutableStateOf<Track?>(null) }
     var trackToShare by remember { mutableStateOf<Track?>(null) }
     var trackToSave by remember { mutableStateOf<Track?>(null) }
-    val sheetState = rememberModalBottomSheetState()
     val userPlaylists by viewModel.userPlaylists.collectAsStateWithLifecycle(initialValue = emptyList())
 
     // Multi-select state. `isActive` (non-empty selection) drives the contextual
@@ -195,7 +197,7 @@ fun LikedSongsDetailScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "No matching songs",
+                                    text = stringResource(R.string.library_no_matching_songs),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -273,29 +275,30 @@ fun LikedSongsDetailScreen(
             )
         }
         val selectionActions = listOfNotNull(
-            SelectionAction("add_queue", "Add to queue", Icons.Default.PlaylistAdd) {
+            SelectionAction("add_queue", stringResource(R.string.library_action_add_to_queue), Icons.Default.PlaylistAdd) {
                 viewModel.addSelectedToQueue(selectedTracks); selection.clear()
             }.takeIf { listenRole.canQueue }, // a guest who suggests has no queue to add to
-            SelectionAction("add_playlist", "Add to playlist", Icons.Default.PlaylistAddCheck) {
+            SelectionAction("add_playlist", stringResource(R.string.library_action_add_to_playlist), Icons.Default.PlaylistAddCheck) {
                 showBatchSave = true
             },
             if (allDownloaded) {
-                SelectionAction("remove_download", "Remove download", Icons.Default.DownloadDone) {
-                    if (removeDownloadsNeedsConfirm(selectedTracks.size)) {
-                        confirmRemoveDownloads = selectedTracks
+                val downloads = selectedTracks.downloadsToRemove()
+                SelectionAction("remove_download", stringResource(R.string.library_action_remove_download), Icons.Default.DownloadDone) {
+                    if (removeDownloadsNeedsConfirm(downloads.size)) {
+                        confirmRemoveDownloads = downloads
                     } else {
-                        viewModel.removeDownloadsForSelected(selectedIds); selection.clear()
+                        viewModel.removeDownloadsForSelected(downloads.map { it.id }); selection.clear()
                     }
-                }
+                }.takeIf { downloads.isNotEmpty() }
             } else {
-                SelectionAction("download", "Download", Icons.Default.Download) {
+                SelectionAction("download", stringResource(R.string.library_download), Icons.Default.Download) {
                     viewModel.downloadSelected(selectedIds); selection.clear()
                 }
             },
-            SelectionAction("delete", "Delete", Icons.Default.Delete) {
+            SelectionAction("delete", stringResource(R.string.library_action_delete), Icons.Default.Delete) {
                 showBatchDelete = true
             },
-            SelectionAction("play_next", com.stash.core.ui.components.playNextLabel(listenRole, "Play next"), Icons.Default.PlaylistPlay) {
+            SelectionAction("play_next", com.stash.core.ui.components.playNextLabel(listenRole, stringResource(R.string.library_action_play_next)), Icons.Default.PlaylistPlay) {
                 viewModel.playSelectedNext(selectedTracks); selection.clear()
             },
         )
@@ -310,9 +313,8 @@ fun LikedSongsDetailScreen(
     // ── Track options bottom sheet ───────────────────────────────────────
     val musicPages = LocalMusicPages.current
     if (selectedTrack != null) {
-        ModalBottomSheet(
+        StashMenuSheet(
             onDismissRequest = { selectedTrack = null },
-            sheetState = sheetState,
             containerColor = extendedColors.elevatedSurface,
             properties = sheetBarsFollow(extendedColors.elevatedSurface),
         ) {
@@ -409,14 +411,14 @@ fun LikedSongsDetailScreen(
     if (showBatchDelete) {
         val batchTracks = state.tracks.filter { it.id in selection.selectedIds }
         val n = batchTracks.size
-        AlertDialog(
+        StashAlertDialog(
             onDismissRequest = { showBatchDelete = false },
             title = {
-                Text("Remove $n song${if (n != 1) "s" else ""} from Liked Songs?")
+                Text(pluralStringResource(R.plurals.library_liked_remove_dialog_title, n, n))
             },
             text = {
                 Text(
-                    text = "Removes the song${if (n != 1) "s" else ""} from Liked Songs.",
+                    text = pluralStringResource(R.plurals.library_liked_remove_dialog_body, n),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -428,11 +430,11 @@ fun LikedSongsDetailScreen(
                         selection.clear()
                     },
                 ) {
-                    Text(text = "Remove", color = MaterialTheme.colorScheme.error)
+                    Text(text = stringResource(R.string.library_remove), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showBatchDelete = false }) { Text("Cancel") }
+                TextButton(onClick = { showBatchDelete = false }) { Text(stringResource(R.string.library_cancel)) }
             },
         )
     }
@@ -474,7 +476,7 @@ private fun LikedSongsEmptyState(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = stringResource(R.string.library_back),
                 tint = MaterialTheme.colorScheme.onSurface,
             )
         }
@@ -494,7 +496,7 @@ private fun LikedSongsEmptyState(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "No liked songs yet",
+                text = stringResource(R.string.library_liked_empty_title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -503,7 +505,7 @@ private fun LikedSongsEmptyState(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = "Sync your library to get started",
+                text = stringResource(R.string.library_liked_empty_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -568,7 +570,7 @@ private fun LikedSongsHeader(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = stringResource(R.string.library_back),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -609,7 +611,7 @@ private fun LikedSongsHeader(
 
                 val trackCount = state.tracks.size
                 Text(
-                    text = "$trackCount track${if (trackCount != 1) "s" else ""}",
+                    text = pluralStringResource(R.plurals.library_tracks_count, trackCount, trackCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -652,7 +654,7 @@ private fun LikedSongsHeader(
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Play All", style = MaterialTheme.typography.labelLarge)
+                        Text(text = stringResource(R.string.library_action_play_all), style = MaterialTheme.typography.labelLarge)
                     }
                 }
 
@@ -672,7 +674,7 @@ private fun LikedSongsHeader(
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Shuffle", style = MaterialTheme.typography.labelLarge)
+                        Text(text = stringResource(R.string.library_action_shuffle), style = MaterialTheme.typography.labelLarge)
                     }
                 }
 
@@ -680,6 +682,7 @@ private fun LikedSongsHeader(
                 IconButton(
                     onClick = onToggleSearch,
                     modifier = Modifier
+                        .tvFocusRing(RoundedCornerShape(12.dp))
                         .size(48.dp)
                         .background(
                             color = extendedColors.glassBackground,
@@ -688,7 +691,7 @@ private fun LikedSongsHeader(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Search,
-                        contentDescription = "Filter tracks",
+                        contentDescription = stringResource(R.string.library_cd_filter_tracks),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }

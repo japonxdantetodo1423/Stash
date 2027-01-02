@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.await
 import com.stash.core.common.matchesArtistCredits
 import com.stash.core.data.album.toSavedAlbum
+import com.stash.core.data.db.LibrarySwaps
 import com.stash.core.data.db.chunkedForBind
 import com.stash.core.data.db.dao.AlbumSummary
 import com.stash.core.data.db.dao.ArtistSummary
@@ -48,7 +49,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -89,11 +89,15 @@ class MusicRepositoryImpl @Inject constructor(
     private val downloadQueueState: com.stash.core.data.sync.DownloadQueueState? = null,
     /** The one-time pass over old cancels, which a playlist's Download waits for. Null only in tests that don't need it. */
     private val loneCancelBackfill: com.stash.core.data.db.LoneCancelBackfill? = null,
+    /** The lyrics files beside a song, which go with its file. Null only in tests that don't need it. */
+    private val lyricsFiles: com.stash.core.data.files.SongLyricsFiles? = null,
     /**
      * The one-time pass that puts hand downloads made before #761 in Your Downloads, which the
      * orphan sweep waits for. Null only in tests that don't need it.
      */
     private val ownDownloadsBackfill: com.stash.core.data.db.OwnDownloadsBackfill? = null,
+    /** "Play my own files first": a song with an own file is on the phone, and no download fetches it. Null in tests that don't need it. */
+    private val ownFiles: com.stash.core.data.library.OwnFiles? = null,
 ) : MusicRepository {
 
     // ── Deletion event plumbing ─────────────────────────────────────────
@@ -157,11 +161,15 @@ class MusicRepositoryImpl @Inject constructor(
      * Deletes [trackId]'s audio file at [path], unless another track still
      * records it (see [fileUsedByAnotherTrack]): rows that came to share one
      * file keep it until the last of them lets it go. The caller clears or
-     * removes the row either way.
+     * removes the row either way. The lyrics files Stash wrote beside it go too
+     * ([com.stash.core.data.files.SongLyricsFiles], which also says what [ttmlMark] is).
+     * Never the listener's own file ([MusicSource.DEVICE]), whoever asks.
      */
-    private suspend fun deleteTrackAudio(trackId: Long, path: String) {
+    private suspend fun deleteTrackAudio(trackId: Long, path: String, ttmlMark: String? = null) {
+        if (trackDao.getById(trackId)?.source == MusicSource.DEVICE) return
         if (trackDao.fileUsedByAnotherTrack(path, trackId)) return
         deleteTrackFile(path)
+        lyricsFiles?.deleteBeside(trackId, path, ttmlMark)
     }
 
     /**
@@ -314,32 +322,12 @@ class MusicRepositoryImpl @Inject constructor(
 
     // ── Track queries ───────────────────────────────────────────────────
 
-    override fun getAllTracks(): Flow<List<Track>> =
-        trackDao.getLibraryByDateAdded()
-            // #380 root-cause fix lives in the DAO: a narrow projection
-            // (rows small enough that realistic libraries fit one
-            // ~2 MB CursorWindow), `is_downloaded = 1` in SQL instead
-            // of the in-memory filter below, and @Transaction so each
-            // emission reads one consistent snapshot even when a
-            // playlist delete mutates `tracks` mid-query (the old
-            // SELECT * re-executed per window refill and raced the
-            // delete — issues #14/#380). This retry predates that fix;
-            // it stays as the last-resort belt for any CursorWindow
-            // surprise a vendor SQLite build cooks up. Cap at 3
-            // attempts so a non-race failure doesn't loop forever.
-            .retryWhen { cause, attempt ->
-                val raced = cause is IllegalStateException &&
-                    cause.message?.contains("CursorWindow") == true
-                raced && attempt < 3
-            }
-            .map { rows -> rows.map { it.toDomain() } }
-            // Room queries off Main, but this conversion ran in the COLLECTOR's context: Main for
-            // every ViewModel without its own flowOn (Album detail maps all 10K rows here), again
-            // on each tracks write (a play count, a lyrics stamp, every finished download).
-            .flowOn(Dispatchers.Default)
+    private val downloadedSongs = LibrarySongs(trackDao::getLibraryIdsByDateAdded, trackDao::getLibraryRows)
+    private val songsWithOnline = LibrarySongs(trackDao::getLibraryWithOnlineIdsByDateAdded, trackDao::getLibraryRows)
 
-    override fun getLibraryTracksIncludingOnline(): Flow<List<Track>> =
-        trackDao.getLibraryWithOnlineByDateAdded().map { rows -> rows.map { it.toDomain() } }
+    override fun getAllTracks(): Flow<List<Track>> = downloadedSongs.songs()
+
+    override fun getLibraryTracksIncludingOnline(): Flow<List<Track>> = songsWithOnline.songs()
 
     override fun getTracksByArtist(artist: String): Flow<List<Track>> =
         libraryScope { includeNotDownloaded, libraryOnly ->
@@ -558,9 +546,12 @@ class MusicRepositoryImpl @Inject constructor(
     }
 
     override fun getShownTracksByPlaylist(playlistId: Long): Flow<List<Track>> =
-        combine(getSongsByPlaylist(playlistId), streamingPreference.enabled) { tracks, streamOnly ->
-            if (streamOnly) tracks else tracks.filter { it.isDownloaded }
-        }
+        combine(getSongsByPlaylist(playlistId), streamingPreference.enabled, ownFileIndex()) { tracks, streamOnly, own ->
+            if (streamOnly) tracks else tracks.filter { it.isDownloaded || own.standInFor(it) != null }
+        }.let { shown -> if (ownFiles == null) shown else shown.flowOn(Dispatchers.Default) }
+
+    private fun ownFileIndex(): Flow<com.stash.core.data.library.OwnFileIndex> =
+        ownFiles?.index ?: kotlinx.coroutines.flow.flowOf(com.stash.core.data.library.OwnFileIndex.NONE)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun getAllPlaylists(): Flow<List<Playlist>> =
@@ -755,11 +746,19 @@ class MusicRepositoryImpl @Inject constructor(
         if (trustIsrc) incoming.isrc?.takeIf { it.isNotBlank() }?.let { trackDao.backfillIsrcIfMissing(existing.id, it) }
     }
 
+    override suspend fun saveLengthIfMissing(trackId: Long, durationMs: Long) {
+        if (trackId > 0L && durationMs > 0L) trackDao.backfillDurationIfMissing(trackId, durationMs)
+    }
+
     override suspend fun deleteTrack(track: Track): Boolean {
         // An All Songs file is the user's own file outside Stash: never deleted from here.
         if (track.isScannedSong) return false
-        // Best-effort file deletion -- the file may already be gone.
-        track.filePath?.let { deleteTrackAudio(track.id, it) }
+        // The user's own file only leaves the library. Any other: best-effort deletion, it may already be gone.
+        if (track.source == MusicSource.DEVICE) {
+            track.filePath?.let { com.stash.core.data.library.RemovedDeviceFiles.add(context, it) }
+        } else {
+            track.filePath?.let { deleteTrackAudio(track.id, it) }
+        }
         // Album art lives in the app's own storage (internal only) but route it
         // through the same helper so a future SAF-backed art cache would
         // work without another code change. Not a cover another song still shows.
@@ -912,6 +911,8 @@ class MusicRepositoryImpl @Inject constructor(
 
     override suspend fun removeDownload(trackId: Long) {
         val entity = trackDao.getById(trackId) ?: return
+        // Not a download: there is nothing of Stash's to remove.
+        if (entity.source == MusicSource.DEVICE) return
         entity.filePath?.let { deleteTrackAudio(trackId, it) }
         // Drop pending/in-flight queue entries so a fresh download can't
         // immediately repopulate the file we just removed.
@@ -1129,13 +1130,17 @@ class MusicRepositoryImpl @Inject constructor(
      * copy is linked where the song sits, as the sync links its own (DiffWorker), unless it is a
      * member already or one the user took out (never brought back). The song's own row stays.
      *
+     * With "Play my own files first" on, a song the listener has a file of is left out as well: that file plays. A
+     * Download on the song itself still fetches it.
+     *
      * Waits for the one-time pass over old cancels first ([com.stash.core.data.db.LoneCancelBackfill.ensureRan]):
      * queueing drops a song's unmarked cancel, so a lone one it hadn't marked yet would be lost.
      */
     private suspend fun planDownloads(playlistId: Long, runningSync: Long?): DownloadPlan {
         loneCancelBackfill?.ensureRan()
+        val own = ownFiles?.current()
         val candidates = trackDao.getByPlaylist(playlistId, includeStreamable = true).first()
-            .filter { !it.isDownloaded && !it.matchDismissed && !it.soundCloudPreview }
+            .filter { !it.isDownloaded && !it.matchDismissed && !it.soundCloudPreview && own?.standInFor(it) == null }
         val leave = downloadQueueDao.songsToLeaveAlone(candidates.map { it.id }, runningSync)
         val open = candidates.filter { it.id !in leave }
         if (open.isEmpty()) return DownloadPlan(emptyList(), emptyList())
@@ -1240,7 +1245,7 @@ class MusicRepositoryImpl @Inject constructor(
     override suspend fun removeDownloadsForPlaylist(playlistId: Long): Int {
         val tracks = trackDao.getByPlaylist(playlistId, includeStreamable = true)
             .first()
-        val downloaded = tracks.filter { it.isDownloaded }
+        val downloaded = tracks.filter { it.isDownloaded && it.source != MusicSource.DEVICE }
         for (entity in downloaded) {
             // Two of the playlist's songs on one file: it goes with the second,
             // once the first's row no longer records it.
@@ -1354,6 +1359,26 @@ class MusicRepositoryImpl @Inject constructor(
             syncEnabled = true,
         )
         return playlistDao.insert(entity)
+    }
+
+    override suspend fun renamePlaylist(playlistId: Long, name: String): Boolean {
+        val wanted = name.trim()
+        val playlist = playlistDao.getById(playlistId) ?: return false
+        if (wanted.isEmpty() || !OwnPlaylists.canRename(playlist.type, playlist.source, playlist.sourceId)) return false
+        val shared = sharedMixDao.forPlaylist(playlistId)
+        // An active follow is named by its owner: their next version would write the old name back.
+        if (shared?.role == com.stash.core.data.db.entity.SharedMixEntity.ROLE_FOLLOWER &&
+            shared.status == com.stash.core.data.db.entity.SharedMixEntity.STATUS_ACTIVE
+        ) {
+            return false
+        }
+        if (playlist.name == wanted) return true
+        playlistDao.updateName(playlistId, wanted)
+        if (shared?.role == com.stash.core.data.db.entity.SharedMixEntity.ROLE_OWNER && shared.name == playlist.name.trim()) {
+            sharedMixDao.renameOwned(playlistId, wanted)
+            com.stash.core.data.share.SharedMixPublishWorker.enqueue(context, delaySeconds = 30)
+        }
+        return true
     }
 
     override suspend fun ensureCustomPlaylist(name: String, sourceId: String, artUrl: String?): Long =
@@ -1573,7 +1598,7 @@ class MusicRepositoryImpl @Inject constructor(
         fromPlaylistId: Long,
         alsoBlacklist: Boolean,
     ): MusicRepository.CascadeRemovalSummary =
-        removeAndMaybeDelete(trackId, fromPlaylistId, alsoBlacklist).also {
+        removeAndMaybeDelete(trackId, fromPlaylistId, alsoBlacklist, withItsPlaylist = false).also {
             // Every path detaches the track, so the Library card's count must follow.
             // A block also recounts every other playlist that held it (BlocklistGuard.block).
             val count = trackDao.getByPlaylist(fromPlaylistId, includeStreamable = true).first().size
@@ -1584,26 +1609,25 @@ class MusicRepositoryImpl @Inject constructor(
         trackId: Long,
         fromPlaylistId: Long,
         alsoBlacklist: Boolean,
+        withItsPlaylist: Boolean,
     ): MusicRepository.CascadeRemovalSummary {
         // Shared mixes (spec §5): at the top, before the early returns below. The job waits 30 s.
         if (sharedMixDao.forPlaylist(fromPlaylistId)?.role == com.stash.core.data.db.entity.SharedMixEntity.ROLE_OWNER) {
             com.stash.core.data.share.SharedMixPublishWorker.enqueue(context, delaySeconds = 30)
         }
-        // v0.9.15: explicit-block override. If the user ticked "Block this
-        // track" on the delete dialog, that intent always wins — we tear
-        // down the file + every cross-ref + insert the blocklist entry,
-        // even if the track is in Liked Songs or another playlist. The old
-        // protection logic was a safety net for *delete-without-block*; an
-        // explicit block should never silently no-op.
-        if (alsoBlacklist) {
+        // v0.9.15: explicit-block override. If the user picked this very song and
+        // ticked "Block this track" on the delete dialog, that intent always wins —
+        // we tear down the file + every cross-ref + insert the blocklist entry,
+        // even if the track is in Liked Songs or another playlist, and the dialog
+        // says so. An explicit block should never silently no-op.
+        // A song that only goes along with its deleted playlist isn't picked: that
+        // dialog promises that songs also in Liked Songs or another playlist stay,
+        // so it passes the two steps below first, and is blocked in step 4.
+        if (alsoBlacklist && !withItsPlaylist) {
             val track = trackDao.getById(trackId) ?: return MusicRepository.CascadeRemovalSummary(
                 deleted = 0, keptProtected = 0, keptElsewhere = 0, blacklisted = 0,
             )
-            blocklistGuard.block(track, com.stash.core.data.blocklist.BlockSource.PLAYLIST_DELETE)
-            _trackDeletions.emit(trackId)
-            return MusicRepository.CascadeRemovalSummary(
-                deleted = 1, keptProtected = 0, keptElsewhere = 0, blacklisted = 1,
-            )
+            return blockForGood(track)
         }
 
         // Step 1: always detach from the target playlist.
@@ -1639,12 +1663,30 @@ class MusicRepositoryImpl @Inject constructor(
         val track = trackDao.getById(trackId) ?: return MusicRepository.CascadeRemovalSummary(
             deleted = 0, keptProtected = 0, keptElsewhere = 0, blacklisted = 0,
         )
+        // Not blocked when another row of the song stays in Liked Songs or a playlist: the
+        // block goes by the song's words, so it would hide that one and sync it away too.
+        if (alsoBlacklist && !blocklistGuard.reachesSongInAnotherPlaylist(track, fromPlaylistId)) {
+            return blockForGood(track)
+        }
+        // The user's own file stays in the library when its playlist goes.
+        if (track.source == MusicSource.DEVICE) return MusicRepository.CascadeRemovalSummary(
+            deleted = 0, keptProtected = 0, keptElsewhere = 1, blacklisted = 0,
+        )
         track.filePath?.let { deleteTrackAudio(trackId, it) }
         track.albumArtPath?.let { deleteTrackArt(trackId, it) }
         trackDao.delete(track)
         _trackDeletions.emit(trackId)
         return MusicRepository.CascadeRemovalSummary(
             deleted = 1, keptProtected = 0, keptElsewhere = 0, blacklisted = 0,
+        )
+    }
+
+    /** Blocks [track], which takes it out of every playlist and deletes its row and file ([BlocklistGuard.block]). */
+    private suspend fun blockForGood(track: com.stash.core.data.db.entity.TrackEntity): MusicRepository.CascadeRemovalSummary {
+        blocklistGuard.block(track, com.stash.core.data.blocklist.BlockSource.PLAYLIST_DELETE)
+        _trackDeletions.emit(track.id)
+        return MusicRepository.CascadeRemovalSummary(
+            deleted = 1, keptProtected = 0, keptElsewhere = 0, blacklisted = 1,
         )
     }
 
@@ -1668,8 +1710,25 @@ class MusicRepositoryImpl @Inject constructor(
         }
     }
 
-    /** Playlist deletes started and not finished: id → alsoBlacklist. */
-    private val deleteJournal by lazy { context.getSharedPreferences(DELETE_JOURNAL, Context.MODE_PRIVATE) }
+    override suspend fun deleteMix(playlistId: Long): Unit = withContext(NonCancellable + Dispatchers.IO) {
+        val playlist = playlistDao.getById(playlistId) ?: return@withContext
+        // Read before the playlist goes: that clears the recipe's link to it (SET NULL).
+        val recipe = stashMixRecipeDao.findByPlaylistId(playlistId)
+        removePlaylist(playlist.toDomain())
+        if (recipe == null || recipe.isBuiltin) return@withContext
+        // Downloads among the songs the mix found and later swapped out can be in no playlist: only the recipe's finds spare
+        // them from the orphan sweep, and those go with the recipe (CASCADE).
+        keepUnlistedInYourDownloads(discoveryQueueDao.getDoneTrackIdsForRecipe(recipe.id, limit = Int.MAX_VALUE))
+        stashMixRecipeDao.deleteCustom(recipe.id)
+    }
+
+    /**
+     * Playlist deletes started and not finished: id → alsoBlacklist. One for each library ([LibrarySwaps]): a restore gives the
+     * id to another playlist, and that one must not be deleted for it, with its songs' files.
+     */
+    private val deleteJournal by lazy {
+        context.getSharedPreferences(LibrarySwaps.nameFor(context, DELETE_JOURNAL), Context.MODE_PRIVATE)
+    }
 
     /** Notes a delete about to start, so a process death mid-cascade is finished at the next launch. */
     internal fun recordDeleteStarted(playlistId: Long, alsoBlacklist: Boolean) {
@@ -1682,14 +1741,23 @@ class MusicRepositoryImpl @Inject constructor(
      * many were finished.
      */
     suspend fun finishInterruptedPlaylistDeletes(): Int = withContext(Dispatchers.IO) {
+        LibrarySwaps.formerNames(context, DELETE_JOURNAL).forEach(context::deleteSharedPreferences)
         var done = 0
         for ((key, value) in deleteJournal.all) {
             val id = key.toLongOrNull()
-            if (id == null || playlistDao.getById(id) == null) {
+            val playlist = id?.let { playlistDao.getById(it) }
+            if (playlist == null) {
                 deleteJournal.edit().remove(key).commit()
                 continue
             }
-            deletePlaylistWithCascade(id, alsoBlacklist = value as? Boolean ?: false)
+            val alsoBlacklist = value as? Boolean ?: false
+            if (playlist.type == com.stash.core.model.PlaylistType.STASH_MIX && !alsoBlacklist) {
+                // Home's Delete mix up to 0.9.129, which took the songs too: the ones it hadn't reached stay ([deleteMix]).
+                deleteMix(playlist.id)
+                deleteJournal.edit().remove(key).commit()
+            } else {
+                deletePlaylistWithCascade(playlist.id, alsoBlacklist)
+            }
             done++
         }
         done
@@ -1731,6 +1799,7 @@ class MusicRepositoryImpl @Inject constructor(
                 trackId = id,
                 fromPlaylistId = playlistId,
                 alsoBlacklist = alsoBlacklist,
+                withItsPlaylist = true,
             )
             deleted += result.deleted
             keptProtected += result.keptProtected
@@ -1776,7 +1845,9 @@ class MusicRepositoryImpl @Inject constructor(
         // method exists only for backward-compat with any pre-rebind caller.
         val track = trackDao.getById(trackId) ?: return
         val key = com.stash.core.data.blocklist.BlocklistKey.of(
-            artist = track.artist, title = track.title, matcher = trackMatcher,
+            artist = com.stash.core.data.library.FirstNames.artistOf(track),
+            title = com.stash.core.data.library.FirstNames.titleOf(track),
+            matcher = trackMatcher,
         )
         blocklistGuard.unblock(key)
     }
@@ -1838,6 +1909,12 @@ class MusicRepositoryImpl @Inject constructor(
         // raced and lose its fresh cross-ref + irrecoverable FLAC. Files are
         // removed only AFTER their rows are gone (a crash mid-file-delete
         // leaves a harmless orphaned file, never a row pointing at nothing).
+        //
+        // A row takes its stored lyrics with it, and those tell Stash's own lyrics
+        // file beside the song from the listener's: noted first, for whatever goes.
+        val ttmlMarks = lyricsFiles?.let { files ->
+            trackDao.selectDeletableOrphans().mapNotNull { t -> files.ttmlMarkOf(t.id)?.let { t.id to it } }.toMap()
+        }.orEmpty()
         val sweep = trackDao.deleteOrphanedDownloadedTracks()
         val deleted = sweep.deleted
         if (deleted.isEmpty() && sweep.undownloaded.isEmpty()) return 0
@@ -1845,7 +1922,7 @@ class MusicRepositoryImpl @Inject constructor(
         for (track in deleted) {
             // Delete the audio file from disk (SAF-aware — see deleteTrackFile),
             // unless a song that is not an orphan still plays from it.
-            track.filePath?.let { deleteTrackAudio(track.id, it) }
+            track.filePath?.let { deleteTrackAudio(track.id, it, ttmlMarks[track.id]) }
             // Delete locally-stored album art if present, unless a song that is not an orphan
             // still shows it (an album's songs share one cover file).
             track.albumArtPath?.let { deleteTrackArt(track.id, it) }

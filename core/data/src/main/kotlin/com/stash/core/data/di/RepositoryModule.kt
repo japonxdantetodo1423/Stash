@@ -60,6 +60,10 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
+    abstract fun bindDacLevelPreference(impl: com.stash.core.data.prefs.DacLevelPreferencesManager): com.stash.core.data.prefs.DacLevelPreference
+
+    @Binds
+    @Singleton
     abstract fun bindTuningPreference(impl: TuningPreferencesManager): TuningPreference
 
     @Binds
@@ -102,7 +106,15 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
+    abstract fun bindOtherAppSoundPreference(impl: com.stash.core.data.prefs.OtherAppSoundPreferencesManager): com.stash.core.data.prefs.OtherAppSoundPreference
+
+    @Binds
+    @Singleton
     abstract fun bindRecordInMixesPreference(impl: com.stash.core.data.prefs.RecordInMixesPreferencesManager): com.stash.core.data.prefs.RecordInMixesPreference
+
+    @Binds
+    @Singleton
+    abstract fun bindStashBotPreference(impl: com.stash.core.data.prefs.StashBotPreferencesManager): com.stash.core.data.prefs.StashBotPreference
 
     @Binds
     @Singleton
@@ -111,6 +123,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindPingSubmitter(impl: OkHttpPingSubmitter): PingSubmitter
+
+    @Binds
+    @Singleton
+    abstract fun bindBluetoothCodecPreference(impl: com.stash.core.data.prefs.BluetoothCodecPreferencesManager): com.stash.core.data.prefs.BluetoothCodecPreference
 
     @Binds
     @Singleton

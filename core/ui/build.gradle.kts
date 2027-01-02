@@ -16,6 +16,8 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:common"))
     implementation(libs.core.ktx)
+    // StashModalBottomSheet's own Back on a TV.
+    implementation(libs.activity.compose)
     implementation(libs.compose.material.icons.extended)
     implementation(libs.compose.animation)
     implementation(libs.coil.compose)
@@ -40,4 +42,14 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+// SheetsAreStashSheetsTest reads every module's main sources: they're inputs of these tests too, so a sheet added
+// in another module reruns it instead of leaving its last result up to date (or answered by the build cache).
+tasks.withType<Test>().configureEach {
+    inputs.files(
+        rootProject.allprojects.map { module ->
+            fileTree(module.projectDir.resolve("src/main")) { include("**/*.kt") }
+        },
+    ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("allModuleMainSources")
 }

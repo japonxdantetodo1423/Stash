@@ -12,6 +12,9 @@ import com.stash.core.data.db.entity.PlaylistEntity
 import com.stash.core.data.db.entity.PlaylistTrackCrossRef
 import com.stash.core.data.db.entity.SharedMixEntity
 import com.stash.core.data.db.entity.TrackEntity
+import com.stash.core.data.weblink.mirror.FileMirrorStore
+import com.stash.core.data.weblink.mirror.MappedPl
+import com.stash.core.data.weblink.mirror.MirrorRecord
 import com.stash.core.model.MusicSource
 import com.stash.core.model.PlaylistType
 import kotlinx.coroutines.test.runTest
@@ -450,6 +453,23 @@ class DatabaseBackupMergeTest {
         assertEquals(listOf(a), live.playlistDao().getOrderedTrackIdsForPlaylist(pid))
     }
 
+    /** Its file is on the phone that made the backup: as DEVICE nothing could ever play it here. */
+    @Test
+    fun `merge brings the listener's own file as a song that can stream`() = runTest {
+        val uri = buildBackupZip { backup ->
+            backup.trackDao().insert(
+                track("My rip").copy(source = MusicSource.DEVICE, isDownloaded = true, filePath = "content://old.phone/tree/Music/document/rip.flac"),
+            )
+        }
+
+        assertTrue(manager.importDatabase(uri, BackupImportScope.LIBRARY_MERGE).isSuccess)
+
+        val merged = live.trackDao().getAllForIntegrityScan().single()
+        assertEquals(MusicSource.LOCAL, merged.source)
+        assertFalse(merged.isDownloaded)
+        assertNull(merged.filePath)
+    }
+
     @Test
     fun `merged tracks never inherit the backup's downloaded state`() = runTest {
         // A backup ZIP carries metadata, never audio — and merge skips the
@@ -859,16 +879,21 @@ class DatabaseBackupMergeTest {
     // ── Row ids kept outside the database (LibrarySwaps) ─────────────────
     //
     // A swapped-in library gives its row ids out again, to other songs, so what
-    // is kept by row id outside the database (Send to computer's memory) must
-    // know the library changed. A merge keeps the ids it has.
+    // is kept by row id outside the database (Send to computer's memory, the
+    // Stash account's record) must know the library changed. A merge keeps the
+    // ids it has.
 
     @Test
     fun `a replace-restore tells that the library was swapped, a merge does not`() = runTest {
         val before = LibrarySwaps.count(context)
+        FileMirrorStore(context).save(MirrorRecord(spaceId = "s1", map = mapOf("m_1" to MappedPl(7L))))
         val merged = buildBackupZip { backup -> backup.trackDao().insert(track("Song", spotifyUri = "spotify:track:m")) }
         assertTrue(manager.importDatabase(merged, BackupImportScope.LIBRARY_MERGE).isSuccess)
         assertEquals("a merge gives no id out again", before, LibrarySwaps.count(context))
+        assertEquals(7L, FileMirrorStore(context).load()?.map?.get("m_1")?.localId)
 
+        // As the version before left it, with nothing read since the update.
+        context.getSharedPreferences(FileMirrorStore.MAP_PREFS, Context.MODE_PRIVATE).edit().remove("library").commit()
         val uri = buildBackupZip { backup -> backup.trackDao().insert(track("Other", spotifyUri = "spotify:track:o")) }
         val liveFile = context.getDatabasePath(StashDatabase.DATABASE_NAME)
         liveFile.parentFile?.mkdirs()
@@ -877,6 +902,9 @@ class DatabaseBackupMergeTest {
 
             assertTrue("restore failed: ${result.exceptionOrNull()}", result.isSuccess)
             assertEquals(before + 1, LibrarySwaps.count(context))
+            // The app starts again: which playlist was which of the account's went with the old library.
+            assertNull(FileMirrorStore(context).load())
+            assertTrue(FileMirrorStore(context).savedMap("s1").isEmpty())
         } finally {
             listOf("", "-journal", "-wal", "-shm", ".rollback").forEach { File(liveFile.path + it).delete() }
         }

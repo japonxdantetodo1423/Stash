@@ -10,9 +10,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.stash.core.ui.components.StashModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stash.core.media.listen.SessionRecapRecorder
 import com.stash.core.model.listen.RecapSong
 import com.stash.core.model.listen.SessionRecap
+import com.stash.core.ui.components.buttons.TextButton
 import com.stash.core.ui.theme.StashTheme
 import com.stash.feature.nowplaying.R
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -104,7 +104,7 @@ private fun SongList(heading: String, songs: List<RecapSong>, detail: @Composabl
 @Composable
 internal fun RecapSheet(recap: SessionRecap, onDismiss: () -> Unit) {
     val ground = StashTheme.extendedColors.elevatedSurface
-    ModalBottomSheet(
+    StashModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = ground,

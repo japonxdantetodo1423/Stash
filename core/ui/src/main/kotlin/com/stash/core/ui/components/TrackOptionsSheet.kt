@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
@@ -65,7 +66,7 @@ import com.stash.core.ui.theme.StashTheme
  * @param onAddToQueue        Appends the track to the end of the queue. Null hides.
  * @param onStartRadio        Starts a song radio seeded from this track. Null hides.
  * @param onShare             Opens the share-links sheet. Null hides.
- * @param onViewAlbum         Opens the song's album page. Null hides, and so does a song with no album
+ * @param onViewAlbum         Opens the song's album page. Null hides, and so does a song with no album to find
  *                            ([MusicPageLinks.showAlbum]); pass null on that album's own page.
  * @param onViewArtist        Opens the song's artist page. Null hides, and so does a song with no artist
  *                            ([MusicPageLinks.showArtist]); on an artist's page pass it only for another act's songs.
@@ -203,7 +204,7 @@ fun TrackOptionsSheet(
         // (offer Remove) or it's not (offer Download). Both callbacks are
         // optional so screens that don't wire them (e.g. Library detail
         // under Path A) can simply leave them null and the rows vanish.
-        if (scanned) {
+        if (scanned || track.source == com.stash.core.model.MusicSource.DEVICE) {
             // Neither: it isn't Stash's download to remove, and it is already on the phone.
         } else if (track.isDownloaded && onRemoveDownload != null) {
             SheetOptionRow(
@@ -216,6 +217,15 @@ fun TrackOptionsSheet(
                 icon = Icons.Default.Download,
                 label = "Download",
                 onClick = { onDownload(track) },
+            )
+        }
+
+        // -- Edit details (a song of the library) --
+        LocalEditSong.current?.takeIf { canEditSong(track) }?.let { edit ->
+            SheetOptionRow(
+                icon = Icons.Default.Edit,
+                label = stringResource(R.string.track_options_edit),
+                onClick = { onDismiss(); edit(track) },
             )
         }
 
@@ -240,9 +250,9 @@ fun TrackOptionsSheet(
         // -- Save to Google Drive (only while Drive is connected, only for downloads) --
         SaveToCloudOption(track, onDismiss)
 
-        // -- View Album / View Artist: only when the song names one (no row that can only say it can't) --
+        // -- View Album / View Artist: only when there is one to open (no row that can only say it can't) --
         val page = track.toPageQuery()
-        if (onViewAlbum != null && MusicPageLinks.showAlbum(page)) {
+        if (onViewAlbum != null && MusicPageLinks.showAlbum(page, looksUp = LocalMusicPages.current?.looksUp == true)) {
             SheetOptionRow(
                 icon = Icons.Default.Album,
                 label = stringResource(R.string.track_options_view_album),
@@ -265,7 +275,7 @@ fun TrackOptionsSheet(
             Spacer(modifier = Modifier.height(4.dp))
             SheetOptionRow(
                 icon = Icons.Default.Delete,
-                label = "Delete",
+                label = if (track.source == com.stash.core.model.MusicSource.DEVICE) "Remove from library (keeps file)" else "Delete",
                 tint = MaterialTheme.colorScheme.error,
                 onClick = { onDelete(track) },
             )

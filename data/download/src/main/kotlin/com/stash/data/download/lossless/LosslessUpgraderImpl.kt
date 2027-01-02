@@ -7,6 +7,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.stash.core.data.audio.AudioDurationExtractor
 import com.stash.core.data.db.dao.TrackDao
 import com.stash.core.data.db.dao.fileUsedByAnotherTrack
+import com.stash.core.data.files.LocalFileOps
 import com.stash.core.data.lossless.LosslessUpgrader
 import com.stash.core.model.Track
 import com.stash.core.model.UpgradeResult
@@ -50,6 +51,8 @@ class LosslessUpgraderImpl @Inject constructor(
     private val losslessPrefs: LosslessSourcePreferences,
     private val registry: LosslessSourceRegistry,
     private val availability: LosslessAvailability,
+    /** Sizes a file in a folder the user picked too, where [File.length] is 0. */
+    private val localFileOps: LocalFileOps = LocalFileOps(context),
 ) : LosslessUpgrader {
 
     /**
@@ -65,7 +68,7 @@ class LosslessUpgraderImpl @Inject constructor(
         // lossless sources or replaced. The sweep's SQL and the Library's Non-FLAC list already
         // leave it out; this holds for any other caller.
         if (track.soundCloudId != null || track.source == com.stash.core.model.MusicSource.SOUNDCLOUD) return@runCatching UpgradeResult.NoMatch
-        if (track.source == com.stash.core.model.MusicSource.CLOUD) return@runCatching UpgradeResult.NoMatch
+        if (track.source == com.stash.core.model.MusicSource.CLOUD || track.source == com.stash.core.model.MusicSource.DEVICE) return@runCatching UpgradeResult.NoMatch
         // Capture old path BEFORE the download — the row's current file_path
         // gets overwritten by markAsDownloaded, so reading post-persist would
         // give us the new path and we'd skip the delete. May be null for stub
@@ -81,6 +84,11 @@ class LosslessUpgraderImpl @Inject constructor(
         when (result) {
             is TrackDownloadResult.Success -> {
                 persistUpgrade(track, result.filePath, oldPath)
+                // Asked for by hand (Now Playing): this song stays full when new downloads are made smaller.
+                if (!sweep) {
+                    runCatching { trackDao.setShrunkTo(track.id, com.stash.core.data.db.entity.TrackEntity.SHRUNK_KEEP_FULL) }
+                        .onFailure { e -> Log.w(TAG, "setShrunkTo failed for ${track.id}", e) }
+                }
                 UpgradeResult.Upgraded
             }
             null -> when {
@@ -126,7 +134,7 @@ class LosslessUpgraderImpl @Inject constructor(
      * next sync run can reconcile.
      */
     private suspend fun persistUpgrade(track: Track, newPath: String, oldPath: String?) {
-        val fileSize = runCatching { File(newPath).length() }.getOrDefault(0L)
+        val fileSize = localFileOps.sizeBytes(newPath)
         val meta = runCatching { audioExtractor.extract(newPath) }
             .onFailure { e -> Log.w(TAG, "extract failed for $newPath", e) }
             .getOrNull()

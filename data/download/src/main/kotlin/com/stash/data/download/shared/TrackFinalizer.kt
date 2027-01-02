@@ -10,6 +10,7 @@ import com.stash.data.download.files.FileOrganizer
 import com.stash.data.download.files.FileOrganizer.CommittedTrack
 import com.stash.data.download.files.MetadataEmbedder
 import com.stash.data.download.lossless.AudioFormat
+import com.stash.data.download.lossless.FlacRateLimit
 import kotlinx.coroutines.CancellationException
 import java.io.File
 import javax.inject.Inject
@@ -21,6 +22,7 @@ import javax.inject.Singleton
  * and search ([com.stash.data.download.search.SearchDownloadCoordinator]).
  *
  * Steps:
+ *  0. Bring a FLAC above the download quality the listener picked down to it ([FlacRateLimit]).
  *  1. Embed title/artist/album metadata into the file via ffmpeg.
  *  2. Move the temp file to the canonical library path.
  *  3. Probe the on-disk file for codec/bitrate/sample-rate/bit-depth.
@@ -48,6 +50,10 @@ class TrackFinalizer @Inject constructor(
     private val owed: com.stash.data.download.files.OwedTagLookups? = null,
     /** Keeps the embedded cover on the phone ([FinalizeResult.Success.keptArtPath]). */
     private val artRecorder: DownloadedArtRecorder? = null,
+    /** Holds a FLAC to the picked download quality. */
+    private val rateLimit: FlacRateLimit? = null,
+    /** Makes a FLAC smaller a little later, when the listener chose light FLAC or Opus for new downloads. */
+    private val shrinkNew: com.stash.data.download.shrink.ShrinkNewSongs? = null,
 ) {
     /**
      * Embed metadata, commit to library, probe. Caller passes a [Track]
@@ -78,6 +84,8 @@ class TrackFinalizer @Inject constructor(
          */
         catalog: com.stash.data.download.files.CatalogFileTags? = null,
     ): FinalizeResult = try {
+        // Before the tags go in, so that they and the probe below are of the file as it is kept.
+        rateLimit?.apply(sourceFile)
         var lookupBusy = false
         var tagged = false
         var art: File? = null
@@ -113,6 +121,10 @@ class TrackFinalizer @Inject constructor(
             trackId = track.id.takeIf { it > 0 },
         )
         val meta: AudioMetadata? = audioExtractor.extract(committed.filePath)
+        runCatching { shrinkNew?.onSaved(committed.filePath.substringAfterLast('.').lowercase()) }.onFailure {
+            if (it is CancellationException) throw it
+            Log.w(TAG, "new song not queued to be made smaller: ${it.message}")
+        }
         // A song with a row was marked by the embedder (by id). One without (search, single downloads) is marked
         // now, by the path it was committed to: the row is written right after, well before the pass looks.
         if (lookupBusy && track.id <= 0 && owed != null) {

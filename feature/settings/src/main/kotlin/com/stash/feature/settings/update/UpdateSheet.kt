@@ -30,7 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.stash.core.ui.components.StashModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -73,6 +73,7 @@ import com.stash.core.data.update.UpdateState
 import com.stash.core.ui.ambient.LocalAlbumChrome
 import com.stash.core.ui.components.SheetNavigationBarUnscrimmed
 import com.stash.core.ui.components.sheetBarsFollow
+import com.stash.core.ui.components.tvFocusRingAround
 import com.stash.core.ui.theme.StashTheme
 import com.stash.feature.settings.R
 import kotlinx.coroutines.launch
@@ -105,7 +106,7 @@ fun UpdateSheetHost(viewModel: UpdateViewModel = hiltViewModel()) {
     val scope = rememberCoroutineScope()
     // A button that closes the sheet slides it down first, then acts (Later, Skip, Hide).
     val closing: (() -> Unit) -> () -> Unit = { action -> { scope.launch { sheetState.hide() }.invokeOnCompletion { action() } } }
-    ModalBottomSheet(
+    StashModalBottomSheet(
         onDismissRequest = viewModel::dismiss,
         sheetState = sheetState,
         containerColor = StashTheme.extendedColors.elevatedSurface,
@@ -290,6 +291,7 @@ private fun MoreLine(notes: ReleaseNotes, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
+            .tvFocusRingAround(corner = 8.dp, above = 0.dp)
             .clip(MaterialTheme.shapes.small)
             .clickable(onClickLabel = all, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 4.dp),
@@ -335,6 +337,7 @@ private fun AllNotes(notes: ReleaseNotes, ink: Color, onOpenGitHub: () -> Unit) 
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
+            .tvFocusRingAround(corner = 8.dp, above = 0.dp)
             .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onOpenGitHub)
             .padding(horizontal = 4.dp, vertical = 4.dp),

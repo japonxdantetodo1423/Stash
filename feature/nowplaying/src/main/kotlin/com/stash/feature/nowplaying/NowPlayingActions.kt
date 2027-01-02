@@ -11,14 +11,8 @@ import com.stash.core.data.prefs.NowPlayingAction
 
 /** What the screen knows that decides whether an action can show at all right now. */
 internal data class ActionContext(
-    /** In a Listen Together room or a station's session: the room owns the queue and the pace. */
+    /** In a session, private or public: the room owns the queue and the pace. */
     val inRoom: Boolean = false,
-    /** That room is a station's session (Sessions), as its host or a listener. */
-    val inSession: Boolean = false,
-    /** This phone is on the air: it hosts that session. */
-    val hostingSession: Boolean = false,
-    /** Going live is offered: Community is on and the Worker says Sessions is. */
-    val sessionsOn: Boolean = false,
     /** Playing on a Cast speaker: the speaker decodes, so speed is no longer the phone's. */
     val casting: Boolean = false,
     /** Community is on (LocalPostToCommunity is provided). */
@@ -39,6 +33,8 @@ internal data class ActionContext(
     /** The current track is from the user's own cloud storage (see [CLOUD_HIDDEN]). */
     val isCloudSong: Boolean = false,
     val isSoundCloudSong: Boolean = false,
+    /** The user's own file from a scanned folder (see [USER_FILE_HIDDEN]). */
+    val isUserFile: Boolean = false,
     val isPreview: Boolean = false,
     /**
      * Songs stream (Stream only). In Download mode nothing streams, so Streaming quality would
@@ -54,7 +50,6 @@ internal data class ActionContext(
 /** What an All Songs file can't do: each needs a library row, an online identity, or both. */
 internal val SCANNED_HIDDEN: Set<NowPlayingAction> = setOf(
     NowPlayingAction.LISTEN_TOGETHER,
-    NowPlayingAction.GO_LIVE,
     NowPlayingAction.SAVE_TO_PLAYLIST,
     NowPlayingAction.SHARE,
     NowPlayingAction.POST_TO_COMMUNITY,
@@ -68,13 +63,15 @@ internal val SCANNED_HIDDEN: Set<NowPlayingAction> = setOf(
  */
 internal val CLOUD_HIDDEN: Set<NowPlayingAction> = setOf(NowPlayingAction.FLAG_WRONG_MATCH)
 
+/** The user's own file is what plays: nothing to download, remove or match again. */
+internal val USER_FILE_HIDDEN: Set<NowPlayingAction> = setOf(NowPlayingAction.DOWNLOAD, NowPlayingAction.FLAG_WRONG_MATCH)
+
 /**
  * Whether [action] can show right now, pinned or not. These are the rules the row and the
  * menu had before pins: no Radio, Queue or Speed in a room; no Speed while casting; Post to
  * Community only while Community is on; Cast exactly where its automatic button showed (a
- * phone that can Cast, outside a Listen Together room: the two exclude each other). Go live only
- * while Sessions is on, and from outside a room or on the air (there it reads "On the air"); a
- * session has its own room, so Listen together's sheet isn't offered in one.
+ * phone that can Cast, outside a session: the two exclude each other). Start a session from outside
+ * one only: a session is on this screen, with its own room and menu.
  */
 internal fun isActionAvailable(action: NowPlayingAction, ctx: ActionContext): Boolean = when {
     ctx.isPreview && action == NowPlayingAction.DOWNLOAD -> false
@@ -83,6 +80,7 @@ internal fun isActionAvailable(action: NowPlayingAction, ctx: ActionContext): Bo
     !ctx.hasArtist && action == NowPlayingAction.VIEW_ARTIST -> false
     ctx.isScannedSong && action in SCANNED_HIDDEN -> false
     ctx.isCloudSong && action in CLOUD_HIDDEN -> false
+    ctx.isUserFile && action in USER_FILE_HIDDEN -> false
     else -> isActionAvailableForAnySong(action, ctx)
 }
 
@@ -91,8 +89,7 @@ private fun isActionAvailableForAnySong(action: NowPlayingAction, ctx: ActionCon
     NowPlayingAction.RADIO, NowPlayingAction.QUEUE -> !ctx.inRoom
     NowPlayingAction.PLAYBACK_SPEED -> !ctx.inRoom && !ctx.casting
     NowPlayingAction.POST_TO_COMMUNITY -> ctx.communityAvailable
-    NowPlayingAction.LISTEN_TOGETHER -> !ctx.inSession
-    NowPlayingAction.GO_LIVE -> ctx.sessionsOn && (!ctx.inRoom || ctx.hostingSession)
+    NowPlayingAction.LISTEN_TOGETHER -> !ctx.inRoom
     NowPlayingAction.STREAM_QUALITY -> ctx.streams && !ctx.onBrowser
     else -> true
 }
@@ -196,7 +193,6 @@ internal fun editableActions(pins: Set<NowPlayingAction>, ctx: ActionContext): L
     NowPlayingAction.entries.filter {
         it in pins || when (it) {
             NowPlayingAction.POST_TO_COMMUNITY -> ctx.communityAvailable
-            NowPlayingAction.GO_LIVE -> ctx.sessionsOn
             NowPlayingAction.CAST -> ctx.castSupported || ctx.hasBrowser
             else -> true
         }
@@ -216,6 +212,7 @@ internal fun hiddenReason(action: NowPlayingAction, ctx: ActionContext): Int? = 
     ctx.inRoom && action != NowPlayingAction.POST_TO_COMMUNITY -> R.string.np_hidden_together
     ctx.isScannedSong && action in SCANNED_HIDDEN -> R.string.np_hidden_scanned
     ctx.isCloudSong && action in CLOUD_HIDDEN -> R.string.np_hidden_cloud
+    ctx.isUserFile && action in USER_FILE_HIDDEN -> R.string.np_hidden_user_file
     action == NowPlayingAction.CAST -> R.string.np_hidden_no_cast
     ctx.casting && action == NowPlayingAction.PLAYBACK_SPEED -> R.string.np_hidden_casting
     else -> R.string.np_hidden_other
@@ -225,7 +222,7 @@ internal fun hiddenReason(action: NowPlayingAction, ctx: ActionContext): Int? = 
 /**
  * Whether ⋮ offers "Find a better match" (the menu's first row, never pinned): the song streams on this phone's own
  * queue. Not for a downloaded song (its file is what plays; Flag as Wrong Match fixes the library's match), nor in
- * Download mode (nothing streams). Not in a Listen Together room (it owns the queue), on a Cast speaker or a linked
+ * Download mode (nothing streams). Not in a session (its room owns the queue), on a Cast speaker or a linked
  * browser ([ActionContext.casting]: a speaker reloads a song only when its id changes, and a swap keeps the id, so
  * the swap would go unheard), nor while this phone is the remote for a computer ([onComputer], which plays its own
  * copy). Not for a song from your folders or your cloud storage (the file is the song), nor a SoundCloud upload or
@@ -233,7 +230,7 @@ internal fun hiddenReason(action: NowPlayingAction, ctx: ActionContext): Int? = 
  */
 internal fun canFindBetterMatch(ctx: ActionContext, onComputer: Boolean): Boolean =
     ctx.streams && !ctx.isDownloaded && !ctx.inRoom && !ctx.casting && !ctx.onBrowser && !onComputer &&
-        !ctx.isScannedSong && !ctx.isCloudSong && !ctx.isSoundCloudSong && !ctx.isPreview
+        !ctx.isScannedSong && !ctx.isUserFile && !ctx.isCloudSong && !ctx.isSoundCloudSong && !ctx.isPreview
 
 /**
  * True when the row can take no more pins (the editor dims the empty pins and says why). The

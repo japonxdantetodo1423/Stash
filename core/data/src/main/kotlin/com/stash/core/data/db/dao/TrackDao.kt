@@ -243,6 +243,30 @@ data class TrackBackfillRow(
     val filePath: String,
 )
 
+/** What Shrink my library needs to know of a song ([TrackDao.getShrinkable]). */
+data class ShrinkableTrack(
+    val id: Long,
+    val title: String,
+    val artist: String,
+    val album: String,
+    @androidx.room.ColumnInfo(name = "album_art_url")
+    val albumArtUrl: String?,
+    @androidx.room.ColumnInfo(name = "album_art_path")
+    val albumArtPath: String?,
+    @androidx.room.ColumnInfo(name = "file_path")
+    val filePath: String,
+    @androidx.room.ColumnInfo(name = "file_size_bytes")
+    val fileSizeBytes: Long,
+    @androidx.room.ColumnInfo(name = "duration_ms")
+    val durationMs: Long,
+    @androidx.room.ColumnInfo(name = "sample_rate_hz")
+    val sampleRateHz: Int?,
+    @androidx.room.ColumnInfo(name = "bits_per_sample")
+    val bitsPerSample: Int?,
+    @androidx.room.ColumnInfo(name = "shrunk_to")
+    val shrunkTo: String?,
+)
+
 /**
  * Minimal row projection for the art-backfill pipeline. Returned by
  * [TrackDao.findArtBackfillCandidates] — only the fields needed to
@@ -370,7 +394,7 @@ private const val LIBRARY_ROW_COLUMNS = """
 
 /**
  * "In your library", over a `tracks` row aliased `t`: exactly the songs Library's Songs tab lists
- * in Stream only ([TrackDao.getLibraryWithOnlineByDateAdded]). Every downloaded song, plus a song
+ * in Stream only ([TrackDao.getLibraryWithOnlineIdsByDateAdded]). Every downloaded song, plus a song
  * that isn't downloaded when its match wasn't dismissed and it sits in an active playlist that
  * is not a Stash or Daily mix and not a share link. Never a blocked song.
  *
@@ -428,6 +452,13 @@ data class CloudCopyCandidate(
     val fileFormat: String,
     val bitsPerSample: Int?,
     val sampleRateHz: Int?,
+)
+
+/** What a set of downloads takes up, and the lossless part of it ([TrackDao.getSizeOutside]). */
+data class DownloadsSize(
+    val totalBytes: Long = 0,
+    val losslessBytes: Long = 0,
+    val losslessCount: Int = 0,
 )
 
 /**
@@ -496,6 +527,9 @@ interface TrackDao {
     * most likely what chose the wrong recording in the first place, and
     * would write that FLAC over the user's pick.
     *
+    * Leaves out songs the listener shrank (`shrunk_to`): the small file is
+    * what they asked for, and the upgrade would fetch the big one again.
+    *
     * Leaves out tracks whose last lookup found no lossless version after
     * [retryBefore] ([TrackEntity.flacNoMatchAt]), and lists never-tried tracks
     * first, then the oldest misses. Within each, the newest songs (highest id)
@@ -512,8 +546,9 @@ interface TrackDao {
         AND t.file_path IS NOT NULL
         AND LOWER(t.file_format) != 'flac'
         AND t.match_picked_at IS NULL
+        AND t.shrunk_to IS NULL
         -- A cloud song's audio is the user's own file: never looked up or replaced online.
-        AND t.source NOT IN ('CLOUD', 'SOUNDCLOUD')
+        AND t.source NOT IN ('CLOUD', 'SOUNDCLOUD', 'DEVICE')
         AND t.soundcloud_id IS NULL
         AND bl.canonical_key IS NULL
         AND (t.flac_no_match_at IS NULL OR t.flac_no_match_at < :retryBefore)
@@ -521,6 +556,90 @@ interface TrackDao {
         """
     )
     suspend fun getLosslessUpgradeCandidates(retryBefore: Long): List<TrackEntity>
+
+    // ── Shrink my library ───────────────────────────────────────────────
+
+    /**
+     * The FLACs Stash downloaded: what Shrink my library may make smaller. Never the listener's own music (imported
+     * files, device folders, cloud storage), which stays as it is.
+     */
+    @Query(
+        """
+        SELECT id, title, artist, album, album_art_url, album_art_path, file_path, file_size_bytes, duration_ms,
+               sample_rate_hz, bits_per_sample, shrunk_to
+        FROM tracks
+        WHERE is_downloaded = 1
+          AND file_path IS NOT NULL AND file_path != ''
+          AND LOWER(file_format) = 'flac'
+          AND source NOT IN ('LOCAL', 'CLOUD', 'DEVICE')
+        ORDER BY id
+        """
+    )
+    suspend fun getShrinkable(): List<ShrinkableTrack>
+
+    /** The covers of the library's [limit] biggest songs, whatever their format, one to a cover. */
+    @Query(
+        """
+        SELECT COALESCE(NULLIF(album_art_path, ''), album_art_url) AS cover FROM tracks
+        WHERE is_downloaded = 1 AND COALESCE(NULLIF(album_art_path, ''), album_art_url, '') != ''
+        GROUP BY cover
+        ORDER BY MAX(file_size_bytes) DESC, cover
+        LIMIT :limit
+        """
+    )
+    suspend fun biggestCovers(limit: Int): List<String>
+
+    /** [getShrinkable]'s songs that came in at or after [since] and that nothing has shrunk, or been told to leave, yet. */
+    @Query(
+        """
+        SELECT id FROM tracks
+        WHERE is_downloaded = 1
+          AND file_path IS NOT NULL AND file_path != ''
+          AND LOWER(file_format) = 'flac'
+          AND source NOT IN ('LOCAL', 'CLOUD', 'DEVICE')
+          AND shrunk_to IS NULL
+          AND date_added >= :since
+        ORDER BY id
+        """
+    )
+    suspend fun getNewToShrink(since: Long): List<Long>
+
+    /** Every song that plays from [filePath]: usually one, but two rows can share a file. */
+    @Query("SELECT id FROM tracks WHERE file_path = :filePath")
+    suspend fun idsWithFilePath(filePath: String): List<Long>
+
+    /**
+     * Records the smaller file that took [oldPath]'s place, for every song that played from it, in one write. The
+     * quality columns are set outright, NULL too: an Opus file has no bit depth. The song is the same recording at the
+     * same loudness and length, so those stay, and so does the day it was added.
+     */
+    @Query(
+        """
+        UPDATE tracks
+        SET file_path = :newPath,
+            file_size_bytes = :sizeBytes,
+            file_format = :fileFormat,
+            quality_kbps = :qualityKbps,
+            sample_rate_hz = :sampleRateHz,
+            bits_per_sample = :bitsPerSample,
+            shrunk_to = :shrunkTo
+        WHERE file_path = :oldPath
+        """
+    )
+    suspend fun recordShrunkFile(
+        oldPath: String,
+        newPath: String,
+        sizeBytes: Long,
+        fileFormat: String,
+        qualityKbps: Int,
+        sampleRateHz: Int?,
+        bitsPerSample: Int?,
+        shrunkTo: String?,
+    ): Int
+
+    /** Sets [TrackEntity.shrunkTo] alone. */
+    @Query("UPDATE tracks SET shrunk_to = :shrunkTo WHERE id = :trackId")
+    suspend fun setShrunkTo(trackId: Long, shrunkTo: String?)
 
     /** Stamps (or clears with null) the last time a lossless lookup found no match for this track. */
     @Query("UPDATE tracks SET flac_no_match_at = :ts WHERE id = :trackId")
@@ -568,7 +687,14 @@ interface TrackDao {
     /** [TrackExistenceRef] variant of [getDownloadedTrackPaths] — used by
      *  library reconciliation, which needs artist/album/title to verify
      *  SAF-stored files without trusting a possibly-stale cached URI. */
-    @Query("SELECT id, artist, album, title, file_path FROM tracks WHERE is_downloaded = 1 AND file_path IS NOT NULL")
+    @Query(
+        """
+        SELECT id, artist, album, title, file_path FROM tracks
+        WHERE is_downloaded = 1 AND file_path IS NOT NULL
+          -- The user's own files: never verified against, or moved into, the download folder.
+          AND source != 'DEVICE'
+        """
+    )
     suspend fun getDownloadedTrackRefs(): List<TrackExistenceRef>
 
     /** Heals a stale SAF `file_path` after [FileOrganizer.resolveExistingSafFile]
@@ -770,25 +896,18 @@ interface TrackDao {
     // ── List queries (all reactive) ─────────────────────────────────────
 
     /**
-     * The Library Songs feed: downloaded tracks, most-recently-added first,
-     * blocklist-filtered, narrow [LibraryTrackRow] projection (see its kdoc
-     * for the #380 CursorWindow story). `is_downloaded = 1` lives in SQL —
-     * the repository used to fetch every stub row and drop them in memory.
-     * `@Transaction` pins each emission to one snapshot so a concurrent
-     * playlist delete can't change the table between CursorWindow refills.
+     * The Library's Songs list in Download mode, as ids: every downloaded song that isn't blocked,
+     * newest first. Their rows come from [getLibraryRows], a few hundred at a time
+     * ([com.stash.core.data.repository.LibrarySongs]): reading 66,000 whole rows in one go took
+     * more memory than some phones allow, again after every counted listen.
+     *
+     * `@Transaction` pins each emission to one snapshot, so a concurrent playlist delete can't
+     * change the table between CursorWindow refills (#380).
      */
     @Transaction
     @Query(
         """
-        SELECT t.id, t.title, t.artist, t.album, t.album_artist, t.duration_ms,
-               t.file_path, t.file_format, t.quality_kbps, t.file_size_bytes,
-               t.source, t.spotify_uri, t.youtube_id, t.soundcloud_id, t.soundcloud_permalink, t.soundcloud_preview, t.album_art_url,
-               t.album_art_path, t.date_added, t.last_played, t.play_count,
-               t.is_downloaded, t.match_confidence, t.match_dismissed, t.isrc,
-               t.explicit, t.bits_per_sample, t.sample_rate_hz,
-               t.spotify_saved_at, t.ytmusic_saved_at, t.lastfm_loved_at,
-               t.stash_liked_at, t.is_streamable, t.is_streamable_checked_at,
-               t.metadata_embedded_at, t.lyrics_fetched_at
+        SELECT t.id
         FROM tracks t
         LEFT JOIN track_blocklist bl
             ON bl.canonical_key = (t.canonical_artist || '|' || t.canonical_title)
@@ -801,22 +920,24 @@ interface TrackDao {
         ORDER BY t.date_added DESC, t.id DESC
         """
     )
-    fun getLibraryByDateAdded(): Flow<List<LibraryTrackRow>>
+    fun getLibraryIdsByDateAdded(): Flow<List<Long>>
 
     /**
-     * Songs feed with online tracks: everything downloaded, plus not-downloaded
+     * [getLibraryIdsByDateAdded] with online tracks: everything downloaded, plus not-downloaded
      * tracks that sit in an active, non-mix playlist ([IN_LIBRARY], which the
      * Artists and Albums "In your library" filter shares).
      */
     @Transaction
     @Query(
-        "SELECT " + LIBRARY_ROW_COLUMNS + """
-        FROM tracks t
-        WHERE """ + IN_LIBRARY + """
+        "SELECT t.id FROM tracks t WHERE " + IN_LIBRARY + """
         ORDER BY t.date_added DESC, t.id DESC
         """
     )
-    fun getLibraryWithOnlineByDateAdded(): Flow<List<LibraryTrackRow>>
+    fun getLibraryWithOnlineIdsByDateAdded(): Flow<List<Long>>
+
+    /** The Songs list's rows of [ids], in no particular order; an id that is gone has none. At most 900 ids. */
+    @Query("SELECT " + LIBRARY_ROW_COLUMNS + " FROM tracks t WHERE t.id IN (:ids)")
+    suspend fun getLibraryRows(ids: List<Long>): List<LibraryTrackRow>
 
     /**
      * Candidate tracks for a "by artist" query.
@@ -1039,6 +1160,27 @@ interface TrackDao {
     )
     suspend fun findByAlias(kind: String, value: String): TrackEntity?
 
+    /**
+     * Of [youtubeIds], the videos whose song is downloaded, again whenever a song changes. Each stands for the row
+     * [findByYoutubeIdOrAlias] finds: the one holding it, or the one a merge pointed it at when no row does. Bound
+     * twice, so at most half of [com.stash.core.data.db.SQLITE_BIND_LIMIT] at a time.
+     */
+    @Query(
+        """
+        SELECT t.youtube_id FROM tracks t
+        WHERE t.youtube_id IN (:youtubeIds) AND t.is_downloaded = 1
+        UNION
+        SELECT a.value FROM track_aliases a INNER JOIN tracks t ON t.id = a.track_id
+        WHERE a.kind = 'youtube_id' AND a.value IN (:youtubeIds) AND t.is_downloaded = 1
+          AND NOT EXISTS (SELECT 1 FROM tracks own WHERE own.youtube_id = a.value)
+        """,
+    )
+    fun observeDownloadedYoutubeIds(youtubeIds: List<String>): Flow<List<String>>
+
+    /** Of [trackIds] (at most [com.stash.core.data.db.SQLITE_BIND_LIMIT]), the downloaded songs, again whenever a song changes. */
+    @Query("SELECT id FROM tracks WHERE id IN (:trackIds) AND is_downloaded = 1")
+    fun observeDownloadedIds(trackIds: List<Long>): Flow<List<Long>>
+
     @Query("SELECT * FROM track_aliases WHERE kind = :kind AND value IN (:values)")
     suspend fun aliasRowsRaw(kind: String, values: List<String>): List<TrackAliasEntity>
 
@@ -1055,6 +1197,14 @@ interface TrackDao {
         val rows = getByIds(aliases.map { it.trackId }.distinct()).associateBy { it.id }
         return aliases.mapNotNull { alias -> rows[alias.trackId]?.let { alias.value.toLong() to it } }.toMap()
     }
+
+    /** The merged-away ids of [kind] that now stand for one of [trackIds]: [aliasRowsRaw] the other way round. */
+    @Query("SELECT * FROM track_aliases WHERE kind = :kind AND track_id IN (:trackIds)")
+    suspend fun aliasRowsOf(kind: String, trackIds: List<Long>): List<TrackAliasEntity>
+
+    /** How many rows merges have taken away, said again after each merge: for what is kept outside the database by row id. */
+    @Query("SELECT COUNT(*) FROM track_aliases WHERE kind = 'track_id'")
+    fun mergedAwayCount(): Flow<Int>
 
     @Query("SELECT * FROM tracks WHERE soundcloud_id = :soundCloudId LIMIT 1")
     suspend fun findBySoundCloudId(soundCloudId: String): TrackEntity?
@@ -1303,6 +1453,12 @@ interface TrackDao {
     suspend fun getByIds(trackIds: List<Long>): List<TrackEntity> =
         trackIds.chunkedForBind { getByIdsRaw(it) }
 
+    @Query("SELECT id, title, artist, lastfm_user_playcount, lastfm_user_loved FROM tracks WHERE id IN (:trackIds)")
+    suspend fun getMixSongsRaw(trackIds: List<Long>): List<MixPoolTrack>
+
+    /** [trackIds] as a mix reads them ([MixPoolTrack]), without the whole rows. In no set order, as [getByIds]. */
+    suspend fun getMixSongs(trackIds: List<Long>): List<MixPoolTrack> = trackIds.chunkedForBind { getMixSongsRaw(it) }
+
     // ── Download tracking ────────────────────────────────────────────────
 
     /**
@@ -1321,6 +1477,8 @@ interface TrackDao {
      * @param downloadedAt  Wall-clock millis the row was marked complete.
      * @param sampleRateHz  Audio sample rate in Hz, or null to preserve existing.
      * @param bitsPerSample Audio bit-depth, or null to preserve existing.
+     * @param keepShrunk    True when the file is the one the track had, moved or found again: what Shrink my library
+     *                      made of it still holds ([TrackEntity.shrunkTo]). A new download clears that.
      * @return Number of rows updated (expected to be exactly one).
      */
     @Query(
@@ -1332,7 +1490,8 @@ interface TrackDao {
             date_added = :downloadedAt,
             download_missing_at = NULL,
             sample_rate_hz = COALESCE(:sampleRateHz, sample_rate_hz),
-            bits_per_sample = COALESCE(:bitsPerSample, bits_per_sample)
+            bits_per_sample = COALESCE(:bitsPerSample, bits_per_sample),
+            shrunk_to = CASE WHEN :keepShrunk THEN shrunk_to ELSE NULL END
         WHERE id = :trackId
         """
     )
@@ -1343,6 +1502,7 @@ interface TrackDao {
         downloadedAt: Long = System.currentTimeMillis(),
         sampleRateHz: Int? = null,
         bitsPerSample: Int? = null,
+        keepShrunk: Boolean = false,
     ): Int
 
     /**
@@ -1379,6 +1539,7 @@ interface TrackDao {
             tuning_measured_at = NULL,
             match_flagged = 0,
             match_picked_at = :pickedAt,
+            shrunk_to = NULL,
             youtube_id = :youtubeId,
             file_format = :fileFormat,
             quality_kbps = :qualityKbps,
@@ -1553,10 +1714,17 @@ interface TrackDao {
     )
     suspend fun setFileSize(trackId: Long, sizeBytes: Long)
 
+    /** [setFileSize] for many songs at once (id to size), so what shows the library hears of it once. */
+    @Transaction
+    suspend fun setFileSizes(sizes: Map<Long, Long>) {
+        for ((trackId, sizeBytes) in sizes) setFileSize(trackId, sizeBytes)
+    }
+
     /**
-     * Returns up to 500 downloaded lossless tracks whose `bits_per_sample`
-     * or `sample_rate_hz` is still NULL. Used by [QualityInfoBackfillWorker]
-     * to fill in quality metadata for tracks downloaded before v0.9.11.
+     * Returns up to [limit] downloaded lossless tracks after row [afterId], in
+     * row order, whose `bits_per_sample` or `sample_rate_hz` is still NULL.
+     * Used by [QualityInfoBackfillWorker] to fill in quality metadata for
+     * tracks downloaded before v0.9.11, and for files recognised on disk.
      *
      * Codec set mirrors the Library lossless filter so we don't pointlessly
      * probe Opus/MP3/AAC files where bit-depth has no meaning.
@@ -1568,10 +1736,12 @@ interface TrackDao {
           AND file_path IS NOT NULL
           AND LOWER(file_format) IN ('flac', 'alac', 'wav', 'ape', 'tta', 'wv', 'aiff')
           AND (bits_per_sample IS NULL OR sample_rate_hz IS NULL)
-        LIMIT 500
+          AND id > :afterId
+        ORDER BY id
+        LIMIT :limit
         """
     )
-    suspend fun getMissingQualityInfo(): List<TrackEntity>
+    suspend fun getMissingQualityInfo(afterId: Long, limit: Int): List<TrackEntity>
 
     /**
      * Writes a single track's quality metadata. Called per-row by the
@@ -1669,6 +1839,21 @@ interface TrackDao {
         """
     )
     suspend fun markLoudnessFailed(id: Long, now: Long, nanSentinel: Float = Float.NaN)
+
+    /**
+     * Songs in a picked folder (`content://`) whose measurement was marked as failed count as never measured again.
+     * Every one of them failed while Stash couldn't read such a file; [tracksNeedingLoudness] then takes them.
+     */
+    @Query(
+        """
+        UPDATE tracks
+        SET loudness_measured_at = NULL
+        WHERE loudness_lufs IS NULL
+          AND loudness_measured_at IS NOT NULL
+          AND file_path LIKE 'content:%'
+        """
+    )
+    suspend fun forgetFailedPickedFolderLoudness()
 
     // ── True tuning (v81) ───────────────────────────────────────────────
 
@@ -1835,6 +2020,18 @@ interface TrackDao {
 
     // ── Metadata embedding backfill (v0.9.35) ───────────────────────────
 
+    /** Every file path a library row records. */
+    @Query("SELECT file_path FROM tracks WHERE file_path IS NOT NULL")
+    suspend fun getAllFilePaths(): List<String>
+
+    /** DEVICE rows whose path starts with [prefix] (substr, not LIKE: URIs are full of `%` and `_`). */
+    @Query("SELECT * FROM tracks WHERE source = 'DEVICE' AND substr(file_path, 1, length(:prefix)) = :prefix")
+    suspend fun getDeviceTracksUnder(prefix: String): List<TrackEntity>
+
+    /** Scanned songs an earlier build filed as LOCAL imports. */
+    @Query("UPDATE tracks SET source = 'DEVICE' WHERE source = 'LOCAL' AND file_path IN (SELECT uri FROM scanned_songs)")
+    suspend fun markScannedRowsAsDevice()
+
     /**
      * Stamps a single row's `metadata_embedded_at` column. The
      * [MetadataBackfillWorker] passes the current wall clock on success
@@ -1863,6 +2060,7 @@ interface TrackDao {
         WHERE is_downloaded = 1
           AND file_path IS NOT NULL
           AND metadata_embedded_at IS NULL
+          AND source != 'DEVICE'
         ORDER BY id ASC
         LIMIT :limit OFFSET :offset
         """
@@ -1881,6 +2079,7 @@ interface TrackDao {
         WHERE is_downloaded = 1
           AND file_path IS NOT NULL
           AND metadata_embedded_at IS NULL
+          AND source != 'DEVICE'
         """
     )
     fun observeTracksNeedingEmbedCount(): Flow<Int>
@@ -2255,7 +2454,7 @@ interface TrackDao {
         """
         SELECT t.* FROM tracks t
         WHERE t.is_downloaded = 1
-          AND t.source NOT IN ('BOTH', 'LOCAL', 'CLOUD', 'SOUNDCLOUD')
+          AND t.source NOT IN ('BOTH', 'LOCAL', 'CLOUD', 'SOUNDCLOUD', 'DEVICE')
           AND t.soundcloud_id IS NULL
           AND t.id NOT IN (
               SELECT pt.track_id FROM playlist_tracks pt
@@ -2285,7 +2484,7 @@ interface TrackDao {
         JOIN playlist_tracks pt ON pt.track_id = t.id
         WHERE pt.playlist_id = :playlistId AND pt.removed_at IS NULL
           AND t.is_downloaded = 1
-          AND t.source NOT IN ('BOTH', 'LOCAL', 'CLOUD', 'SOUNDCLOUD')
+          AND t.source NOT IN ('BOTH', 'LOCAL', 'CLOUD', 'SOUNDCLOUD', 'DEVICE')
           AND t.soundcloud_id IS NULL
           AND NOT EXISTS (
               SELECT 1 FROM playlist_tracks o
@@ -2349,7 +2548,7 @@ interface TrackDao {
               )
               OR (
                   t.is_downloaded = 1
-                  AND t.source NOT IN ('BOTH', 'LOCAL', 'CLOUD', 'SOUNDCLOUD')
+                  AND t.source NOT IN ('BOTH', 'LOCAL', 'CLOUD', 'SOUNDCLOUD', 'DEVICE')
                   AND t.soundcloud_id IS NULL
                   AND t.id NOT IN (SELECT pt.track_id FROM playlist_tracks pt WHERE pt.removed_at IS NULL)
                   AND t.id NOT IN (SELECT dq.track_id FROM discovery_queue dq WHERE dq.track_id IS NOT NULL)
@@ -2539,6 +2738,37 @@ interface TrackDao {
     /** Total number of downloaded tracks (one-shot). */
     @Query("SELECT COUNT(*) FROM tracks WHERE is_downloaded = 1")
     suspend fun getCount(): Int
+
+    /**
+     * The downloaded songs whose file is in neither of the two places that are measured on the phone itself: Stash's own music
+     * folder, and the picked folder ([treeDocuments] and [folderDocuments] start and hold its files' addresses). Another folder
+     * picked before, or a song imported from where it was. Sizes as the rows have them.
+     */
+    @Query(
+        """
+        SELECT COALESCE(SUM(file_size_bytes), 0) AS totalBytes,
+               COALESCE(SUM(CASE WHEN LOWER(file_format) IN ('flac', 'alac', 'wav', 'ape', 'tta', 'wv', 'aiff') THEN file_size_bytes ELSE 0 END), 0) AS losslessBytes,
+               COALESCE(SUM(CASE WHEN LOWER(file_format) IN ('flac', 'alac', 'wav', 'ape', 'tta', 'wv', 'aiff') THEN 1 ELSE 0 END), 0) AS losslessCount
+        FROM tracks
+        WHERE is_downloaded = 1 AND file_path IS NOT NULL AND file_path != ''
+          AND INSTR(file_path, '/files/music/') = 0
+          AND (:treeDocuments IS NULL OR INSTR(file_path, :treeDocuments) != 1)
+          AND (:folderDocuments IS NULL OR INSTR(file_path, :folderDocuments) = 0)
+        """
+    )
+    suspend fun getSizeOutside(treeDocuments: String?, folderDocuments: String?): DownloadsSize
+
+    /** The songs [getSizeOutside] counts whose size was never saved: they add nothing to it until it is ([setFileSizes]). */
+    @Query(
+        """
+        SELECT id, file_path AS filePath FROM tracks
+        WHERE is_downloaded = 1 AND file_path IS NOT NULL AND file_path != '' AND file_size_bytes <= 0
+          AND INSTR(file_path, '/files/music/') = 0
+          AND (:treeDocuments IS NULL OR INSTR(file_path, :treeDocuments) != 1)
+          AND (:folderDocuments IS NULL OR INSTR(file_path, :folderDocuments) = 0)
+        """
+    )
+    suspend fun getUnsizedOutside(treeDocuments: String?, folderDocuments: String?): List<TrackBackfillRow>
 
     /** Sum of all downloaded track file sizes in bytes (reactive). */
     @Query("SELECT COALESCE(SUM(file_size_bytes), 0) FROM tracks WHERE is_downloaded = 1")
@@ -2882,6 +3112,21 @@ interface TrackDao {
      */
     @Query("UPDATE tracks SET album_art_path = :path WHERE id = :trackId")
     suspend fun setAlbumArtPath(trackId: Long, path: String): Int
+
+    /**
+     * The words and the cover the listener gave a song, or its first ones put back
+     * ([com.stash.core.data.library.SongEdits]). `canonical_title` and `canonical_artist` are left as they are: a sync still
+     * finds the song by them.
+     */
+    @Query(
+        "UPDATE tracks SET title = :title, artist = :artist, album = :album, album_artist = :albumArtist, " +
+            "album_art_path = :albumArtPath WHERE id = :trackId",
+    )
+    suspend fun setSongDetails(trackId: Long, title: String, artist: String, album: String, albumArtist: String, albumArtPath: String?): Int
+
+    /** Those of [ids] (at most 900) that are still songs of the library. */
+    @Query("SELECT id FROM tracks WHERE id IN (:ids)")
+    suspend fun idsAmong(ids: List<Long>): List<Long>
 
     @Query("UPDATE tracks SET youtube_id = :youtubeId WHERE id = :trackId")
     suspend fun updateYoutubeId(trackId: Long, youtubeId: String)
@@ -3241,7 +3486,7 @@ interface TrackDao {
           AND is_downloaded = 1
           AND file_path IS NOT NULL
           AND file_path != ''
-          AND source NOT IN ('LOCAL', 'CLOUD')
+          AND source NOT IN ('LOCAL', 'CLOUD', 'DEVICE')
           AND (LOWER(file_format) = 'flac' OR LOWER(file_path) LIKE '%.flac')
         ORDER BY id
         LIMIT :limit
@@ -3261,6 +3506,7 @@ interface TrackDao {
         """
         SELECT id, file_path FROM tracks
         WHERE is_downloaded = 1
+          AND source != 'DEVICE'
         """
     )
     suspend fun getDownloadedFileRefs(): List<DownloadedFileRef>

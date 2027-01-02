@@ -6,6 +6,7 @@ import com.stash.core.data.audio.AudioDurationExtractor
 import com.stash.core.data.audio.AudioMetadata
 import com.stash.core.data.db.dao.TrackDao
 import com.stash.core.data.db.entity.TrackEntity
+import com.stash.core.data.library.FirstNames
 import com.stash.core.data.mapper.toDomain
 import com.stash.core.data.sync.TrackIdentityEvents
 import com.stash.core.model.YouTubeVideoId
@@ -336,7 +337,7 @@ class SwapCoordinator @Inject constructor(
             ?: return SwapOutcome.DownloadFailed(trackId, newVideoId, title = "")
         val title = track.title
         // A cloud song is the user's own file: never swapped for a YouTube video.
-        if (track.source == com.stash.core.model.MusicSource.CLOUD) {
+        if (track.source == com.stash.core.model.MusicSource.CLOUD || track.source == com.stash.core.model.MusicSource.DEVICE) {
             return SwapOutcome.DownloadFailed(trackId, newVideoId, title)
         }
 
@@ -359,7 +360,7 @@ class SwapCoordinator @Inject constructor(
         // v0.9.15: Reject blocklisted identities. A swap on a blocked
         // track would re-mark it downloaded and resurrect the file.
         if (blocklistGuard.isBlocked(
-                artist = track.artist, title = title,
+                artist = FirstNames.artistOf(track), title = FirstNames.titleOf(track),
                 spotifyUri = null, youtubeId = newVideoId,
             )) {
             Log.d(TAG, "Refused swap of blocked: ${track.artist} - $title")

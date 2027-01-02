@@ -1,5 +1,8 @@
 package com.stash.feature.settings
 
+import com.stash.core.ui.components.isTv
+import com.stash.core.ui.components.buttons.TextButton
+import com.stash.core.ui.components.tvFocusRingAround
 import com.stash.feature.settings.components.settingsTarget
 import com.stash.feature.settings.components.SettingsKey
 import androidx.compose.foundation.layout.Box
@@ -21,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +34,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stash.core.data.prefs.AmbientStyle
 import com.stash.core.data.prefs.FullArtBlend
 import com.stash.core.data.prefs.FullArtPan
+import com.stash.core.data.prefs.NavTab
 import com.stash.core.data.prefs.NpTitleAlign
 import com.stash.core.data.prefs.TitleButton
 import com.stash.core.data.prefs.NowPlayingPreference
@@ -89,17 +93,27 @@ fun SettingsAppearanceScreen(
     var draftScale by remember(uiScale, maxScale) { mutableFloatStateOf(minOf(uiScale, maxScale)) }
     val fullArtZoom by viewModel.fullArtZoom.collectAsStateWithLifecycle()
     val fullArtPan by viewModel.fullArtPan.collectAsStateWithLifecycle()
+    val coverTransition by viewModel.coverTransition.collectAsStateWithLifecycle()
     val discogsArt by viewModel.discogsArt.collectAsStateWithLifecycle()
     val titleAlign by viewModel.titleAlign.collectAsStateWithLifecycle()
     val titleButton by viewModel.titleButton.collectAsStateWithLifecycle()
     val fullArtBlend by viewModel.fullArtBlend.collectAsStateWithLifecycle()
     val albumColours by viewModel.albumColours.collectAsStateWithLifecycle()
     val searchBrowseOn by viewModel.searchBrowseOn.collectAsStateWithLifecycle()
+    val navOrder by viewModel.navOrder.collectAsStateWithLifecycle()
+    // The page's own scroll, so holding a dragged tab near the top or bottom can scroll it.
+    val scrollState = rememberScrollState()
     var titleButtonSheet by rememberSaveable { mutableStateOf(false) }
+    var coverAnimationSheet by rememberSaveable { mutableStateOf(false) }
     // As the display size: the slider moves a draft, stored once on release.
     var draftZoom by remember(fullArtZoom) { mutableFloatStateOf(fullArtZoom) }
 
-    SettingsScaffold(title = stringResource(R.string.settings_appearance_title), onBack = onBack, modifier = modifier) {
+    SettingsScaffold(
+        title = stringResource(R.string.settings_appearance_title),
+        onBack = onBack,
+        modifier = modifier,
+        scrollState = scrollState,
+    ) {
         SettingsSectionLabel(stringResource(R.string.settings_theme_section))
         val theme = mutableListOf<@Composable () -> Unit>()
         theme += {
@@ -245,6 +259,15 @@ fun SettingsAppearanceScreen(
             )
         }
         nowPlaying += {
+            SettingsValueRow(
+                title = stringResource(R.string.settings_cover_animation_title),
+                modifier = Modifier.settingsTarget(SettingsKey.COVER_ANIMATION),
+                value = stringResource(coverTransition.labelRes),
+                subtitle = stringResource(R.string.settings_cover_animation_subtitle),
+                onClick = { coverAnimationSheet = true },
+            )
+        }
+        nowPlaying += {
             LabeledSegmented(
                 title = stringResource(R.string.settings_title_align_title),
                 subtitle = null,
@@ -315,6 +338,16 @@ fun SettingsAppearanceScreen(
         }
         SettingsGroupCard(rows = fullArt)
 
+        if (coverAnimationSheet) {
+            val previewCovers by viewModel.previewCovers.collectAsStateWithLifecycle()
+            CoverAnimationSheet(
+                selected = coverTransition,
+                covers = previewCovers,
+                onSelect = viewModel::onCoverTransitionChanged,
+                onDismiss = { coverAnimationSheet = false },
+            )
+        }
+
         if (titleButtonSheet) {
             SettingsChoiceSheet(
                 title = stringResource(R.string.settings_title_button_title),
@@ -322,6 +355,38 @@ fun SettingsAppearanceScreen(
                 selected = titleButton,
                 onSelect = viewModel::onTitleButtonChanged,
                 onDismiss = { titleButtonSheet = false },
+            )
+        }
+
+        // A TV has its tabs down the side and no finger to drag them with.
+        if (!isTv()) {
+            SettingsSectionLabel(stringResource(R.string.settings_nav_order_section))
+            Text(
+                text = stringResource(R.string.settings_nav_order_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            SettingsGroupCard(
+                rows = listOf(
+                    {
+                        NavOrderRows(
+                            order = navOrder,
+                            scrollState = scrollState,
+                            onMove = viewModel::onNavTabMoved,
+                            modifier = Modifier.settingsTarget(SettingsKey.NAV_ORDER),
+                        )
+                    },
+                    {
+                        TextButton(
+                            onClick = viewModel::onNavOrderReset,
+                            enabled = navOrder != NavTab.entries,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        ) {
+                            Text(stringResource(R.string.settings_nav_order_reset))
+                        }
+                    },
+                ),
             )
         }
 
@@ -426,6 +491,7 @@ private fun LanguageRow() {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .tvFocusRingAround(above = 0.dp)
                                 .clickable {
                                     selected = tag
                                     showDialog = false

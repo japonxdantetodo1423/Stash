@@ -10,7 +10,9 @@ import com.stash.core.data.prefs.AutoplayRadioPreference
 import com.stash.core.data.prefs.CrossfadePreference
 import com.stash.core.media.equalizer.EqStore
 import com.stash.core.media.equalizer.LoudnessStore
+import com.stash.core.media.equalizer.SongVolumes
 import com.stash.core.media.equalizer.EqLooks
+import com.stash.core.media.output.HiResOutputController
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,6 +26,9 @@ import kotlinx.coroutines.flow.first
  *  - the audio settings that change what the player does: crossfade, equalizer, loudness
  *    normalization and autoplay radio (quality and sources belong to the "Lossless" section)
  *  - the outputs Android sends media to right now
+ *  - Hi-Res output: the mode, the USB output as Android describes it, the mixer configurations
+ *    Android offers for it, and what was planned from them (a "my DAC is resampled" report
+ *    could not be told apart without these)
  *  - the last resolves this app run: which source served each track, and how long it took
  *  - the last playback errors this app run: the error, what the player did about it, and
  *    where the stream came from
@@ -41,6 +46,8 @@ class PlaybackDiagnosticsContributor @Inject constructor(
     private val eqStore: EqStore,
     private val loudnessStore: LoudnessStore,
     private val log: PlaybackDiagnosticsLog,
+    private val songVolumes: SongVolumes,
+    private val hiRes: dagger.Lazy<HiResOutputController>,
 ) : DiagnosticsContributor {
 
     override val title: String = "Playback"
@@ -48,6 +55,7 @@ class PlaybackDiagnosticsContributor @Inject constructor(
     override suspend fun section(): String = buildString {
         appendLine(block("settings") { settingsBlock() })
         appendLine(block("output") { outputBlock() })
+        appendLine(block("hi-res output") { hiRes.get().diagnostics() })
         appendLine(block("recent resolves") { resolvesBlock() })
         appendLine(block("recent playback errors") { errorsBlock() })
         append(block("cast") { castBlock() })
@@ -69,10 +77,13 @@ class PlaybackDiagnosticsContributor @Inject constructor(
 
     private suspend fun settingsBlock(): String {
         val eq = eqStore.read()
+        val loudness = loudnessStore.read()
         return buildString {
             appendLine("Crossfade:              " + if (crossfade.enabled.first()) "on · ${crossfade.durationMs.first() / 1000} s" else "off")
             appendLine("Equalizer:              " + if (eq.on) "on · ${lookName(eq.look)}" else "off")
-            appendLine("Loudness normalization: " + onOff(loudnessStore.read().enabled))
+            appendLine("Loudness normalization: " + onOff(loudness.enabled) + if (loudness.streams) " · streamed songs too" else "")
+            appendLine("Volume boost:           " + if (loudness.boostDb > 0f) "+${loudness.boostDb.toInt()} dB" else "off")
+            appendLine("This song's volume:     " + songVolumes.playing.value.toInt().let { if (it > 0) "+$it dB" else "$it dB" })
             append("Autoplay radio:         " + onOff(autoplayRadio.enabled.first()))
         }
     }

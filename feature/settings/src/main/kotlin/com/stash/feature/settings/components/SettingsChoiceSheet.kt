@@ -1,5 +1,6 @@
 package com.stash.feature.settings.components
 
+import com.stash.core.ui.components.tvFocusRing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,7 +15,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.stash.core.ui.components.StashModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -45,6 +46,7 @@ fun SettingsValueRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .tvFocusRing()
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .alpha(if (enabled) 1f else 0.4f)
             .padding(horizontal = SettingsRowPadH, vertical = SettingsRowPadV),
@@ -107,7 +109,8 @@ fun <T> SettingsChoiceSheet(
     header: (@Composable () -> Unit)? = null,
     footer: String? = null,
 ) {
-    ModalBottomSheet(
+    StashModalBottomSheet(
+        tvScrolls = true,
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = StashTheme.extendedColors.elevatedSurface,
