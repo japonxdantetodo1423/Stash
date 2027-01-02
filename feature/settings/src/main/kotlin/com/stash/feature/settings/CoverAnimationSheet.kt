@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -11,9 +12,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -21,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +41,7 @@ import com.stash.core.model.CoverTransition
 import com.stash.core.ui.ambient.rememberReducedMotion
 import com.stash.core.ui.components.StashModalBottomSheet
 import com.stash.core.ui.components.sheetBarsFollow
+import com.stash.core.ui.components.tvFocusRing
 import com.stash.core.ui.covers.COVER_SWAP_MS
 import com.stash.core.ui.covers.CoverSwap
 import com.stash.core.ui.covers.rememberCoverSwapState
@@ -83,7 +88,8 @@ private val CoverTransition.Family.labelRes: Int
 
 /**
  * Settings > Appearance > Cover animation: off, or one of the animations in their groups. A tap keeps one and plays it on
- * the covers above, which stay in place while the list scrolls; the sheet stays open to try the next.
+ * the covers above, which stay in place while the list scrolls; the sheet stays open to try the next. Undo, top right,
+ * brings back the choice the last change replaced — one step, this opening only.
  *
  * @param covers Two covers of the listener's for the preview; what is missing is a plain tile.
  */
@@ -95,21 +101,48 @@ internal fun CoverAnimationSheet(
     onSelect: (CoverTransition?) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    // Undo's history is this opening's alone. The sheet is composed anew each time it opens (the Appearance screen
+    // keeps it behind an if), so the history starts cleared — the button gray and dead — and nothing carries over
+    // from an earlier opening. A tap that changes the choice arms Undo with what it replaced; Undo spends that one
+    // step and goes gray again: there is no stack to climb down.
+    var undoBack by remember { mutableStateOf<UndoBack>(UndoBack.None) }
+
+    // A tap that keeps a different choice remembers what it replaced; the choice already on, tapped again, changes
+    // nothing and leaves Undo as it was.
+    val pick: (CoverTransition?) -> Unit = { choice ->
+        if (choice != selected) undoBack = UndoBack.Was(selected)
+        onSelect(choice)
+    }
+
     StashModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = StashTheme.extendedColors.elevatedSurface,
         properties = sheetBarsFollow(StashTheme.extendedColors.elevatedSurface),
     ) {
-        Text(
-            text = stringResource(R.string.settings_cover_animation_title),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = SettingsRowPadH + 5.dp, vertical = 4.dp),
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.settings_cover_animation_title),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f).padding(horizontal = SettingsRowPadH + 5.dp, vertical = 4.dp),
+            )
+            // The button's own padding leaves the icon 20 dp from the sheet's edge, as the title's padding leaves its words.
+            UndoButton(
+                canUndo = undoBack is UndoBack.Was,
+                onUndo = {
+                    val back = undoBack
+                    if (back is UndoBack.Was) {
+                        onSelect(back.choice)
+                        undoBack = UndoBack.None
+                    }
+                },
+                modifier = Modifier.padding(end = 8.dp),
+            )
+        }
         Preview(selected, covers, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp))
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).padding(horizontal = 5.dp)) {
-            item { Choice(null, selected, onSelect) }
+            item { Choice(null, selected, pick) }
             CoverTransition.Family.entries.forEach { family ->
                 item {
                     Text(
@@ -121,7 +154,7 @@ internal fun CoverAnimationSheet(
                             .semantics { heading() },
                     )
                 }
-                items(CoverTransition.entries.filter { it.family == family }) { Choice(it, selected, onSelect) }
+                items(CoverTransition.entries.filter { it.family == family }) { Choice(it, selected, pick) }
             }
             item { Box(Modifier.padding(bottom = 24.dp)) }
         }
@@ -135,6 +168,28 @@ private fun Choice(transition: CoverTransition?, selected: CoverTransition?, onS
         title = stringResource(transition.labelRes),
         onClick = { onSelect(transition) },
     )
+}
+
+/** What Undo can bring back while the sheet is open: nothing yet, or the choice a tap replaced. */
+private sealed interface UndoBack {
+    data object None : UndoBack
+    data class Was(val choice: CoverTransition?) : UndoBack
+}
+
+/**
+ * The sheet's Undo, top right beside the title. Gray and dead while no change of this opening can be brought back;
+ * red and clickable once one can, which Undo then restores — the selection and the preview follow the choice — before
+ * the button goes gray again. Both colours come from the scheme, so they read on the light and dark themes alike.
+ */
+@Composable
+private fun UndoButton(canUndo: Boolean, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onUndo, enabled = canUndo, modifier = modifier.tvFocusRing()) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.Undo,
+            contentDescription = stringResource(R.string.settings_cover_animation_undo),
+            tint = if (canUndo) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /** The two covers taking turns, on and then back, as they would on the player. Still with the system's animations off. */
